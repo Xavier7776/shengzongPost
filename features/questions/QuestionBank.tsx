@@ -2,19 +2,22 @@
 
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Archive, ArchiveRestore, ArrowLeft, ArrowRight, Check, ChevronDown, Copy, Database,
-  Download, Ellipsis, Eye, EyeOff, Folder, Layers, List, Palette, Pencil, Plus, Search,
+import { Archive, ArchiveRestore, ArrowLeft, ArrowRight, BookOpen, ChevronDown, Copy, Database,
+  Download, Ellipsis, Eye, EyeOff, Folder, ImagePlus, List, PanelRight, Pencil, Plus, Search,
   Star, Trash2, Upload, X } from 'lucide-react'
+import StudyHeader from '@/features/study-plan/StudyHeader'
+import { primary } from '@/features/study-records/RecordEditor'
+import { appendImages, useImageInput } from './images'
 import { download, imageUrl, readDraft, restore, save, write } from './client'
 import { emptyImages, type Draft, type Question } from './model'
 import { samples } from './examples'
 import Editor from './Editor'
 import s from './bank.module.css'
 
-const themes = { blue: '蓝白分栏', dark: '深色列表', orange: '橙色卡片' }
-type Theme = keyof typeof themes
+const layouts = { split: '分栏', list: '列表', card: '卡片' }
+type Layout = keyof typeof layouts
 type View = '全部' | '收藏' | '已归档'
-type Form = { item?: Question; initial: Draft; key: number }
+type Form = { fromImage?: boolean; item?: Question; initial: Draft; key: number }
 const pad = (n: number) => String(n).padStart(2, '0')
 const unique = (names: string[]) => Array.from(new Set(names.filter(Boolean)))
 
@@ -25,7 +28,7 @@ function Menu({ label, icon, children }: { label: string; icon: ReactNode; child
   }} onBlur={e => {
     if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false
   }} onKeyDown={e => { if (e.key === 'Escape') e.currentTarget.open = false }}>
-    <summary aria-label={label} title={label}>{icon}{label === '样式' && <span>{label}</span>}</summary>
+    <summary aria-label={label} title={label}>{icon}{label === '数据管理' && <span>{label}</span>}</summary>
     <div onClick={e => { e.currentTarget.closest('details')!.open = false }}>{children}</div>
   </details>
 }
@@ -47,7 +50,7 @@ function Pictures({ item, side, zoom }: { item: Question; side: 'q' | 'a'; zoom:
 export default function QuestionBank({ owner, initial }: { owner: number; initial: Question[] }) {
   const [items, setItems] = useState(initial)
   const [showSamples, setShowSamples] = useState(!initial.length)
-  const [theme, setTheme] = useState<Theme>('blue')
+  const [layout, setLayout] = useState<Layout>('split')
   const [view, setView] = useState<View>('全部')
   const [project, setProject] = useState('')
   const [category, setCategory] = useState('')
@@ -65,7 +68,14 @@ export default function QuestionBank({ owner, initial }: { owner: number; initia
   const search = useRef<HTMLInputElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const reader = useRef<HTMLDivElement>(null)
-  const dark = theme === 'dark'
+  const list = layout === 'list'
+  const over = useImageInput(!form && !preview, 'q', (_, files) => {
+    void run(async () => {
+      const next = newForm()
+      next.initial.images = await appendImages(next.initial.images, 'q', files)
+      setForm({ ...next, fromImage: true })
+    })
+  })
   const source = showSamples ? samples : items
   const projects = unique([...items, ...samples].map(t => t.project))
   const categories = unique([...items, ...samples].map(t => t.c))
@@ -97,23 +107,24 @@ export default function QuestionBank({ owner, initial }: { owner: number; initia
     setSelected(id)
     setHidden(false)
     setDirectory(false)
-    reader.current?.scrollTo(0, 0)
-    if (!dark) window.scrollTo(0, 0)
+    if (!list && id && reader.current && reader.current.getBoundingClientRect().top < 0) {
+      reader.current.scrollIntoView({ block: 'start', behavior: 'instant' })
+    }
   }
   function reset(nextView: View = '全部', id = '') {
     setQuery(''); setProject(''); setCategory(''); setView(nextView); setLimit(50)
     setOpened(id ? [id] : []); select(id)
   }
-  function changeTheme(next: Theme) {
-    setTheme(next)
+  function changeLayout(next: Layout) {
+    setLayout(next)
     setDirectory(false)
     if (current) setOpened([current.id])
-    try { localStorage.setItem('tiyu:theme', next) } catch {}
+    try { localStorage.setItem('tiyu:layout', next) } catch {}
   }
   useEffect(() => {
     try {
-      const value = localStorage.getItem('tiyu:theme')
-      if (value === 'dark' || value === 'orange') setTheme(value)
+      const value = localStorage.getItem('tiyu:layout')
+      if (value === 'list' || value === 'card') setLayout(value)
     } catch {}
   }, [])
   useEffect(() => {
@@ -129,8 +140,9 @@ export default function QuestionBank({ owner, initial }: { owner: number; initia
         if (event.key === 'Enter' && current) { select(current.id); setOpened([current.id]); search.current?.blur() }
         return
       }
+      if (document.querySelector('dialog[open]')) return
       if (event.key === '/') { event.preventDefault(); search.current?.focus(); return }
-      if (dark || (event.target instanceof HTMLSelectElement)) return
+      if (list || event.target instanceof HTMLSelectElement) return
       const delta = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0
       if (delta && results[index + delta]) select(results[index + delta].id)
     }
@@ -204,7 +216,7 @@ export default function QuestionBank({ owner, initial }: { owner: number; initia
   function answer(t: Question, concealed: boolean) {
     return <div className={s.answer}>
       <header>
-        {!dark && <button onClick={() => setHidden(!hidden)} aria-expanded={!hidden}>
+        {!list && <button onClick={() => setHidden(!hidden)} aria-expanded={!hidden}>
           {hidden ? '查看答案' : '答案'}{hidden ? <Eye /> : <EyeOff />}</button>}
         {!concealed && t.a && <button aria-label="复制答案" title="复制答案" onClick={async () => {
           try { await navigator.clipboard.writeText(t.a); setMessage('答案已复制') }
@@ -218,13 +230,12 @@ export default function QuestionBank({ owner, initial }: { owner: number; initia
     <Search /><h2>{query || category || project ? '没有找到匹配的题目' : `暂无${view === '全部' ? '' : view}题目`}</h2>
     {query || category || project || view !== '全部'
       ? <button onClick={() => reset()}>查看全部题目</button>
-      : <button className={s.primary} onClick={() => setForm(newForm())}>添加题目</button>}
+      : <button data-primary className={primary} onClick={() => setForm(newForm())}>添加题目</button>}
   </div>
 
-  return <main className={s.bank} data-theme={theme} data-directory={directory}>
-    <div className={s.brand}>
-      <Link href="/" title="返回博客" aria-label="返回博客"><ArrowLeft /></Link>
-      <h1><Layers />题屿</h1>
+  return <section className={s.bank} aria-label="题屿" data-layout={layout} data-directory={directory}>
+    <StudyHeader title="私人题库" subtitle={`题屿 · ${showSamples ? '示例题' : '个人题目'} ${source.length} 道 · ${unique(source.map(t => t.project)).length} 个项目`}>
+      <Link href="/study" prefetch={false} className={s.back}><ArrowLeft />学习计划</Link>
       <Menu label="数据管理" icon={<Database />}>
         <button disabled={busy} onClick={() => input.current?.click()}><Upload />导入备份</button>
         <button disabled={busy || !items.length} onClick={() => run(() => download(items))}><Download />导出个人题库</button>
@@ -238,19 +249,11 @@ export default function QuestionBank({ owner, initial }: { owner: number; initia
         e.target.value = ''
         if (file) importQuestions(file)
       }} />
-    </div>
-    <div className={s.tools}>
-      <span>{showSamples ? '示例题' : '我的题库'}{current && '　/　' + [current.project, current.c].filter(Boolean).join('　/　')}</span>
-      <Menu label="样式" icon={<Palette />}>
-        {(Object.keys(themes) as Theme[]).map(k => <button key={k} onClick={() => changeTheme(k)}>
-          {theme === k && <Check />}{themes[k]}</button>)}
-      </Menu>
-      <button className={s.primary} disabled={busy} onClick={() => setForm(newForm())}><Plus />添加题目</button>
-    </div>
+      <button data-primary className={primary + ' !min-h-10 max-sm:!px-2'} disabled={busy} onClick={() => setForm(newForm())}><Plus />添加题目</button>
+    </StudyHeader>
     <div className={s.filters}>
-      {dark && <h2>{showSamples ? '示例题' : '我的题库'} <small>{pad(results.length)}</small></h2>}
       <label className={s.search}><Search /><input ref={search} value={query} aria-label="搜索题目或答案"
-        placeholder="搜索题目或答案" onChange={e => { setQuery(e.target.value); select(); setDirectory(!!e.target.value) }} />
+        placeholder="搜索题目或答案" onChange={e => { setQuery(e.target.value); select(); setDirectory(layout === 'split' && !!e.target.value) }} />
         {query ? <button aria-label="清空搜索" onClick={() => { setQuery(''); select() }}><X /></button> : <kbd>/</kbd>}
       </label>
       <div className={s.selects}>
@@ -263,48 +266,61 @@ export default function QuestionBank({ owner, initial }: { owner: number; initia
           {unique(source.map(t => t.c)).map(name => <option key={name}>{name}</option>)}
         </select><ChevronDown /></label>
       </div>
-      <nav>
-        {(Object.keys(groups) as View[]).map(k => <button key={k} aria-pressed={view === k}
-          onClick={() => { setView(k); select() }}>{k} {groups[k].length}</button>)}
-        {dark ? <button onClick={() => setOpened(expandAll ? [] : results.map(t => t.id))}>{expandAll ? '全部收起' : '全部展开'}</button>
-          : <button aria-label="题目目录" aria-expanded={directory} onClick={() => setDirectory(!directory)}><List /></button>}
-      </nav>
+      <div role="group" aria-label="阅读方式" className={s.modes}>
+        {(Object.keys(layouts) as Layout[]).map(k => <button key={k} aria-label={layouts[k]} title={layouts[k]}
+          aria-pressed={layout === k} onClick={() => changeLayout(k)}>
+          {k === 'split' ? <PanelRight /> : k === 'list' ? <List /> : <BookOpen />}<span>{layouts[k]}</span>
+        </button>)}
+      </div>
     </div>
-    {!dark && <aside aria-label="题目目录" className={s.toc}>
-      {results.map((t, i) => <button key={t.id} aria-pressed={t === current} onClick={() => select(t.id)}>
-        <span>{highlight(t.q || '图片题')}</span><small>{pad(i + 1)}</small>
-      </button>)}
-      {!results.length && directory && empty}
-    </aside>}
-    <div ref={reader} className={s.reader}>
-      {!current ? empty : dark ? <>
-        {results.slice(0, limit).map((t, i) => <article className={s.row} key={t.id}>
-          <header>
-            <button aria-expanded={expanded.has(t.id)} onClick={() => {
-              setSelected(t.id)
-              setOpened(expanded.has(t.id) ? opened.filter(id => id !== t.id) : [...opened, t.id])
-            }}><b>{pad(i + 1)}</b><span>{highlight(t.q || '图片题')}</span><small>{t.project} · {t.c}</small><ChevronDown /></button>
-            {actions(t)}
-          </header>
-          <Pictures item={t} side="q" zoom={zoom} />
-          {expanded.has(t.id) && answer(t, false)}
-        </article>)}
-        {results.length > limit && <button onClick={() => setLimit(limit + 50)}>继续显示（{limit} / {results.length}）</button>}
-      </> : <article className={s.card}>
-        <div className={s.cover}>
-          <header><b>{pad(index + 1)}</b> / {pad(results.length)}{actions(current)}</header>
-          <h2>{highlight(current.q || '图片题')}</h2>
-        </div>
-        <Pictures item={current} side="q" zoom={zoom} />
-        {answer(current, hidden)}
-      </article>}
+    <nav aria-label="题目筛选" className={s.tabs}>
+      {(Object.keys(groups) as View[]).map(k => <button key={k} aria-pressed={view === k}
+        onClick={() => { setView(k); select() }}>{k} {groups[k].length}</button>)}
+      {list && <button onClick={() => setOpened(expandAll ? [] : results.map(t => t.id))}>{expandAll ? '全部收起' : '全部展开'}</button>}
+      {layout === 'split' && <button aria-label="题目目录" aria-expanded={directory} onClick={() => setDirectory(!directory)}><List />目录</button>}
+    </nav>
+    <div className={s.content}>
+      {layout === 'split' && <aside aria-label="题目目录" className={s.toc}>
+        <h2>题目目录 <small>{results.length} 道</small></h2>
+        {results.map((t, i) => <button key={t.id} aria-pressed={t === current} onClick={() => select(t.id)}>
+          <small>{pad(i + 1)}</small><span>{highlight(t.q || '图片题')}</span>
+        </button>)}
+        {!results.length && <p className="py-4 text-sm text-slate-500">暂无匹配题目</p>}
+      </aside>}
+      <div ref={reader} className={s.reader}>
+        {!current ? empty : list ? <>
+          {results.slice(0, limit).map((t, i) => <article className={s.row} key={t.id}>
+            <header>
+              <button aria-expanded={expanded.has(t.id)} onClick={() => {
+                setSelected(t.id)
+                setOpened(expanded.has(t.id) ? opened.filter(id => id !== t.id) : [...opened, t.id])
+              }}><b>{pad(i + 1)}</b><span>{highlight(t.q || '图片题')}</span><small>{t.project} · {t.c}</small><ChevronDown /></button>
+              {actions(t)}
+            </header>
+            <Pictures item={t} side="q" zoom={zoom} />
+            {expanded.has(t.id) && answer(t, false)}
+          </article>)}
+          {results.length > limit && <button onClick={() => setLimit(limit + 50)}>继续显示（{limit} / {results.length}）</button>}
+        </> : <article className={s.card}>
+          <div className={s.cover}>
+            <header>
+              <span>{current.project || '未分项目'} · {current.c}</span>
+              {actions(current)}
+            </header>
+            <h2>{highlight(current.q || '图片题')}</h2>
+          </div>
+          <Pictures item={current} side="q" zoom={zoom} />
+          {answer(current, hidden)}
+        </article>}
+        {!list && current && <footer className={s.pager}>
+          <button disabled={!index} onClick={() => select(results[index - 1].id)}><ArrowLeft />上一题</button>
+          <span>{pad(index + 1)} / {pad(results.length)}</span>
+          <button disabled={index === results.length - 1} onClick={() => select(results[index + 1].id)}>下一题<ArrowRight /></button>
+        </footer>}
+      </div>
     </div>
-    {!dark && current && <footer className={s.pager}>
-      <button disabled={!index} onClick={() => select(results[index - 1].id)}><ArrowLeft />上一题</button>
-      <span>{showSamples ? '示例题' : current.project || '未分项目'} · {current.c}</span>
-      <button disabled={index === results.length - 1} onClick={() => select(results[index + 1].id)}>下一题<ArrowRight /></button>
-    </footer>}
-    {form && <Editor key={form.key} initial={form.initial} editing={!!form.item} categories={categories}
+    {over && <div role="status" className={s.dropOverlay}><ImagePlus />松开图片，添加到新题目</div>}
+    {form && <Editor key={form.key} fromImage={!!form.fromImage} initial={form.initial} editing={!!form.item} categories={categories}
       projects={projects} close={() => setForm(undefined)} submit={async (draft, again) => {
         const row = await save(owner, draft, form.item)
         store(row); reset(row.archived ? '已归档' : '全部', row.id)
@@ -318,5 +334,5 @@ export default function QuestionBank({ owner, initial }: { owner: number; initia
       {preview && <img src={preview} alt="配图预览" />}
     </dialog>
     {(busy || message) && <p role="status" className={s.toast}>{busy ? '处理中…' : message}</p>}
-  </main>
+  </section>
 }

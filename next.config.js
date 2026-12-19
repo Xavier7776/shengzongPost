@@ -90,7 +90,7 @@ const nextConfig = {
   async headers() {
     return [
       {
-        source: '/:section(admin|dashboard|profile|notifications|login|register|verify)/:path*',
+        source: '/:section(admin|study|dashboard|profile|notifications|login|register|verify)/:path*',
         headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
       },
       {

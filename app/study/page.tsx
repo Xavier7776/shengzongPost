@@ -30,10 +30,8 @@ export default async function StudyPage() {
   const earliest = history?.filter(entry => entry.date <= today && isPlanDate(entry.date)).at(-1)?.date
   const fallback = { snapshot: defaultPlan(earliest ?? today), revision: 0 }
 
-  return <div className="relative mx-auto min-h-dvh max-w-6xl px-5 pb-16 pt-24 text-[#252a34] sm:px-6 sm:pb-24 sm:pt-28">
-    <StudyWorkspace initialPlan={plan.status === 'fulfilled' ? plan.value ?? fallback : fallback} initialRecords={history}
-      loadFailed={plan.status === 'rejected'} today={today} aiAvailable={Boolean(process.env.OPENCODE_GO_API_KEY?.trim())}
-      embeddedGuide={<EmbeddedGuide />}
-      nightlyReview={<NightlyReviews reviews={reviews.status === 'fulfilled' ? reviews.value : null} />} />
-  </div>
+  return <StudyWorkspace initialPlan={plan.status === 'fulfilled' ? plan.value ?? fallback : fallback} initialRecords={history}
+    loadFailed={plan.status === 'rejected'} today={today} aiAvailable={Boolean(process.env.OPENCODE_GO_API_KEY?.trim())}
+    embeddedGuide={<EmbeddedGuide />}
+    nightlyReview={<NightlyReviews reviews={reviews.status === 'fulfilled' ? reviews.value : null} />} />
 }

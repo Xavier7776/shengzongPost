@@ -1,7 +1,9 @@
 'use client'
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowDown, ArrowUpRight, RefreshCw, Sparkles } from 'lucide-react'
+import Link from 'next/link'
+import { ArrowDown, ArrowUpRight, BookOpen, RefreshCw, Sparkles } from 'lucide-react'
+import StudyHeader from './StudyHeader'
 import StudyJournal from '@/features/study-records/StudyJournal'
 import RecordEditor, { button, control, primary, type TaskRecordDraft } from '@/features/study-records/RecordEditor'
 import { fetchStudyRecords, writeStudyRecord } from '@/features/study-records/client'
@@ -262,24 +264,20 @@ export default function StudyWorkspace({ initialPlan, initialRecords, today: ini
   const assistantShortcuts = ['为什么这样排？', '所选日只排 45 分钟', '周末优先 STM32', '明天安排为休息日']
 
   return <>
-    <header className="flex flex-wrap items-end justify-between gap-x-2 gap-y-3 border-b border-slate-200 pb-5 sm:gap-x-6 sm:pb-6">
-      <div>
-        <h1 className="text-[2.25rem] font-bold leading-tight tracking-tight text-[#142034] sm:text-5xl">学习计划</h1>
-        <p className="mt-2 text-sm leading-6 text-slate-600">
-          {currentStage ? `第 ${currentStage.month} 阶段 · ${currentStage.title}` : `六个月路线 · ${snapshot.startDate} 开始`}
-        </p>
-      </div>
-      <div className="flex flex-wrap items-center gap-1 sm:gap-2">
-        <a href="#study-nightly" className={subtleAction}>晚间复盘</a>
-        <a href="#study-records" className={subtleAction}>学习记录 <ArrowDown className="hidden size-4 sm:block" aria-hidden="true" /></a>
-        <button type="button" className={button + ' !min-h-10 max-sm:gap-1 max-sm:px-2'} aria-expanded={aiOpen} aria-controls="study-assistant"
-          disabled={disabled} onClick={() => {
-            if (aiOpen) clearProposal()
-            else if (date < today) changeDate(today)
-            setAiOpen(!aiOpen)
-          }}><Sparkles className="size-4 text-blue-700" aria-hidden="true" /> AI 助手</button>
-      </div>
-    </header>
+    <StudyHeader title="学习计划" subtitle={currentStage
+      ? `第 ${currentStage.month} 阶段 · ${currentStage.title}` : `六个月路线 · ${snapshot.startDate} 开始`}>
+      <Link href="/study/questions" prefetch={false} className={subtleAction + ' text-blue-700 hover:bg-blue-50 max-sm:px-1'}>
+        <BookOpen className="hidden size-4 sm:block" aria-hidden="true" />私人题库
+      </Link>
+      <a href="#study-nightly" className={subtleAction}>晚间复盘</a>
+      <a href="#study-records" className={subtleAction}>学习记录 <ArrowDown className="hidden size-4 sm:block" aria-hidden="true" /></a>
+      <button type="button" className={button + ' !min-h-10 max-sm:gap-1 max-sm:px-2'} aria-expanded={aiOpen} aria-controls="study-assistant"
+        disabled={disabled} onClick={() => {
+          if (aiOpen) clearProposal()
+          else if (date < today) changeDate(today)
+          setAiOpen(!aiOpen)
+        }}><Sparkles className="size-4 text-blue-700" aria-hidden="true" /> AI 助手</button>
+    </StudyHeader>
 
     <PlanCalendar date={date} monday={monday} today={today} schedule={schedule} onChange={changeDate} />
 
