@@ -35,10 +35,16 @@ function Menu({ label, icon, children }: { label: string; icon: ReactNode; child
   </details>
 }
 
-export default function QuestionBank({ owner, initial }: { owner: number; initial: Question[] }) {
+export default function QuestionBank({ owner, initial, startPractice }: {
+  owner: number
+  initial: Question[]
+  startPractice: boolean
+}) {
   const [items, setItems] = useState(initial)
   const [showSamples, setShowSamples] = useState(!initial.length)
-  const [practice, setPractice] = useState<Question[]>()
+  const [practice, setPractice] = useState<Question[] | undefined>(
+    startPractice ? (initial.length ? initial : samples) : undefined
+  )
   const [layout, setLayout] = useState<Layout>('split')
   const [view, setView] = useState<View>('全部')
   const [project, setProject] = useState('')
@@ -256,6 +262,7 @@ export default function QuestionBank({ owner, initial }: { owner: number; initia
     {practice ? <Practice pool={practice} initialProject={project} initialScope={view === '已归档' ? '全部' : view}
       record={record} zoom={zoom} leave={review => {
         setPractice(undefined)
+        if (startPractice) window.history.replaceState(null, '', '/study/questions')
         if (review) { setShowSamples(false); reset('错题本') }
         else if (showSamples === false && practice.some(t => !t.revision)) reset()
         window.scrollTo({ top: 0, behavior: 'instant' })
