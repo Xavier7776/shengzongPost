@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, Check, Eye, RotateCcw, Shuffle, X } from 'lucide-react'
 import StudyHeader from '@/features/study-plan/StudyHeader'
 import { button, control, primary } from '@/features/study-records/RecordEditor'
@@ -15,7 +15,8 @@ type Props = {
   leave: (review: boolean) => void
   zoom: (src: string) => void
 }
-type Round = { deck: Question[]; index: number; missed: Question[] }
+type Miss = { item: Question; state: 'pending' | 'saved' | 'failed'; error?: string }
+type Round = { deck: Question[]; index: number; missed: Miss[] }
 
 export default function Practice({ pool, initialProject, initialScope, record, leave, zoom }: Props) {
   const [project, setProject] = useState(initialProject)
@@ -23,37 +24,64 @@ export default function Practice({ pool, initialProject, initialScope, record, l
   const [limit, setLimit] = useState(0)
   const [round, setRound] = useState<Round>()
   const [revealed, setRevealed] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-  const projects = Array.from(new Set(pool.map(t => t.project || '未分项目')))
-  const available = candidates(pool, project, scope)
+  const projects = useMemo(() => Array.from(new Set(pool.map(t => t.project || '未分项目'))), [pool])
+  const available = useMemo(() => candidates(pool, project, scope), [pool, project, scope])
   const current = round?.deck[round.index]
   const count = round?.deck.length ?? 0
   const wrong = round?.missed.length ?? 0
 
+  const pending = round?.missed.some(m => m.state === 'pending')
+  const failed = round?.missed.filter(m => m.state === 'failed') ?? []
+  const unsaved = pending || failed.length > 0
+
+  useEffect(() => {
+    if (!unsaved) return
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [unsaved])
+
   function start(retry?: Question[]) {
     setRound({ deck: retry ? draw(retry, 0) : draw(available, limit), index: 0, missed: [] })
     setRevealed(false)
-    window.scrollTo(0, 0)
+    window.scrollTo({ top: 0, behavior: 'instant' })
   }
 
-  async function grade(correct: boolean) {
-    if (!round || !current || !revealed || saving) return
-    setError('')
-    setSaving(true)
+  // Each card occurs once per round. Responses may arrive out of order.
+  function updateMiss(id: string, next: Miss) {
+    setRound(prev => prev && {
+      ...prev, missed: prev.missed.map(m => m.item.id === id ? next : m),
+    })
+  }
+
+  async function sync(item: Question) {
     try {
-      const missed = correct ? round.missed : [...round.missed, await record(current)]
-      setRevealed(false)
-      setRound({ ...round, index: round.index + 1, missed })
-      window.scrollTo(0, 0)
+      const saved = await record(item)
+      updateMiss(item.id, { item: saved, state: 'saved' })
     } catch (e) {
-      setError(e instanceof Error ? e.message : '错题保存失败，请重试。')
-    } finally { setSaving(false) }
+      updateMiss(item.id, { item, state: 'failed', error: e instanceof Error ? e.message : '保存失败。' })
+    }
+  }
+
+  function grade(correct: boolean) {
+    if (!current || !revealed) return
+    setRevealed(false)
+    setRound(prev => prev && {
+      ...prev, index: prev.index + 1,
+      missed: correct ? prev.missed : [...prev.missed, { item: current, state: 'pending' }],
+    })
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    if (!correct) void sync(current)
   }
 
   return <>
     <StudyHeader title="刷题模式" subtitle={round ? (project || '全部项目') + ' · ' + scope + ' · ' + count + ' 道题' : '按项目随机抽题，每轮不重复，已归档题目除外。'}>
-      <button disabled={saving} onClick={() => leave(false)}><ArrowLeft />返回题库</button>
+      <button disabled={pending} onClick={() => {
+        if (!unsaved || window.confirm('有错题尚未保存，仍要返回题库吗？')) leave(false)
+      }}><ArrowLeft />返回题库</button>
     </StudyHeader>
     <div className="mx-auto mt-6 max-w-3xl">
       {!round ? <div className={s.reader}>
@@ -101,24 +129,33 @@ export default function Practice({ pool, initialProject, initialScope, record, l
             <p>{current.a}</p>
             <Pictures item={current} side="a" zoom={zoom} />
             <p className="mt-5 !text-sm text-slate-500">对照答案自评，答错会自动记入错题本。</p>
-            {error && <div role="alert" className="mt-2 text-red-700">{error}</div>}
             <div className="mt-3 grid grid-cols-2 gap-3">
-              <button disabled={saving} data-primary className={button + ' !text-red-700'} onClick={() => grade(false)}>
-                <X />{saving ? '保存中…' : '答错了'}</button>
-              <button disabled={saving} data-primary className={primary} onClick={() => grade(true)}><Check />答对了</button>
+              <button data-primary className={button + ' !text-red-700'} onClick={() => grade(false)}>
+                <X />答错了</button>
+              <button data-primary className={primary} onClick={() => grade(true)}><Check />答对了</button>
             </div>
           </div> : <button data-primary className={primary + ' mb-6 w-full'} onClick={() => setRevealed(true)}><Eye />查看答案</button>}
         </article>
       </> : <div className={s.reader + ' py-8 text-center'}>
         <h2 className="text-2xl font-bold text-slate-900">本轮完成</h2>
         <p className="mt-3 text-base text-slate-700">答对 {count - wrong} 道 · 答错 {wrong} 道 · 正确率 {Math.round((count - wrong) / count * 100)}%</p>
-        {!!wrong && <p className="mt-2 text-slate-600">本轮答错的题目已记入错题本。</p>}
+        {!!wrong && !unsaved && <p className="mt-2 text-slate-600">本轮答错的题目已记入错题本。</p>}
         <div className="mt-6 flex flex-wrap justify-center gap-2">
-          {!!wrong && <button data-primary className={primary} onClick={() => start(round.missed)}><RotateCcw />重练本轮错题</button>}
-          <button data-primary className={wrong ? button : primary} onClick={() => start()}><Shuffle />再来一轮</button>
-          <button onClick={() => setRound(undefined)}>调整范围</button>
-          {!!wrong && <button onClick={() => leave(true)}>查看错题本</button>}
+          {!!wrong && <button disabled={unsaved} data-primary className={primary} onClick={() => start(round.missed.map(m => m.item))}><RotateCcw />重练本轮错题</button>}
+          <button disabled={unsaved} data-primary className={wrong ? button : primary} onClick={() => start()}><Shuffle />再来一轮</button>
+          <button disabled={unsaved} onClick={() => setRound(undefined)}>调整范围</button>
+          {!!wrong && <button disabled={unsaved} onClick={() => leave(true)}>查看错题本</button>}
         </div>
+      </div>}
+      {pending && <p className="mt-3 text-center text-slate-500" role="status">正在同步错题…</p>}
+      {failed.length > 0 && <div role="alert" className="mt-3 text-center text-red-700">
+        {failed.length} 道错题未同步。{failed[0].error}
+        <button onClick={() => {
+          for (const { item } of failed) {
+            updateMiss(item.id, { item, state: 'pending' })
+            void sync(item)
+          }
+        }}>重试保存</button>
       </div>}
     </div>
   </>

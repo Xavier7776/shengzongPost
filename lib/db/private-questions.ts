@@ -14,6 +14,13 @@ export async function questionImages(owner: number, id: string, revision: number
   return row?.images ?? null
 }
 
+// A single image request should not transfer every other attachment from Postgres.
+export async function questionImage(owner: number, id: string, revision: number, side: 'q' | 'a', index: number): Promise<string | null> {
+  const [row] = await sql`SELECT images -> ${side}::text ->> ${index}::int AS image
+    FROM private_questions WHERE user_id = ${owner} AND id = ${id} AND revision = ${revision}`
+  return row?.image ?? null
+}
+
 export async function saveQuestion(owner: number, id: string, revision: number, item: Draft) {
   const { q, a, c, project, fav, archived, mistakes, images } = item
   const json = JSON.stringify(images)

@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import Link from 'next/link'
+import Link, { useLinkStatus } from 'next/link'
 import { ArrowDown, ArrowUpRight, BookOpen, RefreshCw, Sparkles } from 'lucide-react'
 import StudyHeader from './StudyHeader'
 import StudyJournal from '@/features/study-records/StudyJournal'
@@ -15,6 +15,13 @@ import { deferDay, getPlanStage, planSchedule, type PlannedTask } from './planne
 import { DayEditor, PlanSettings } from './PlanForms'
 import PlanCalendar, { plannedMinutes, shortDate, weekdayLabel } from './PlanCalendar'
 import PlanDay from './PlanDay'
+
+function QuestionBankLabel() {
+  const { pending } = useLinkStatus()
+  return pending
+    ? <span role="status" className="inline-flex items-center gap-1.5"><RefreshCw className="size-4 motion-safe:animate-spin" />打开中…</span>
+    : <><BookOpen className="hidden size-4 sm:block" aria-hidden="true" />私人题库</>
+}
 
 const api = '/api/admin/study-plan'
 const noRecords: readonly SavedEntry[] = []
@@ -267,7 +274,7 @@ export default function StudyWorkspace({ initialPlan, initialRecords, today: ini
     <StudyHeader title="学习计划" subtitle={currentStage
       ? `第 ${currentStage.month} 阶段 · ${currentStage.title}` : `六个月路线 · ${snapshot.startDate} 开始`}>
       <Link href="/study/questions" prefetch={false} className={subtleAction + ' text-blue-700 hover:bg-blue-50 max-sm:px-1'}>
-        <BookOpen className="hidden size-4 sm:block" aria-hidden="true" />私人题库
+        <QuestionBankLabel />
       </Link>
       <a href="#study-nightly" className={subtleAction}>晚间复盘</a>
       <a href="#study-records" className={subtleAction}>学习记录 <ArrowDown className="hidden size-4 sm:block" aria-hidden="true" /></a>

@@ -66,8 +66,8 @@ export default function QuestionBank({ owner, initial }: { owner: number; initia
     })
   })
   const source = showSamples ? samples : items
-  const projects = unique([...items, ...samples].map(t => t.project))
-  const categories = unique([...items, ...samples].map(t => t.c))
+  const projects = useMemo(() => unique([...items, ...samples].map(t => t.project)), [items])
+  const categories = useMemo(() => unique([...items, ...samples].map(t => t.c)), [items])
   const terms = useMemo(() => query.trim().toLowerCase().split(/\s+/).filter(Boolean), [query])
   const filtered = useMemo(() => source.filter(t => {
     if ((project && (t.project || '未分项目') !== project) || (category && category !== t.c)) return false
@@ -75,23 +75,24 @@ export default function QuestionBank({ owner, initial }: { owner: number; initia
     const text = [t.q, t.a, t.c, t.project].join(' ').toLowerCase()
     return terms.every(term => text.includes(term))
   }), [source, project, category, terms])
-  const groups = {
+  const groups = useMemo(() => ({
     全部: filtered.filter(t => !t.archived),
     收藏: filtered.filter(t => !t.archived && t.fav),
     错题本: filtered.filter(t => !t.archived && t.mistakes > 0),
     已归档: filtered.filter(t => t.archived),
-  }
+  }), [filtered])
   const results = groups[view]
   const index = Math.max(0, results.findIndex(t => t.id === selected))
   const current = results[index]
   const expanded = new Set(opened)
-  const expandAll = results.length > 0 && results.every(t => expanded.has(t.id))
+  const expandAll = list && results.length > 0 && results.every(t => expanded.has(t.id))
 
-  function highlight(value: string) {
-    if (!terms.length) return value
+  const highlight = useMemo(() => {
+    if (!terms.length) return (value: string) => value
     const pattern = terms.map(term => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')
-    return value.split(new RegExp('(' + pattern + ')', 'ig')).map((str, i) => i % 2 ? <mark key={i}>{str}</mark> : str)
-  }
+    const matcher = new RegExp('(' + pattern + ')', 'ig')
+    return (value: string) => value.split(matcher).map((str, i) => i % 2 ? <mark key={i}>{str}</mark> : str)
+  }, [terms])
 
   function select(id = '') {
     setSelected(id)
@@ -156,8 +157,12 @@ export default function QuestionBank({ owner, initial }: { owner: number; initia
     setShowSamples(false)
   }
   function enterPractice() {
-    const saved = new Map(items.filter(t => !t.qCount && !t.aCount).map(t => [questionKey(t), t]))
-    setPractice(showSamples ? samples.map(t => saved.get(questionKey(t)) ?? t) : items)
+    if (!showSamples) {
+      setPractice(items)
+    } else {
+      const saved = new Map(items.filter(t => !t.qCount && !t.aCount).map(t => [questionKey(t), t]))
+      setPractice(samples.map(t => saved.get(questionKey(t)) ?? t))
+    }
     setDirectory(false)
     setMessage('')
   }
@@ -253,7 +258,7 @@ export default function QuestionBank({ owner, initial }: { owner: number; initia
         setPractice(undefined)
         if (review) { setShowSamples(false); reset('错题本') }
         else if (showSamples === false && practice.some(t => !t.revision)) reset()
-        window.scrollTo(0, 0)
+        window.scrollTo({ top: 0, behavior: 'instant' })
       }} /> : <>
     <StudyHeader title="私人题库" subtitle={`题屿 · ${showSamples ? '示例题' : '个人题目'} ${source.length} 道 · ${unique(source.map(t => t.project)).length} 个项目`}>
       <Link href="/study" prefetch={false} className={s.back}><ArrowLeft />学习计划</Link>
@@ -304,9 +309,11 @@ export default function QuestionBank({ owner, initial }: { owner: number; initia
     <div className={s.content}>
       {layout === 'split' && <aside aria-label="题目目录" className={s.toc}>
         <h2>题目目录 <small>{results.length} 道</small></h2>
-        {results.map((t, i) => <button key={t.id} aria-pressed={t === current} onClick={() => select(t.id)}>
+        {results.slice(0, Math.max(limit, index + 1)).map((t, i) => <button key={t.id} aria-pressed={t === current} onClick={() => select(t.id)}>
           <small>{pad(i + 1)}</small><span>{highlight(t.q || '图片题')}</span>
         </button>)}
+        {results.length > Math.max(limit, index + 1) &&
+          <button onClick={() => setLimit(Math.max(limit, index + 1) + 50)}>继续显示（{Math.max(limit, index + 1)} / {results.length}）</button>}
         {!results.length && <p className="py-4 text-sm text-slate-500">暂无匹配题目</p>}
       </aside>}
       <div ref={reader} className={s.reader}>
