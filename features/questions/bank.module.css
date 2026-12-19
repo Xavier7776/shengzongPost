@@ -164,9 +164,17 @@
   .editor footer button { padding:0 10px }
   .editor p { font-size:12px }
 }
+.bank .practice { color:var(--accent) }
+@media(max-width:500px) {
+  .bank > header summary span { display:none }
+  .bank > header .menu > div { left:-70px; right:auto }
+  .tabs { gap:10px; flex-wrap:wrap }
+  .tabs button { padding:0; gap:3px }
+  .back,.bank .practice { padding:0 3px }
+}
 @media(max-width:365px) {
   .bank > header summary span { display:none }
-  .bank > header .menu > div { right:-55px }
+  .bank > header .back svg,.bank > header .practice svg { display:none }
   .back { padding:0 4px }
   .tabs { gap:8px; font-size:12px }
   .formLabel button { padding:0 4px }

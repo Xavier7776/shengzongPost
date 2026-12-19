@@ -2,12 +2,12 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { parseDraft, parseBackup } from '@/features/questions/model'
 import { getAdminAccountId } from '@/lib/auth'
-import { questionImages, saveQuestion, markQuestion } from '@/lib/db/private-questions'
+import { questionImages, saveQuestion, markQuestion, updateMistakes } from '@/lib/db/private-questions'
 import { GET, POST } from '@/app/api/admin/questions/route'
 
 vi.mock('@/lib/auth', () => ({ getAdminAccountId: vi.fn() }))
 vi.mock('@/lib/db/private-questions', () => ({
-  questionImages: vi.fn(), saveQuestion: vi.fn(), markQuestion: vi.fn(), deleteQuestion: vi.fn(),
+  questionImages: vi.fn(), saveQuestion: vi.fn(), markQuestion: vi.fn(), deleteQuestion: vi.fn(), updateMistakes: vi.fn(),
 }))
 
 const id = 'cc95ee05-a851-40db-901c-4869c85e07ef'
@@ -25,8 +25,9 @@ beforeEach(() => {
 describe('private question bank', () => {
   it('reads the offline backup and retains project and archive state in v2', () => {
     const [old] = parseBackup({ version: 1, items: [{ q: ' Q ', a: 'A', c: '', fav: true }] })
-    expect(old).toEqual({ q: 'Q', a: 'A', c: '未分类', project: '', archived: false, fav: true, images: { q: [], a: [] } })
-    expect(parseBackup({ version: 2, items: [{ ...item, archived: true }] })[0]).toMatchObject({ ...item, archived: true })
+    expect(old).toEqual({ q: 'Q', a: 'A', c: '未分类', project: '', archived: false, mistakes: 0, fav: true, images: { q: [], a: [] } })
+    expect(parseBackup({ version: 2, items: [{ ...item, archived: true, mistakes: 3 }] })[0]).toMatchObject({ ...item, archived: true, mistakes: 3 })
+    for (const mistakes of [-2, 1.5, 2147483648, '1']) expect(parseDraft({ ...item, mistakes })).toBeNull()
     expect(() => parseBackup({ items: [item, { q: 'blank', a: ' ' }] })).toThrow('第 2 题')
   })
 
@@ -47,6 +48,17 @@ describe('private question bank', () => {
     expect((await GET(new Request(url))).status).toBe(401)
     expect(questionImages).not.toHaveBeenCalled()
     expect(saveQuestion).not.toHaveBeenCalled()
+  })
+
+  it('only records or clears mistakes for the current admin and revision', async () => {
+    expect((await post({ type: 'mistake' })).status).toBe(400)
+    expect((await post({ type: 'mistake', owner: 9, revision: 1 })).status).toBe(401)
+    expect(updateMistakes).not.toHaveBeenCalled()
+    vi.mocked(updateMistakes).mockResolvedValueOnce(2)
+    expect(await (await post({ type: 'mistake', revision: 1 })).json()).toEqual({ revision: 2 })
+    expect(updateMistakes).toHaveBeenCalledWith(7, id, 1, false)
+    expect((await post({ type: 'mastered', revision: 1 })).status).toBe(409)
+    expect(updateMistakes).toHaveBeenCalledWith(7, id, 1, true)
   })
 
   it('checks owner and revision when loading a private image', async () => {

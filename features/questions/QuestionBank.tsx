@@ -3,20 +3,22 @@
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Archive, ArchiveRestore, ArrowLeft, ArrowRight, BookOpen, ChevronDown, Copy, Database,
-  Download, Ellipsis, Eye, EyeOff, Folder, ImagePlus, List, PanelRight, Pencil, Plus, Search,
+  Download, Ellipsis, Eye, EyeOff, Folder, ImagePlus, List, PanelRight, Pencil, Plus, Search, Shuffle, Check,
   Star, Trash2, Upload, X } from 'lucide-react'
 import StudyHeader from '@/features/study-plan/StudyHeader'
 import { primary } from '@/features/study-records/RecordEditor'
 import { appendImages, useImageInput } from './images'
-import { download, imageUrl, readDraft, restore, save, write } from './client'
+import { download, key as questionKey, readDraft, restore, save, write } from './client'
 import { emptyImages, type Draft, type Question } from './model'
 import { samples } from './examples'
 import Editor from './Editor'
+import Pictures from './Pictures'
+import Practice from './Practice'
 import s from './bank.module.css'
 
 const layouts = { split: '分栏', list: '列表', card: '卡片' }
 type Layout = keyof typeof layouts
-type View = '全部' | '收藏' | '已归档'
+type View = '全部' | '收藏' | '错题本' | '已归档'
 type Form = { fromImage?: boolean; item?: Question; initial: Draft; key: number }
 const pad = (n: number) => String(n).padStart(2, '0')
 const unique = (names: string[]) => Array.from(new Set(names.filter(Boolean)))
@@ -33,23 +35,10 @@ function Menu({ label, icon, children }: { label: string; icon: ReactNode; child
   </details>
 }
 
-function Pictures({ item, side, zoom }: { item: Question; side: 'q' | 'a'; zoom: (url: string) => void }) {
-  const count = side === 'q' ? item.qCount : item.aCount
-  if (!count) return null
-  return <div className={s.pics}>
-    {Array.from({ length: count }, (_, index) => {
-      const src = `${imageUrl(item)}&side=${side}&index=${index}`
-      return <button key={src} onClick={() => zoom(src)} title="放大图片">
-        {/* eslint-disable-next-line @next/next/no-img-element -- the private route needs the session cookie */}
-        <img loading="lazy" src={src} alt={`${side === 'q' ? '题目' : '答案'}配图 ${index + 1}`} />
-      </button>
-    })}
-  </div>
-}
-
 export default function QuestionBank({ owner, initial }: { owner: number; initial: Question[] }) {
   const [items, setItems] = useState(initial)
   const [showSamples, setShowSamples] = useState(!initial.length)
+  const [practice, setPractice] = useState<Question[]>()
   const [layout, setLayout] = useState<Layout>('split')
   const [view, setView] = useState<View>('全部')
   const [project, setProject] = useState('')
@@ -69,7 +58,7 @@ export default function QuestionBank({ owner, initial }: { owner: number; initia
   const input = useRef<HTMLInputElement>(null)
   const reader = useRef<HTMLDivElement>(null)
   const list = layout === 'list'
-  const over = useImageInput(!form && !preview, 'q', (_, files) => {
+  const over = useImageInput(!practice && !form && !preview, 'q', (_, files) => {
     void run(async () => {
       const next = newForm()
       next.initial.images = await appendImages(next.initial.images, 'q', files)
@@ -89,6 +78,7 @@ export default function QuestionBank({ owner, initial }: { owner: number; initia
   const groups = {
     全部: filtered.filter(t => !t.archived),
     收藏: filtered.filter(t => !t.archived && t.fav),
+    错题本: filtered.filter(t => !t.archived && t.mistakes > 0),
     已归档: filtered.filter(t => t.archived),
   }
   const results = groups[view]
@@ -134,7 +124,7 @@ export default function QuestionBank({ owner, initial }: { owner: number; initia
   }, [message])
   useEffect(() => {
     function keyboard(event: KeyboardEvent) {
-      if (form || lightbox.current?.open || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
+      if (practice || form || lightbox.current?.open || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
       if (event.target === search.current) {
         if (event.key === 'Escape') { setQuery(''); search.current?.blur() }
         if (event.key === 'Enter' && current) { select(current.id); setOpened([current.id]); search.current?.blur() }
@@ -159,11 +149,34 @@ export default function QuestionBank({ owner, initial }: { owner: number; initia
   }
   function newForm(p = project, c = category): Form {
     return { key: Date.now(), initial: { q: '', a: '', c, project: p === '未分项目' ? '' : p,
-      fav: view === '收藏', archived: false, images: emptyImages() } }
+      fav: view === '收藏', archived: false, mistakes: 0, images: emptyImages() } }
   }
   function store(item: Question) {
     setItems(prev => prev.some(t => t.id === item.id) ? prev.map(t => t.id === item.id ? item : t) : [item, ...prev])
     setShowSamples(false)
+  }
+  function enterPractice() {
+    const saved = new Map(items.filter(t => !t.qCount && !t.aCount).map(t => [questionKey(t), t]))
+    setPractice(showSamples ? samples.map(t => saved.get(questionKey(t)) ?? t) : items)
+    setDirectory(false)
+    setMessage('')
+  }
+  async function record(item: Question) {
+    const { id, revision } = item
+    const row = revision
+      ? { ...item, revision: await write(owner, { type: 'mistake', id, revision }), mistakes: Math.min(2147483647, item.mistakes + 1) }
+      : await save(owner, { ...await readDraft(item), mistakes: 1 })
+    store(row)
+    setPractice(pool => pool?.map(t => t.id === id ? row : t))
+    return row
+  }
+  function mastered(item: Question) {
+    void run(async () => {
+      const revision = await write(owner, { type: 'mastered', id: item.id, revision: item.revision })
+      store({ ...item, revision, mistakes: 0 })
+      if (view === '错题本') select(results[index + 1]?.id || results[index - 1]?.id)
+      setMessage('已移出错题本')
+    })
   }
   function importQuestions(source: File | Question[]) {
     void run(async () => {
@@ -208,6 +221,7 @@ export default function QuestionBank({ owner, initial }: { owner: number; initia
           <Pencil />{t.revision ? '编辑题目' : '编辑并存入题库'}</button>
         <button disabled={busy} onClick={() => mark(t, 'archived')}>
           {t.archived ? <ArchiveRestore /> : <Archive />}{t.archived ? '恢复题目' : '归档题目'}</button>
+        {!!t.mistakes && !t.archived && <button disabled={busy} onClick={() => mastered(t)}><Check />移出错题本</button>}
         {!!t.revision && <button disabled={busy} className={s.danger} onClick={() => remove(t)}><Trash2 />删除题目</button>}
       </Menu>
     </>
@@ -233,7 +247,14 @@ export default function QuestionBank({ owner, initial }: { owner: number; initia
       : <button data-primary className={primary} onClick={() => setForm(newForm())}>添加题目</button>}
   </div>
 
-  return <section className={s.bank} aria-label="题屿" data-layout={layout} data-directory={directory}>
+  return <section className={s.bank} aria-label="题屿" data-layout={practice ? 'card' : layout} data-directory={directory}>
+    {practice ? <Practice pool={practice} initialProject={project} initialScope={view === '已归档' ? '全部' : view}
+      record={record} zoom={zoom} leave={review => {
+        setPractice(undefined)
+        if (review) { setShowSamples(false); reset('错题本') }
+        else if (showSamples === false && practice.some(t => !t.revision)) reset()
+        window.scrollTo(0, 0)
+      }} /> : <>
     <StudyHeader title="私人题库" subtitle={`题屿 · ${showSamples ? '示例题' : '个人题目'} ${source.length} 道 · ${unique(source.map(t => t.project)).length} 个项目`}>
       <Link href="/study" prefetch={false} className={s.back}><ArrowLeft />学习计划</Link>
       <Menu label="数据管理" icon={<Database />}>
@@ -249,6 +270,7 @@ export default function QuestionBank({ owner, initial }: { owner: number; initia
         e.target.value = ''
         if (file) importQuestions(file)
       }} />
+      <button className={s.practice} disabled={busy} onClick={enterPractice}><Shuffle />刷题模式</button>
       <button data-primary className={primary + ' !min-h-10 max-sm:!px-2'} disabled={busy} onClick={() => setForm(newForm())}><Plus />添加题目</button>
     </StudyHeader>
     <div className={s.filters}>
@@ -294,7 +316,7 @@ export default function QuestionBank({ owner, initial }: { owner: number; initia
               <button aria-expanded={expanded.has(t.id)} onClick={() => {
                 setSelected(t.id)
                 setOpened(expanded.has(t.id) ? opened.filter(id => id !== t.id) : [...opened, t.id])
-              }}><b>{pad(i + 1)}</b><span>{highlight(t.q || '图片题')}</span><small>{t.project} · {t.c}</small><ChevronDown /></button>
+              }}><b>{pad(i + 1)}</b><span>{highlight(t.q || '图片题')}</span><small>{t.project} · {t.c}{t.mistakes > 0 && ` · 错 ${t.mistakes} 次`}</small><ChevronDown /></button>
               {actions(t)}
             </header>
             <Pictures item={t} side="q" zoom={zoom} />
@@ -304,7 +326,7 @@ export default function QuestionBank({ owner, initial }: { owner: number; initia
         </> : <article className={s.card}>
           <div className={s.cover}>
             <header>
-              <span>{current.project || '未分项目'} · {current.c}</span>
+              <span>{current.project || '未分项目'} · {current.c}{current.mistakes > 0 && ` · 错 ${current.mistakes} 次`}</span>
               {actions(current)}
             </header>
             <h2>{highlight(current.q || '图片题')}</h2>
@@ -327,6 +349,7 @@ export default function QuestionBank({ owner, initial }: { owner: number; initia
         setForm(again ? newForm(row.project, row.c) : undefined)
         setMessage('题目已保存')
       }} />}
+    </>}
     <dialog className={s.zoom} ref={lightbox} onClose={() => setPreview('')} aria-label="配图预览"
       onClick={() => lightbox.current?.close()}>
       <button aria-label="关闭预览"><X /></button>
