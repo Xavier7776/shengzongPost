@@ -10,9 +10,9 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
 
 export const imageUrl = (t: Question) => `${endpoint}?id=${t.id}&revision=${t.revision}`
 export async function readDraft(t: Question): Promise<Draft> {
-  const { q, a, c, project, fav, archived } = t
+  const { q, a, c, project, fav, archived, mistakes } = t
   const images = t.qCount + t.aCount ? await request<Images>(imageUrl(t)) : emptyImages()
-  return { q, a, c, project, fav, archived, images }
+  return { q, a, c, project, fav, archived, mistakes, images }
 }
 
 export async function write(owner: number, data: object) {
@@ -43,7 +43,7 @@ export async function download(items: Question[]) {
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
 }
 
-const key = (t: Draft | Question) => JSON.stringify([t.q, t.a, t.c, t.project])
+export const key = (t: Draft | Question) => JSON.stringify([t.q, t.a, t.c, t.project])
 export async function restore(source: File | Question[], owner: number, items: Question[], add: (t: Question) => void) {
   let data
   if (Array.isArray(source)) data = { items: source }

@@ -6,6 +6,7 @@ export type Entry = {
   project: string
   fav: boolean
   archived: boolean
+  mistakes: number
 }
 export type Draft = Entry & { images: Images }
 export type Question = Entry & {
@@ -34,15 +35,16 @@ function imageList(v: unknown): v is string[] {
 // Accept the original offline JSON fields, including its optional category and favorite.
 export function parseDraft(v: unknown): Draft | null {
   if (!isRecord(v)) return null
-  const { q, a, c = '', project = '', fav = false, archived = false, images = emptyImages() } = v
+  const { q, a, c = '', project = '', fav = false, archived = false, mistakes = 0, images = emptyImages() } = v
   if (!validText(q, 8000) || !validText(a, 32000) || !validText(c, 50) || !validText(project, 80) ||
+    typeof mistakes !== 'number' || !Number.isInteger(mistakes) || mistakes < 0 || mistakes > 2147483647 ||
     typeof fav !== 'boolean' || typeof archived !== 'boolean' || !isRecord(images) ||
     !imageList(images.q) || !imageList(images.a)) return null
   const all = [...images.q, ...images.a]
   if ((!q.trim() && !images.q.length) || (!a.trim() && !images.a.length) ||
     all.length > maxImages || all.reduce((size, img) => size + img.length, 0) > maxImageChars) return null
   return { q: q.trim(), a: a.trim(), c: c.trim() || '未分类', project: project.trim(),
-    fav, archived, images: { q: images.q, a: images.a } }
+    fav, archived, mistakes, images: { q: images.q, a: images.a } }
 }
 
 export function parseBackup(data: unknown) {

@@ -1,6 +1,6 @@
 import sharp from 'sharp'
 import { getAdminAccountId } from '@/lib/auth'
-import { deleteQuestion, markQuestion, questionImages, saveQuestion } from '@/lib/db/private-questions'
+import { deleteQuestion, markQuestion, questionImages, saveQuestion, updateMistakes } from '@/lib/db/private-questions'
 import { withWriteGuard } from '@/lib/security/write-guard'
 import { logFailure } from '@/lib/security/log'
 import { isRecord, parseDraft, validId } from '@/features/questions/model'
@@ -66,6 +66,8 @@ export const POST = withWriteGuard(async request => {
     next = await saveQuestion(owner, id, revision, draft)
   } else if (type === 'mark' && typeof fav === 'boolean' && typeof archived === 'boolean') {
     next = await markQuestion(owner, id, revision, fav, archived)
+  } else if (type === 'mistake' || type === 'mastered') {
+    next = await updateMistakes(owner, id, revision, type === 'mastered')
   } else if (type === 'delete') {
     next = await deleteQuestion(owner, id, revision)
   } else return invalid()

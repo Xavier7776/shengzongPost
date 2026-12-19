@@ -16,6 +16,6 @@ const examples = [
 ]
 
 export const samples: Question[] = examples.map(([q, a, c, project = '通识学习'], index) => ({
-  q, a, c, project, fav: index === 0 || index === 3, archived: false,
+  q, a, c, project, fav: index === 0 || index === 3, archived: false, mistakes: 0,
   id: 'sample-' + index, revision: 0, qCount: 0, aCount: 0,
 }))
