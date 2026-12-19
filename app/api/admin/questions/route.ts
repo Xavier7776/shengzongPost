@@ -1,9 +1,9 @@
 import sharp from 'sharp'
 import { getAdminAccountId } from '@/lib/auth'
-import { deleteQuestion, markQuestion, questionImages, saveQuestion, updateMistakes } from '@/lib/db/private-questions'
+import { deleteQuestion, markQuestion, questionImage, questionImages, saveQuestion, updateMistakes } from '@/lib/db/private-questions'
 import { withWriteGuard } from '@/lib/security/write-guard'
 import { logFailure } from '@/lib/security/log'
-import { isRecord, parseDraft, validId } from '@/features/questions/model'
+import { isRecord, maxImages, parseDraft, validId } from '@/features/questions/model'
 
 export const dynamic = 'force-dynamic'
 const headers = { 'Cache-Control': 'private, no-store' }
@@ -20,13 +20,17 @@ export async function GET(request: Request) {
     const params = new URL(request.url).searchParams
     const id = params.get('id'), revision = Number(params.get('revision'))
     if (!validId(id) || !validRevision(revision)) return invalid()
-    const images = await questionImages(owner, id, revision)
-    if (!images) return reply({ error: '图片已变更或不存在，请刷新页面。' }, 404)
     const side = params.get('side')
-    if (side === null) return reply(images)
+    const missing = () => reply({ error: '图片已变更或不存在，请刷新页面。' }, 404)
+    if (side === null) {
+      const images = await questionImages(owner, id, revision)
+      return images ? reply(images) : missing()
+    }
     const index = Number(params.get('index'))
-    if ((side !== 'q' && side !== 'a') || !Number.isInteger(index) || !images[side][index]) return invalid()
-    const [prefix, payload] = images[side][index].split(',')
+    if ((side !== 'q' && side !== 'a') || !Number.isInteger(index) || index < 0 || index >= maxImages) return invalid()
+    const image = await questionImage(owner, id, revision, side, index)
+    if (!image) return missing()
+    const [prefix, payload] = image.split(',')
     return new Response(new Uint8Array(Buffer.from(payload, 'base64')), {
       headers: { ...headers, 'Content-Type': prefix.slice(5, -7), 'X-Content-Type-Options': 'nosniff' },
     })

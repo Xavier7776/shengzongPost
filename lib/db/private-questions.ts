@@ -1,17 +1,28 @@
 import { sql } from './_core'
 import type { Draft, Images, Question } from '@/features/questions/model'
 
-export async function listQuestions(owner: number): Promise<Question[]> {
-  // Keep binary content out of the index and initial server render.
-  return await sql`SELECT id, q, a, c, project, fav, archived, mistakes, revision,
-    jsonb_array_length(images->'q') AS "qCount", jsonb_array_length(images->'a') AS "aCount"
-    FROM private_questions WHERE user_id = ${owner} ORDER BY created_at DESC, id` as Question[]
+export async function listQuestions(owner: number): Promise<Question[] | null> {
+  // Check the current role in the same statement as the owner-scoped read.
+  // A missing user yields no rows. An admin with an empty bank yields one null id.
+  const rows = await sql`SELECT t.id, t.q, t.a, t.c, t.project, t.fav, t.archived, t.mistakes, t.revision,
+    jsonb_array_length(t.images->'q') AS "qCount", jsonb_array_length(t.images->'a') AS "aCount"
+    FROM users u LEFT JOIN private_questions t ON t.user_id = u.id
+    WHERE u.id = ${owner} AND u.role = 'admin' ORDER BY t.created_at DESC, t.id`
+  if (!rows.length) return null
+  return rows[0].id === null ? [] : rows as Question[]
 }
 
 export async function questionImages(owner: number, id: string, revision: number): Promise<Images | null> {
   const [row] = await sql`SELECT images FROM private_questions
     WHERE user_id = ${owner} AND id = ${id} AND revision = ${revision}`
   return row?.images ?? null
+}
+
+// A single image request should not transfer every other attachment from Postgres.
+export async function questionImage(owner: number, id: string, revision: number, side: 'q' | 'a', index: number): Promise<string | null> {
+  const [row] = await sql`SELECT images -> ${side}::text ->> ${index}::int AS image
+    FROM private_questions WHERE user_id = ${owner} AND id = ${id} AND revision = ${revision}`
+  return row?.image ?? null
 }
 
 export async function saveQuestion(owner: number, id: string, revision: number, item: Draft) {

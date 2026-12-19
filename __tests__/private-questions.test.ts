@@ -2,12 +2,12 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { parseDraft, parseBackup } from '@/features/questions/model'
 import { getAdminAccountId } from '@/lib/auth'
-import { questionImages, saveQuestion, markQuestion, updateMistakes } from '@/lib/db/private-questions'
+import { questionImage, questionImages, saveQuestion, markQuestion, updateMistakes } from '@/lib/db/private-questions'
 import { GET, POST } from '@/app/api/admin/questions/route'
 
 vi.mock('@/lib/auth', () => ({ getAdminAccountId: vi.fn() }))
 vi.mock('@/lib/db/private-questions', () => ({
-  questionImages: vi.fn(), saveQuestion: vi.fn(), markQuestion: vi.fn(), deleteQuestion: vi.fn(), updateMistakes: vi.fn(),
+  questionImage: vi.fn(), questionImages: vi.fn(), saveQuestion: vi.fn(), markQuestion: vi.fn(), deleteQuestion: vi.fn(), updateMistakes: vi.fn(),
 }))
 
 const id = 'cc95ee05-a851-40db-901c-4869c85e07ef'
@@ -62,10 +62,15 @@ describe('private question bank', () => {
   })
 
   it('checks owner and revision when loading a private image', async () => {
-    vi.mocked(questionImages).mockResolvedValueOnce(null).mockResolvedValueOnce({ q: ['data:image/png;base64,YQ=='], a: [] })
+    vi.mocked(questionImages).mockResolvedValueOnce(null)
+    vi.mocked(questionImage).mockResolvedValueOnce('data:image/png;base64,YQ==')
+    expect((await GET(new Request(url + '&side=a&index=-1'))).status).toBe(400)
+    expect(questionImage).not.toHaveBeenCalled()
     expect((await GET(new Request(url))).status).toBe(404)
     expect(questionImages).toHaveBeenCalledWith(7, id, 1)
     const response = await GET(new Request(url + '&side=q&index=0'))
+    expect(questionImage).toHaveBeenCalledWith(7, id, 1, 'q', 0)
+    expect(questionImages).toHaveBeenCalledTimes(1)
     expect(response.headers.get('cache-control')).toBe('private, no-store')
     expect(response.headers.get('content-type')).toBe('image/png')
     expect(await response.text()).toBe('a')
