@@ -8,6 +8,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({}) }))
 
 it.each([
   ['study', '登录 MindStack 学习计划', '/study'],
+  ['questions', '登录题屿 · 私人题库', '/admin/questions'],
   [undefined, 'MindStack 管理后台', '/'],
   ['https://example.org', 'MindStack 管理后台', '/'],
 ] as const)('returns the %s entry to its intended destination', async (from, title, callbackUrl) => {

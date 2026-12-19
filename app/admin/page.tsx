@@ -98,6 +98,14 @@ export default async function AdminPage() {
             学习记录
           </Link>
           <Link
+            href="/admin/questions"
+            prefetch={false}
+            className="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-bold px-5 py-2.5 rounded-xl transition-colors"
+          >
+            <Layers className="w-4 h-4" aria-hidden="true" />
+            题屿 · 私人题库
+          </Link>
+          <Link
             href="/admin/analytics"
             className="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-bold px-5 py-2.5 rounded-xl transition-colors"
           >
