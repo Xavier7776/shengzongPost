@@ -1,15 +1,22 @@
 import { sql } from './_core'
 import type { Draft, Images, Question } from '@/features/questions/model'
+import type { User } from './users'
 
-export async function listQuestions(owner: number): Promise<Question[] | null> {
-  // Check the current role in the same statement as the owner-scoped read.
-  // A missing user yields no rows. An admin with an empty bank yields one null id.
-  const rows = await sql`SELECT t.id, t.q, t.a, t.c, t.project, t.fav, t.archived, t.mistakes, t.revision,
-    jsonb_array_length(t.images->'q') AS "qCount", jsonb_array_length(t.images->'a') AS "aCount"
-    FROM users u LEFT JOIN private_questions t ON t.user_id = u.id
-    WHERE u.id = ${owner} AND u.role = 'admin' ORDER BY t.created_at DESC, t.id`
-  if (!rows.length) return null
-  return rows[0].id === null ? [] : rows as Question[]
+type BankAccount = Pick<User, 'id' | 'email' | 'password' | 'role'>
+
+export async function loadQuestionBank(owner: number) {
+  // One account row, including an empty list for a newly-created admin.
+  // Keep credentials separate from the explicit projection sent to the client.
+  const [row] = await sql`SELECT u.id, u.email, u.password, u.role,
+    COALESCE((SELECT json_agg(qs) FROM (
+      SELECT t.id, t.q, t.a, t.c, t.project, t.fav, t.archived, t.mistakes, t.revision,
+        jsonb_array_length(t.images->'q') AS "qCount", jsonb_array_length(t.images->'a') AS "aCount"
+      FROM private_questions t WHERE t.user_id = u.id ORDER BY t.created_at DESC, t.id
+    ) qs), '[]'::json) AS items
+    FROM users u WHERE u.id = ${owner} AND u.role = 'admin'`
+  if (!row) return null
+  const { items, ...account } = row
+  return { account: account as BankAccount, items: items as Question[] }
 }
 
 export async function questionImages(owner: number, id: string, revision: number): Promise<Images | null> {

@@ -9,7 +9,11 @@ import { logFailure } from '@/lib/security/log'
 import { getUserByEmail, getUserById } from '@/lib/db'
 import { allowAuthAttempt, normalizeEmail } from '@/lib/auth-rate-limit'
 
-export const authOptions: NextAuthOptions = {
+type SessionAccount = Pick<import('@/lib/db/users').User, 'id' | 'email' | 'password' | 'role'>
+type AccountLookup = (id: number) => Promise<SessionAccount | null>
+
+// A server page can join its own data to the account read without skipping JWT validation.
+export const createAuthOptions = (lookup: AccountLookup = getUserById): NextAuthOptions => ({
   providers: [
     GitHub({
       clientId: process.env.GITHUB_ID!,
@@ -84,7 +88,7 @@ export const authOptions: NextAuthOptions = {
         }
         const id = Number(token.dbId ?? token.sub)
         if (!Number.isSafeInteger(id) || id <= 0) return {}
-        dbUser ??= await getUserById(id)
+        dbUser ??= await lookup(id)
         if (!dbUser || normalizeEmail(token.email) !== normalizeEmail(dbUser.email)) return {}
         if (token.passwordStamp && token.passwordStamp !== passwordSessionStamp(id, dbUser.password)) return {}
         token.dbId = String(dbUser.id)
@@ -110,4 +114,6 @@ export const authOptions: NextAuthOptions = {
     signIn: '/admin/login',
     error:  '/admin/login',
   },
-}
+})
+
+export const authOptions = createAuthOptions()

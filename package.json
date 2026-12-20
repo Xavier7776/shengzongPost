@@ -44,6 +44,7 @@
     "@univerjs/presets": "1.5.0",
     "bcryptjs": "^3.0.3",
     "dotenv": "^17.4.2",
+    "katex": "^0.19.1",
     "lowlight": "^3.3.0",
     "lucide-react": "^0.475.0",
     "marked": "^18.0.4",

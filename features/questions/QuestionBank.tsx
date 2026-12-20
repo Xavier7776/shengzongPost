@@ -12,6 +12,7 @@ import { download, readDraft, restore, save, write } from './client'
 import { emptyImages, type Draft, type Question } from './model'
 import Editor from './Editor'
 import Pictures from './Pictures'
+import QuestionText from './QuestionText'
 import Practice from './Practice'
 import s from './bank.module.css'
 
@@ -228,7 +229,7 @@ export default function QuestionBank({ owner, initial, startPractice }: {
           catch { setMessage('请选中答案手动复制') }
         }}><Copy /></button>}
       </header>
-      {!concealed && <><p>{highlight(t.a)}</p><Pictures item={t} side="a" zoom={zoom} /></>}
+      {!concealed && <><QuestionText text={t.a} highlight={highlight} /><Pictures item={t} side="a" zoom={zoom} /></>}
     </div>
   }
   const empty = <div className={s.empty}>
@@ -327,7 +328,7 @@ export default function QuestionBank({ owner, initial, startPractice }: {
               <span>{current.project || '未分项目'} · {current.c}{current.mistakes > 0 && ` · 错 ${current.mistakes} 次`}</span>
               {actions(current)}
             </header>
-            <h2>{highlight(current.q || '图片题')}</h2>
+            <QuestionText title text={current.q || '图片题'} highlight={highlight} />
           </div>
           <Pictures item={current} side="q" zoom={zoom} />
           {answer(current, hidden)}

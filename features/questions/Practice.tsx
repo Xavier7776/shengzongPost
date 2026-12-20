@@ -5,6 +5,7 @@ import { button, control, primary } from '@/features/study-records/RecordEditor'
 import type { Question } from './model'
 import { candidates, draw, type Scope } from './draw'
 import Pictures from './Pictures'
+import QuestionText from './QuestionText'
 import s from './bank.module.css'
 
 type Props = {
@@ -121,12 +122,12 @@ export default function Practice({ pool, initialProject, initialScope, record, l
         <article className={s.reader + ' ' + s.card} key={current.id}>
           <div className={s.cover}>
             <header><span>{current.project || '未分项目'} · {current.c}</span></header>
-            <h2>{current.q || '图片题'}</h2>
+            <QuestionText title text={current.q || '图片题'} />
           </div>
           <Pictures item={current} side="q" zoom={zoom} />
           {revealed ? <div className={s.answer}>
             <h3 className="my-2 text-base font-bold text-slate-900">参考答案</h3>
-            <p>{current.a}</p>
+            <QuestionText text={current.a} />
             <Pictures item={current} side="a" zoom={zoom} />
             <p className="mt-5 !text-sm text-slate-500">对照答案自评，答错会自动记入错题本。</p>
             <div className="mt-3 grid grid-cols-2 gap-3">
