@@ -1,4 +1,4 @@
-import { emptyImages, parseBackup, type Draft, type Images, type Question } from './model'
+import { experimentProject, emptyImages, parseBackup, type Draft, type Images, type Question } from './model'
 
 const endpoint = '/api/admin/questions'
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
@@ -30,7 +30,7 @@ export async function save(owner: number, draft: Draft, existing?: Question): Pr
   return { ...entry, id, revision, createdDay, qCount: images.q.length, aCount: images.a.length }
 }
 
-export async function download(items: Question[]) {
+export async function download(items: Question[], name = '题屿题库') {
   const parts = ['{"version":2,"items":[']
   for (const item of items) {
     if (parts.length > 1) parts.push(',')
@@ -39,16 +39,24 @@ export async function download(items: Question[]) {
   parts.push(']}')
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob(parts, { type: 'application/json' }))
-  link.download = `题屿题库-${new Date().toLocaleDateString('sv-SE')}.json`
+  link.download = `${name}-${new Date().toLocaleDateString('sv-SE')}.json`
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
 }
 
 const key = (t: Draft | Question) => JSON.stringify([t.q, t.a, t.c, t.project])
-export async function restore(source: File, owner: number, items: Question[], add: (t: Question) => void) {
+export async function restore(source: File, owner: number, items: Question[], add: (t: Question) => void, experiments = false) {
   let data
   try { data = JSON.parse(await source.text()) } catch { throw new Error('请选择题屿导出的 JSON 备份。') }
-  const drafts = parseBackup(data)
+  const backup = parseBackup(data)
+  const drafts = backup.filter(t => (t.project === experimentProject) === experiments)
+  if (drafts.length !== backup.length) {
+    const other = experiments ? '我的题库' : experimentProject
+    if (!drafts.length) throw new Error(`请到「${other}」导入这份备份。`)
+    if (!window.confirm(`只导入当前板块的 ${drafts.length} 条内容？其他内容请到「${other}」单独导入。`)) {
+      throw new Error('已取消导入')
+    }
+  }
   const known = new Map<string, Question[]>()
   for (const t of items) known.set(key(t), [...(known.get(key(t)) ?? []), t])
   let count = 0

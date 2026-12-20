@@ -50,7 +50,7 @@
 .tabs button:hover { background:none }
 .tabs [aria-pressed=true] { border-color:#2563eb; color:var(--accent) }
 .tabs button:not([aria-pressed]) { margin-left:auto }
-.tabs [aria-label="题目目录"] { display:none }
+.tabs :is([aria-label="题目目录"],[aria-label="实验目录"]) { display:none }
 .content { display:grid; align-items:start; gap:32px; grid-template-columns:minmax(0,1fr) }
 .bank[data-layout=split] .content { grid-template-columns:minmax(15rem,31%) minmax(0,1fr); gap:24px }
 .toc { grid-area:1/1; position:sticky; top:96px; overflow:auto; max-height:calc(100dvh - 118px); scrollbar-width:thin; scrollbar-gutter:stable }
@@ -164,7 +164,7 @@
 @media(max-width:767px) {
   .bank { --space:16px }
   .bank[data-layout=split] .content { grid-template-columns:minmax(0,1fr) }
-  .tabs [aria-label="题目目录"] { display:flex }
+  .tabs :is([aria-label="题目目录"],[aria-label="实验目录"]) { display:flex }
   .filters { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; margin-top:20px }
   .selects { grid-area:2/1/3/3; gap:8px }
   .search { gap:6px; padding:0 8px }
