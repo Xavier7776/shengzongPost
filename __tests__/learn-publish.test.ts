@@ -30,7 +30,7 @@ describe('learn publication integrity', () => {
     sql.mockResolvedValueOnce([]).mockResolvedValueOnce([{inserted:1}]).mockResolvedValueOnce([stored()])
     await expect(publishEdition(edition)).resolves.toMatchObject({created:true,alreadyExists:false,verified:true,dbStatus:'db_ready',publicStatus:'public_ready'})
     expect(sql).toHaveBeenCalledTimes(3)
-    for(const path of ['/','/blog','/learn','/feed.xml','/sitemap.xml','/blog/'+slugFor(edition)])expect(revalidate).toHaveBeenCalledWith(path)
+    for(const path of ['/','/blog','/feed.xml','/sitemap.xml','/blog/'+slugFor(edition)])expect(revalidate).toHaveBeenCalledWith(path)
     expect(revalidate).toHaveBeenCalledWith('/blog/[slug]','page')
   })
   it('accepts a content-identical retry with no new write or source request', async () => {

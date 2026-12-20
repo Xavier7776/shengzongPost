@@ -5,7 +5,7 @@ import { listQuestions } from '@/lib/db/private-questions'
 import QuestionBank from '@/features/questions/QuestionBank'
 
 export const dynamic = 'force-dynamic'
-export const metadata = { title: '私人题库 · 学习 · MindStack', robots: { index: false, follow: false } }
+export const metadata = { title: '我的题库 · MindStack', robots: { index: false, follow: false } }
 
 export default async function QuestionsPage({ searchParams }: { searchParams: Promise<{ mode?: string }> }) {
   const session = await getServerSession(authOptions)

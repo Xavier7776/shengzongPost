@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import Practice from '@/features/questions/Practice'
-import { samples } from '@/features/questions/examples'
+import { samples } from './fixtures/questions'
 
 afterEach(() => vi.unstubAllGlobals())
 

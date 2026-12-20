@@ -96,6 +96,19 @@
 .empty { min-height:290px; display:grid; place-content:center; gap:12px; justify-items:center; color:var(--muted) }
 .empty svg { width:24px; height:24px }
 .empty button:not([data-primary]) { color:var(--accent) }
+.welcome {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  margin-top:28px; padding:56px 20px; min-height:clamp(330px,52vh,480px); text-align:center;
+  border:1px dashed #b5c6df; border-radius:16px; background:linear-gradient(165deg,#f4f8ff,#fff 60%);
+}
+.paper {
+  display:grid; place-items:center; width:76px; height:90px; color:#2563eb;
+  background:white; border:1px solid #cddcf7; border-radius:10px; transform:rotate(6deg);
+  box-shadow:-8px 6px #e0ebff,-9px 7px #c3d6fa,0 10px 24px #1d4ed81a;
+}
+.paper svg { width:34px; height:34px; stroke-width:1.6 }
+.welcome h2 { margin:32px 0 8px; font-weight:700; font-size:22px; color:var(--ink) }
+.welcome p { margin-bottom:24px; color:var(--muted); line-height:1.8; text-wrap:balance }
 .pics { display:flex; flex-wrap:wrap; gap:12px; margin:0 0 16px }
 .pics button { padding:0; max-width:100% }
 .pics img { max-height:55vh; object-fit:contain; cursor:zoom-in; border-radius:8px }
@@ -121,6 +134,10 @@
 .fields input { margin-top:8px; font-weight:400 }
 .editor p { color:var(--muted); font-size:13px; margin:16px 0 }
 .editor [role=alert] { color:#b91c1c }
+.ocr { background:#eff6ff; color:var(--ink); padding:14px; margin-top:14px; border-radius:10px; font-size:13px; line-height:1.65 }
+.ocr label { display:inline-flex; align-items:center; gap:6px; flex:none; cursor:pointer }
+.ocr input { accent-color:#2563eb; width:16px; height:16px }
+.ocr button { margin-left:auto }
 .editor footer { justify-content:flex-end }
 .thumbs { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px }
 .thumbs button { position:relative; padding:0 }

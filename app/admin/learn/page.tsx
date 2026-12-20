@@ -65,8 +65,8 @@ export default async function AdminLearnPage() {
             是否与阅读器预期正文一致。此页面不调用模型，也不自动修改文章。
           </p>
         </div>
-        <Link href="/learn" className="inline-flex items-center gap-2 rounded-lg border bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:border-blue-300">
-          查看公开学习中心 <ExternalLink className="h-4 w-4"/>
+        <Link href="/admin/learn/archive" prefetch={false} className="inline-flex items-center gap-2 rounded-lg border bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:border-blue-300">
+          查看历史目录 <ExternalLink className="h-4 w-4"/>
         </Link>
       </div>
 

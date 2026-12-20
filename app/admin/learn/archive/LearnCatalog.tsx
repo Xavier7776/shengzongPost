@@ -30,7 +30,7 @@ const target = (topic: Topic | null, page = 1) => {
   if (topic) query.set('topic', topic)
   if (page > 1) query.set('page', String(page))
   const text = query.toString()
-  return '/learn' + (text ? '?' + text : '')
+  return '/admin/learn/archive' + (text ? '?' + text : '')
 }
 const iconFor: Record<Topic,string> = {
   agent: 'Agent · 工具与规划',

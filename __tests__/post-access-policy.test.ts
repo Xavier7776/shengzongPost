@@ -92,7 +92,7 @@ describe('bulk post mutations', () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ ok: true, count: 1 })
     expect(revalidate).toHaveBeenCalledWith('/blog')
-    expect(revalidate).toHaveBeenCalledWith('/learn')
+    expect(revalidate).not.toHaveBeenCalledWith('/admin/learn/archive')
     expect(revalidate).toHaveBeenCalledWith('/blog/article')
     expect(sql).toHaveBeenCalledOnce()
   })
