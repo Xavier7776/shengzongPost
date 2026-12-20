@@ -37,3 +37,25 @@ it('renders private diagrams in the answer only when requested, with remaining i
   click('收起答案')
   expect(screen.queryByRole('img')).toBeNull()
 })
+
+it('filters by publication day and chapter, conceals answers and carries the selection into practice', () => {
+  const initial = samples.slice(0, 4).map((t, i) => ({
+    ...t, project: '论文答辩', c: i === 1 ? '乙' : '甲', archived: false, createdDay: '2026-12-29',
+    a: ['**第 01 期 · 12 月 7 日 · A**', '**第 01 期 · 12 月 7 日 · B**', '**第 30 期 · 2027 年 1 月 5 日 · C**', 'D'][i],
+  }))
+  render(<QuestionBank owner={7} initial={initial} startPractice={false} />)
+  const filter = screen.getByLabelText('按答辩日期和期次筛选')
+  expect(within(filter).getAllByRole('option').map(o => o.textContent)).toEqual([
+    '答辩日期 · 全部期次', '2027-01-05 · 第 030 期', '2026-12-29 · 专项', '2026-12-07 · 第 001 期',
+  ])
+  click('查看答案')
+  fireEvent.change(filter, { target: { value: '2026-12-07 · 第 001 期' } })
+  expect(screen.getByRole('button', { name: '查看答案' })).toBeVisible()
+  expect(screen.getByText('全部 2')).toBeVisible()
+  fireEvent.change(screen.getByLabelText('按分类筛选'), { target: { value: '乙' } })
+  expect(screen.getByText('全部 1')).toBeVisible()
+  click('刷题模式')
+  expect(screen.getByText('本轮随机抽取 1 道题')).toBeVisible()
+  click('开始刷题')
+  expect(screen.getByText('论文答辩 · 乙 · 2026-12-07 · 第 001 期')).toBeVisible()
+})

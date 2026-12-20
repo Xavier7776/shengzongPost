@@ -4,6 +4,7 @@ import StudyHeader from '@/features/study-plan/StudyHeader'
 import { button, control, primary } from '@/features/study-records/RecordEditor'
 import type { Question } from './model'
 import { candidates, draw, type Scope } from './draw'
+import { defenseDate, defenseDates, defenseProject, questionLabel } from './defense'
 import Pictures from './Pictures'
 import AnswerBody from './AnswerBody'
 import QuestionText from './QuestionText'
@@ -12,6 +13,8 @@ import s from './bank.module.css'
 type Props = {
   pool: Question[]
   initialProject: string
+  initialDate?: string
+  initialCategory?: string
   initialScope: Scope
   record: (item: Question) => Promise<Question>
   leave: (review: boolean) => void
@@ -20,14 +23,23 @@ type Props = {
 type Miss = { item: Question; state: 'pending' | 'saved' | 'failed'; error?: string }
 type Round = { deck: Question[]; index: number; missed: Miss[] }
 
-export default function Practice({ pool, initialProject, initialScope, record, leave, zoom }: Props) {
+export default function Practice({ pool, initialProject, initialDate = '', initialCategory = '', initialScope, record, leave, zoom }: Props) {
   const [project, setProject] = useState(initialProject)
+  const [date, setDate] = useState(initialDate)
+  const [category, setCategory] = useState(initialCategory)
+  const dates = useMemo(() => defenseDates(pool), [pool])
+  const showDates = dates.length > 0 && (!project || project === defenseProject)
+  const categories = useMemo(() => Array.from(new Set(pool
+    .filter(t => !project || (t.project || '未分项目') === project)
+    .map(t => t.c))), [pool, project])
   const [scope, setScope] = useState(initialScope)
   const [limit, setLimit] = useState(0)
   const [round, setRound] = useState<Round>()
   const [revealed, setRevealed] = useState(false)
   const projects = useMemo(() => Array.from(new Set(pool.map(t => t.project || '未分项目'))), [pool])
-  const available = useMemo(() => candidates(pool, project, scope), [pool, project, scope])
+  const available = useMemo(() => candidates(pool, project, scope).filter(t =>
+    (!date || date === defenseDate(t)) && (!category || t.c === category)
+  ), [pool, project, scope, date, category])
   const current = round?.deck[round.index]
   const count = round?.deck.length ?? 0
   const wrong = round?.missed.length ?? 0
@@ -89,11 +101,27 @@ export default function Practice({ pool, initialProject, initialScope, record, l
       {!round ? <div className={s.reader}>
         <div className="grid gap-5 py-6 font-semibold text-slate-700 sm:grid-cols-2">
           <label className="min-w-0 sm:col-span-2">练习项目
-            <select className={control + ' mt-2 font-normal'} value={project} onChange={e => setProject(e.target.value)}>
+            <select className={control + ' mt-2 font-normal'} value={project} onChange={e => {
+              setProject(e.target.value); setDate(''); setCategory('')
+            }}>
               <option value="">全部项目</option>
               {projects.map(name => <option key={name}>{name}</option>)}
             </select>
           </label>
+          {(showDates || category) && <>
+            <label>题目分类
+              <select className={control + ' mt-2 font-normal'} value={category} onChange={e => setCategory(e.target.value)}>
+                <option value="">全部分类</option>
+                {categories.map(name => <option key={name}>{name}</option>)}
+              </select>
+            </label>
+            {showDates && <label>答辩日期
+              <select className={control + ' mt-2 font-normal'} value={date} onChange={e => setDate(e.target.value)}>
+                <option value="">全部期次</option>
+                {dates.map(day => <option key={day}>{day}</option>)}
+              </select>
+            </label>}
+          </>}
           <label>题目范围
             <select className={control + ' mt-2 font-normal'} value={scope} onChange={e => setScope(e.target.value as Scope)}>
               <option>全部</option><option>收藏</option><option>错题本</option>
@@ -122,7 +150,7 @@ export default function Practice({ pool, initialProject, initialScope, record, l
         </div>
         <article className={s.reader + ' ' + s.card} key={current.id}>
           <div className={s.cover}>
-            <header><span>{current.project || '未分项目'} · {current.c}</span></header>
+            <header><span>{questionLabel(current)}</span></header>
             <QuestionText title text={current.q || '图片题'} />
           </div>
           <Pictures item={current} side="q" zoom={zoom} />

@@ -26,7 +26,8 @@ export async function save(owner: number, draft: Draft, existing?: Question): Pr
   const id = existing?.revision ? existing.id : crypto.randomUUID()
   const revision = await write(owner, { type: 'save', item: draft, id, revision: existing?.revision ?? 0 })
   const { images, ...entry } = draft
-  return { ...entry, id, revision, qCount: images.q.length, aCount: images.a.length }
+  const createdDay = existing?.createdDay ?? new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date())
+  return { ...entry, id, revision, createdDay, qCount: images.q.length, aCount: images.a.length }
 }
 
 export async function download(items: Question[], name = '题屿题库') {

@@ -11,6 +11,7 @@ import { appendImages, useImageInput } from './images'
 import { download, readDraft, restore, save, write } from './client'
 import { experimentProject, emptyImages, type Draft, type Question } from './model'
 import Editor from './Editor'
+import { defenseDate, defenseDates, defenseProject, questionLabel } from './defense'
 import Pictures from './Pictures'
 import AnswerBody from './AnswerBody'
 import QuestionText from './QuestionText'
@@ -47,6 +48,9 @@ export default function QuestionBank({ owner, initial, startPractice }: {
   const [view, setView] = useState<View>('全部')
   const [project, setProject] = useState('')
   const [category, setCategory] = useState('')
+  const [date, setDate] = useState('')
+  const dates = useMemo(() => defenseDates(items), [items])
+  const activeDate = dates.includes(date) ? date : ''
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState('')
   const [revealed, setRevealed] = useState('')
@@ -76,10 +80,11 @@ export default function QuestionBank({ owner, initial, startPractice }: {
   const terms = useMemo(() => query.trim().toLowerCase().split(/\s+/).filter(Boolean), [query])
   const filtered = useMemo(() => items.filter(t => {
     if ((project && (t.project || '未分项目') !== project) || (category && category !== t.c)) return false
+    if (activeDate && defenseDate(t) !== activeDate) return false
     if (!terms.length) return true
-    const text = [t.q, t.a, t.c, t.project].join(' ').toLowerCase()
+    const text = [t.q, t.a, t.c, t.project, defenseDate(t)].join(' ').toLowerCase()
     return terms.every(term => text.includes(term))
-  }), [items, project, category, terms])
+  }), [items, project, category, activeDate, terms])
   const groups = useMemo(() => ({
     全部: filtered.filter(t => !t.archived),
     收藏: filtered.filter(t => !t.archived && t.fav),
@@ -118,7 +123,7 @@ export default function QuestionBank({ owner, initial, startPractice }: {
     }
   }
   function reset(nextView: View = '全部', id = '') {
-    setQuery(''); setProject(''); setCategory(''); setView(nextView); setLimit(50)
+    setQuery(''); setProject(''); setCategory(''); setDate(''); setView(nextView); setLimit(50)
     select(id)
   }
   function changeLayout(next: Layout) {
@@ -248,14 +253,14 @@ export default function QuestionBank({ owner, initial, startPractice }: {
     </div>
   }
   const empty = <div className={s.empty}>
-    <Search /><h2>{query || category || project ? '没有找到匹配的题目' : `暂无${view === '全部' ? '' : view}题目`}</h2>
-    {query || category || project || view !== '全部'
+    <Search /><h2>{query || category || activeDate || project ? '没有找到匹配的题目' : `暂无${view === '全部' ? '' : view}题目`}</h2>
+    {query || category || activeDate || project || view !== '全部'
       ? <button onClick={() => reset()}>查看全部题目</button>
       : <button data-primary className={primary} onClick={() => setForm(newForm())}>添加题目</button>}
   </div>
 
   return <section className={s.bank} aria-label="题屿" data-layout={practice ? 'card' : layout} data-directory={directory}>
-    {practice ? <Practice pool={items} initialProject={project} initialScope={view === '已归档' ? '全部' : view}
+    {practice ? <Practice pool={items} initialProject={project} initialDate={activeDate} initialCategory={category} initialScope={view === '已归档' ? '全部' : view}
       record={record} zoom={zoom} leave={review => {
         setPractice(false)
         if (startPractice) window.history.replaceState(null, '', '/study/questions')
@@ -292,7 +297,7 @@ export default function QuestionBank({ owner, initial, startPractice }: {
         {query ? <button aria-label="清空搜索" onClick={() => { setQuery(''); select() }}><X /></button> : <kbd>/</kbd>}
       </label>
       <div className={s.selects}>
-        <label><Folder /><select aria-label="按项目筛选" value={project} onChange={e => { setProject(e.target.value); select() }}>
+        <label><Folder /><select aria-label="按项目筛选" value={project} onChange={e => { setProject(e.target.value); setDate(''); setCategory(''); select() }}>
           <option value="">全部项目</option>
           {unique(items.map(t => t.project || '未分项目')).map(name => <option key={name}>{name}</option>)}
         </select><ChevronDown /></label>
@@ -300,6 +305,12 @@ export default function QuestionBank({ owner, initial, startPractice }: {
           <option value="">全部分类</option>
           {categories.map(name => <option key={name}>{name}</option>)}
         </select><ChevronDown /></label>
+        {dates.length > 0 && (!project || project === defenseProject) && <label className={s.date}>
+          <select aria-label="按答辩日期和期次筛选" value={activeDate} onChange={e => { setDate(e.target.value); select() }}>
+            <option value="">答辩日期 · 全部期次</option>
+            {dates.map(day => <option key={day}>{day}</option>)}
+          </select><ChevronDown />
+        </label>}
       </div>
       <div role="group" aria-label="阅读方式" className={s.modes}>
         {(Object.keys(layouts) as Layout[]).map(k => <button key={k} aria-label={layouts[k]} title={layouts[k]}
@@ -331,7 +342,7 @@ export default function QuestionBank({ owner, initial, startPractice }: {
               <button aria-expanded={expanded.has(t.id)} onClick={() => {
                 setSelected(t.id)
                 setOpened(expanded.has(t.id) ? opened.filter(id => id !== t.id) : [...opened, t.id])
-              }}><b>{pad(i + 1)}</b><span>{highlight(t.q || '图片题')}</span><small>{t.project} · {t.c}{t.mistakes > 0 && ` · 错 ${t.mistakes} 次`}</small><ChevronDown /></button>
+              }}><b>{pad(i + 1)}</b><span>{highlight(t.q || '图片题')}</span><small>{questionLabel(t)}{t.mistakes > 0 && ` · 错 ${t.mistakes} 次`}</small><ChevronDown /></button>
               {actions(t)}
             </header>
             <Pictures item={t} side="q" zoom={zoom} />
@@ -341,7 +352,7 @@ export default function QuestionBank({ owner, initial, startPractice }: {
         </> : <article className={s.card}>
           <div className={s.cover}>
             <header>
-              <span>{current.project || '未分项目'} · {current.c}{current.mistakes > 0 && ` · 错 ${current.mistakes} 次`}</span>
+              <span>{questionLabel(current)}{current.mistakes > 0 && ` · 错 ${current.mistakes} 次`}</span>
               {actions(current)}
             </header>
             <QuestionText title text={current.q || '图片题'} highlight={highlight} />
