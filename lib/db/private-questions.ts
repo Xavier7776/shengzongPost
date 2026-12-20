@@ -10,6 +10,7 @@ export async function loadQuestionBank(owner: number) {
   const [row] = await sql`SELECT u.id, u.email, u.password, u.role,
     COALESCE((SELECT json_agg(qs) FROM (
       SELECT t.id, t.q, t.a, t.c, t.project, t.fav, t.archived, t.mistakes, t.revision,
+        to_char(t.created_at AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD') AS "createdDay",
         jsonb_array_length(t.images->'q') AS "qCount", jsonb_array_length(t.images->'a') AS "aCount"
       FROM private_questions t WHERE t.user_id = u.id ORDER BY t.created_at DESC, t.id
     ) qs), '[]'::json) AS items

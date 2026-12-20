@@ -12,6 +12,7 @@ export type Draft = Entry & { images: Images }
 export type Question = Entry & {
   id: string
   revision: number
+  createdDay?: string
   qCount: number
   aCount: number
 }
