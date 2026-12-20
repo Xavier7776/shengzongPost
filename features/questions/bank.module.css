@@ -30,9 +30,9 @@
 .search input::placeholder { color:#64748b }
 .search kbd { padding:1px 7px; border-radius:4px; background:#f1f5f9; font-size:12px }
 .selects { flex:1.1 }
-.selects:has(.date) { flex:2.25 }
-.selects:has(.date) label:first-child { flex:.92 }
-.selects label.date { flex:1.26; font-variant-numeric:tabular-nums }
+.selects:has(.date) { flex:2.65 }
+.selects:has(.date) label:first-child { flex:.83 }
+.selects label.date { flex:1.1; font-variant-numeric:tabular-nums }
 .selects label { flex:1; position:relative }
 .selects label:first-child { flex:1.35 }
 .selects svg { pointer-events:none; position:absolute; right:12px }
@@ -195,8 +195,9 @@
 }
 .bank .practice { color:var(--accent) }
 @media(max-width:640px) {
-  .selects:has(.date) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .selects:has(.date) { display:grid; grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr) }
   .date { grid-column:1/-1 }
+  .cover header > span { text-wrap:balance }
 }
 @media(max-width:500px) {
   .bank > header summary span { display:none }
