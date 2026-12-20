@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { getServerSession, type NextAuthOptions } from 'next-auth'
 import { loadQuestionBank } from '@/lib/db/private-questions'
+import ExperimentsPage from '@/app/study/questions/experiments/page'
 import QuestionsPage from '@/app/study/questions/page'
 import { samples } from './fixtures/questions'
 
@@ -8,6 +9,7 @@ vi.mock('next-auth', () => ({ getServerSession: vi.fn() }))
 vi.mock('@/lib/db', () => ({ getUserByEmail: vi.fn(), getUserById: vi.fn() }))
 vi.mock('@/lib/auth-rate-limit', () => ({ normalizeEmail: (value: string) => value }))
 vi.mock('@/lib/db/private-questions', () => ({ loadQuestionBank: vi.fn() }))
+vi.mock('@/features/questions/ExperimentResults', () => ({ default: () => null }))
 vi.mock('@/features/questions/QuestionBank', () => ({ default: () => null }))
 
 const page = (mode?: string) => QuestionsPage({ searchParams: Promise.resolve({ mode }) })
@@ -53,4 +55,16 @@ it('loads a fresh bank once per request and only exposes question props', async 
   expect(lookup).toHaveBeenCalledExactlyOnceWith(7)
   expect((await page()).props).toEqual({ owner: 7, initial: samples, startPractice: false })
   expect(lookup).toHaveBeenCalledTimes(2)
+})
+
+it('keeps comparisons out of the ordinary bank and direct practice, including starred mistakes', async () => {
+  const experiment = { ...samples[0], project: '实验结果对比', fav: true, mistakes: 2 }
+  lookup.mockResolvedValue({ account, items: [experiment, ...samples.slice(1)] })
+  expect((await page()).props.initial).toEqual(samples.slice(1))
+  expect((await page('practice')).props.initial).toEqual(samples.slice(1))
+  expect((await ExperimentsPage()).props).toEqual({
+    owner: 7, initial: [experiment],
+  })
+  session.mockResolvedValueOnce(null)
+  await expect(ExperimentsPage()).rejects.toThrow('NEXT_REDIRECT')
 })

@@ -2,14 +2,14 @@
 
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Archive, ArchiveRestore, ArrowLeft, ArrowRight, BookOpen, ChevronDown, Copy, Database,
+import { Archive, ArchiveRestore, ArrowLeft, ArrowRight, ChartColumn, BookOpen, ChevronDown, Copy, Database,
   Download, Ellipsis, Eye, EyeOff, Folder, ImagePlus, List, PanelLeft, Pencil, Plus, Search, Shuffle, Check,
   Star, Trash2, Upload, X } from 'lucide-react'
 import StudyHeader from '@/features/study-plan/StudyHeader'
 import { primary } from '@/features/study-records/RecordEditor'
 import { appendImages, useImageInput } from './images'
 import { download, readDraft, restore, save, write } from './client'
-import { emptyImages, type Draft, type Question } from './model'
+import { experimentProject, emptyImages, type Draft, type Question } from './model'
 import Editor from './Editor'
 import Pictures from './Pictures'
 import AnswerBody from './AnswerBody'
@@ -264,6 +264,7 @@ export default function QuestionBank({ owner, initial, startPractice }: {
       }} /> : <>
     <StudyHeader title="我的题库" subtitle={items.length ? `${items.length} 道题 · ${projects.length} 个项目` : '仅自己可见'}>
       <Link href="/study" prefetch={false} className={s.back}><ArrowLeft />学习计划</Link>
+      <Link href="/study/questions/experiments" prefetch={false} className={s.back}><ChartColumn />实验结果对比</Link>
       {!!items.length && <Menu label="数据管理" icon={<Database />}>
         <button disabled={busy} onClick={() => input.current?.click()}><Upload />导入备份</button>
         <button disabled={busy || !items.length} onClick={() => run(() => download(items))}><Download />导出个人题库</button>
@@ -359,6 +360,7 @@ export default function QuestionBank({ owner, initial, startPractice }: {
     {over && <div role="status" className={s.dropOverlay}><ImagePlus />松开图片，添加到新题目</div>}
     {form && <Editor key={form.key} auto={autoFormat} setAuto={setAutoFormat} fromImage={!!form.fromImage} initial={form.initial} editing={!!form.item} categories={categories}
       projects={projects} close={() => { setAutoFormat(false); setForm(undefined) }} submit={async (draft, again) => {
+        if (draft.project === experimentProject) throw new Error('请在「实验结果对比」板块添加实验记录。')
         const row = await save(owner, draft, form.item)
         store(row); reset(row.archived ? '已归档' : '全部', row.id)
         if (!again) setAutoFormat(false)

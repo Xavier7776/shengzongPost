@@ -9,6 +9,7 @@ import s from './bank.module.css'
 import ImageText from './ImageText'
 
 interface Props {
+  experiment?: boolean
   initial: Draft
   editing: boolean
   fromImage: boolean
@@ -20,7 +21,7 @@ interface Props {
   submit: (draft: Draft, again: boolean) => Promise<void>
 }
 
-export default function Editor({ initial, auto, setAuto, editing, fromImage, projects, categories, close, submit }: Props) {
+export default function Editor({ experiment, initial, auto, setAuto, editing, fromImage, projects, categories, close, submit }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [draft, setDraft] = useState(initial)
   const [busy, setBusy] = useState(false)
@@ -66,18 +67,18 @@ export default function Editor({ initial, auto, setAuto, editing, fromImage, pro
       e.preventDefault()
       if (busy) return
       const item = parseDraft(draft)
-      if (!item) return setError('题目和答案都需要文字或图片。')
+      if (!item) return setError(experiment ? '标题和结果都需要文字或图片。' : '题目和答案都需要文字或图片。')
       const again = (e.nativeEvent as SubmitEvent).submitter?.id === 'again'
       setBusy(true)
       try { await submit(item, again) }
       catch (err) { setError(err instanceof Error ? err.message : '保存失败，请重试。') }
       finally { setBusy(false) }
     }}>
-      <header><h2 id="editor-title">{editing ? '编辑题目' : '添加题目'}</h2>
+      <header><h2 id="editor-title">{(editing ? '编辑' : '添加') + (experiment ? '实验记录' : '题目')}</h2>
         <button type="button" onClick={cancel} aria-label="关闭"><X /></button></header>
       <fieldset disabled={busy}>
         {(['q', 'a'] as const).map(side => {
-          const label = side === 'q' ? '题目' : '答案'
+          const label = experiment ? (side === 'q' ? '标题' : '结果') : (side === 'q' ? '题目' : '答案')
           return <div key={side} data-side={side} className={s.imageField} data-over={over === side}
             onFocus={() => setActive(side)} onPointerDown={() => setActive(side)}>
             <div className={s.formLabel}><label htmlFor={side}>{label}</label>
@@ -128,14 +129,14 @@ export default function Editor({ initial, auto, setAuto, editing, fromImage, pro
             }} />
           : <button type="button" onClick={() => setBatch(draft.images)}>识别全部配图</button>)}
         <div className={s.fields}>
-          <label>归属项目<input className={control} maxLength={80} list="project-options" placeholder="选择或新建项目" value={draft.project}
-            onChange={e => setDraft({ ...draft, project: e.target.value })} /></label>
+          {!experiment && <label>归属项目<input className={control} maxLength={80} list="project-options" placeholder="选择或新建项目" value={draft.project}
+            onChange={e => setDraft({ ...draft, project: e.target.value })} /></label>}
           <datalist id="project-options">{projects.map(name => <option key={name}>{name}</option>)}</datalist>
           <label>分类<input className={control} maxLength={50} list="category-options" placeholder="选择或新建分类" value={draft.c}
             onChange={e => setDraft({ ...draft, c: e.target.value })} /></label>
           <datalist id="category-options">{categories.map(name => <option key={name}>{name}</option>)}</datalist>
         </div>
-        {error ? <p role="alert">{error}</p> : <p>仅本人可见 · 每题限 8 张图，压缩后共 2.7 MB 以内</p>}
+        {error ? <p role="alert">{error}</p> : <p>仅本人可见 · 每条限 8 张图，压缩后共 2.7 MB 以内</p>}
         <footer>
           <button type="button" onClick={cancel}>取消</button>
           {!editing && <button className={button + ' !min-h-10'} type="submit" id="again">保存并继续</button>}
