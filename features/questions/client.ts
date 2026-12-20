@@ -43,13 +43,10 @@ export async function download(items: Question[]) {
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
 }
 
-export const key = (t: Draft | Question) => JSON.stringify([t.q, t.a, t.c, t.project])
-export async function restore(source: File | Question[], owner: number, items: Question[], add: (t: Question) => void) {
+const key = (t: Draft | Question) => JSON.stringify([t.q, t.a, t.c, t.project])
+export async function restore(source: File, owner: number, items: Question[], add: (t: Question) => void) {
   let data
-  if (Array.isArray(source)) data = { items: source }
-  else {
-    try { data = JSON.parse(await source.text()) } catch { throw new Error('请选择题屿导出的 JSON 备份。') }
-  }
+  try { data = JSON.parse(await source.text()) } catch { throw new Error('请选择题屿导出的 JSON 备份。') }
   const drafts = parseBackup(data)
   const known = new Map<string, Question[]>()
   for (const t of items) known.set(key(t), [...(known.get(key(t)) ?? []), t])

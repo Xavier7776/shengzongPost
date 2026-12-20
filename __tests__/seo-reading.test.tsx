@@ -5,7 +5,9 @@ import { withHeadingIds } from '@/lib/html/heading-ids'
 import { headingId } from '@/shared/markdown/heading-id'
 import { sanitizeRichHtml } from '@/lib/html/sanitize-post'
 import HeroClient from '@/components/sections/HeroClient'
-import { generateMetadata as learnMetadata } from '@/app/learn/page'
+import RetiredLearnPage from '@/app/learn/page'
+import { redirect } from 'next/navigation'
+vi.mock('next/navigation', () => ({ redirect: vi.fn() }))
 import LearnInteractive from '@/components/learn/LearnInteractive'
 import { makeEdition } from './fixtures/learn-edition'
 vi.mock('@/lib/db/_core',()=>({sql:vi.fn()}))
@@ -21,9 +23,9 @@ describe('reading SEO and accessible controls',()=>{
    expect(encoded).not.toContain('</script>');expect(JSON.parse(encoded)).toEqual(value)
    expect(trail.itemListElement[1].item).toBe('https://example.test/blog/a')
  })
- it('indexes the main learning page and canonicalizes query variants without indexing them',async()=>{
-   const root=await learnMetadata({});expect(root.alternates?.canonical).toBe('/learn');expect(root.robots).toBeUndefined()
-   for(const params of [{topic:'rag'},{page:'2'},{topic:'unknown'}])expect((await learnMetadata({searchParams:Promise.resolve(params)})).robots).toEqual({index:false,follow:true})
+ it('keeps old public reading bookmarks pointed at the blog',()=>{
+   RetiredLearnPage()
+   expect(redirect).toHaveBeenCalledWith('/blog')
  })
  it('keeps text anchors stable when unrelated headings are inserted and disambiguates duplicate text',()=>{
    const used=new Set<string>();expect(headingId('RAG 架构！',used)).toBe('rag-架构');expect(headingId('RAG 架构！',used)).toBe('rag-架构-2')

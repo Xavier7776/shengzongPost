@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const { sql, history } = vi.hoisted(() => ({sql:vi.fn(),history:vi.fn()}))
 vi.mock('@/lib/db/_core', () => ({sql}))
 vi.mock('@/components/sections/ReadingHistory', () => ({getReadingHistory:history, useReadingHistory: history}))
-import LearnIndex from '@/app/learn/page'
+import LearnIndex from '@/app/admin/learn/archive/page'
+vi.mock('@/lib/auth', () => ({ requireAdmin: vi.fn() }))
 const article = {
   slug:'daily-learn-2026-10-09',
   title:'结构切块与安慰剂消融对照',
@@ -27,7 +28,7 @@ describe('AI technology study center', () => {
     expect(screen.getByRole('heading',{name:article.title})).toBeInTheDocument()
     expect(screen.getByRole('link',{name:/阅读本期/})).toHaveAttribute('href','/blog/'+article.slug)
     expect(screen.getByRole('navigation',{name:'专刊主题筛选'})).toBeInTheDocument()
-    expect(screen.getByRole('link',{name:/多模态技术/})).toHaveAttribute('href','/learn?topic=multimodal')
+    expect(screen.getByRole('link',{name:/多模态技术/})).toHaveAttribute('href','/admin/learn/archive?topic=multimodal')
   })
   it('filters categories with shareable URL query params', async () => {
     render(await LearnIndex({searchParams:Promise.resolve({topic:'rag'})}))

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEven
 import Link, { useLinkStatus } from 'next/link'
 import { ArrowDown, ArrowUpRight, BookOpen, RefreshCw, Shuffle, Sparkles } from 'lucide-react'
 import StudyHeader from './StudyHeader'
+import { warmQuestionBank } from '@/features/questions/navigation'
 import StudyJournal from '@/features/study-records/StudyJournal'
 import RecordEditor, { button, control, primary, type TaskRecordDraft } from '@/features/study-records/RecordEditor'
 import { fetchStudyRecords, writeStudyRecord } from '@/features/study-records/client'
@@ -21,12 +22,7 @@ function QuestionBankLabel({ practice = false }: { practice?: boolean }) {
   const { pending } = useLinkStatus()
   return pending
     ? <span role="status" className="inline-flex items-center gap-1.5"><RefreshCw className="size-4 motion-safe:animate-spin" />打开中…</span>
-    : <><Icon className="hidden size-4 sm:block" aria-hidden="true" />{practice ? '刷题' : '私人题库'}</>
-}
-
-function warmQuestionBank() {
-  // Load only interface code. Private data still requires a fresh authenticated navigation.
-  void import('@/features/questions/QuestionBank').catch(() => {})
+    : <><Icon className="hidden size-4 sm:block" aria-hidden="true" />{practice ? '刷题' : '我的题库'}</>
 }
 
 const api = '/api/admin/study-plan'

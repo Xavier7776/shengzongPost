@@ -6,22 +6,26 @@ import { appendImages, clipboardImages, useImageInput } from './images'
 import { parseDraft, type Draft, type Images } from './model'
 import { button, control, primary } from '@/features/study-records/RecordEditor'
 import s from './bank.module.css'
+import ImageText from './ImageText'
 
 interface Props {
   initial: Draft
   editing: boolean
   fromImage: boolean
+  auto: boolean
+  setAuto: (enabled: boolean) => void
   projects: string[]
   categories: string[]
   close: () => void
   submit: (draft: Draft, again: boolean) => Promise<void>
 }
 
-export default function Editor({ initial, editing, fromImage, projects, categories, close, submit }: Props) {
+export default function Editor({ initial, auto, setAuto, editing, fromImage, projects, categories, close, submit }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [draft, setDraft] = useState(initial)
   const [busy, setBusy] = useState(false)
   const [active, setActive] = useState<keyof Images>('q')
+  const [batch, setBatch] = useState<Images | undefined>(fromImage ? initial.images : undefined)
   const over = useImageInput(true, active, attach)
   const [error, setError] = useState('')
   useEffect(() => {
@@ -43,6 +47,9 @@ export default function Editor({ initial, editing, fromImage, projects, categori
       if (!files.length) return
       const images = await appendImages(draft.images, side, files)
       setDraft(previous => ({ ...previous, images }))
+      // Only new, unprocessed attachments are included in this preview.
+      const added = images[side].slice(draft.images[side].length)
+      setBatch((pending = { q: [], a: [] }) => ({ ...pending, [side]: [...pending[side], ...added] }))
       setActive(side)
       requestAnimationFrame(() => dialog.current?.querySelector<HTMLTextAreaElement>('textarea#' + side)?.focus())
     } catch (e) { setError(e instanceof Error ? e.message : '无法读取图片。') }
@@ -86,15 +93,35 @@ export default function Editor({ initial, editing, fromImage, projects, categori
               placeholder={over === side ? '松开即可插入图片' : `输入${label}，或拖入、粘贴图片`} />
             {draft.images[side].length > 0 && <div className={s.thumbs}>
               {draft.images[side].map((url, i) => <button key={i} type="button"
-                aria-label={`移除${label}配图 ${i + 1}`} onClick={() => setDraft({ ...draft, images: {
-                  ...draft.images, [side]: draft.images[side].filter((_, n) => n !== i),
-                } })}>
+                aria-label={`移除${label}配图 ${i + 1}`} onClick={() => {
+                  setBatch(undefined)
+                  setDraft({ ...draft, images: {
+                    ...draft.images, [side]: draft.images[side].filter((_, n) => n !== i),
+                  } })
+                }}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- local data URI */}
                 <img src={url} alt={label + '配图'} /><X size={16} />
               </button>)}
             </div>}
           </div>
         })}
+        {draft.images.q.length + draft.images.a.length > 0 && (batch
+          ? <ImageText key={batch.q.length + batch.a.length} images={batch} auto={auto} toggle={setAuto} accept={(text, remove) => {
+              const append = (side: keyof Images) => [draft[side], text[side]].filter(Boolean).join('\n')
+              const q = append('q'), a = append('a')
+              if (q.length > 8000 || a.length > 32000) {
+                setError('填入后文字过长，请分批处理。')
+                return false
+              }
+              setError('')
+              setDraft({ ...draft, q, a, images: remove ? {
+                q: draft.images.q.slice(0, draft.images.q.length - batch.q.length),
+                a: draft.images.a.slice(0, draft.images.a.length - batch.a.length),
+              } : draft.images })
+              setBatch(undefined)
+              return true
+            }} />
+          : <button type="button" onClick={() => setBatch(draft.images)}>识别全部配图</button>)}
         <div className={s.fields}>
           <label>归属项目<input className={control} maxLength={80} list="project-options" placeholder="选择或新建项目" value={draft.project}
             onChange={e => setDraft({ ...draft, project: e.target.value })} /></label>

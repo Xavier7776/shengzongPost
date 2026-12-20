@@ -75,7 +75,7 @@ export default function UserMenu({ dark = false }: UserMenuProps) {
 
   return (
     <div className="relative" ref={ref}>
-      <button onClick={() => setOpen(v => !v)} className="flex items-center gap-2 group">
+      <button aria-label="账号菜单" aria-expanded={open} onClick={() => setOpen(v => !v)} className="flex items-center gap-2 group">
         <AvatarFrame frameCssKey={frameCssKey} shape="circle">
         <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 ring-2 ring-transparent group-hover:ring-blue-500 transition-all duration-200">
           {avatar ? (
@@ -87,10 +87,10 @@ export default function UserMenu({ dark = false }: UserMenuProps) {
           )}
         </div>
         </AvatarFrame>
-        <span className={`hidden md:flex items-center gap-1.5 transition-colors duration-200 ${
+        <span className={`hidden lg:flex items-center gap-1.5 transition-colors duration-200 ${
           dark ? 'text-white/70 group-hover:text-white' : 'text-gray-500 group-hover:text-gray-900'
         }`}>
-          <span className="text-xs font-bold">{name}</span>
+          <span className="max-w-14 truncate text-xs font-bold">{name}</span>
           <RoleBadge role={role} size="md" />
         </span>
         <ChevronDown className={`w-3 h-3 transition-all duration-200 ${open ? 'rotate-180' : ''} ${

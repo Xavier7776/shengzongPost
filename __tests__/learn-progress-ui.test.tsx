@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import StudyArticle from '@/components/learn/StudyArticle'
 import { useLearningProgress } from '@/components/learn/useLearningProgress'
 import ReadingHistory, { getReadingHistory, hasRead } from '@/components/sections/ReadingHistory'
-import LearnCatalog from '@/app/learn/LearnCatalog'
+import LearnCatalog from '@/app/admin/learn/archive/LearnCatalog'
 import { LEARN_PROGRESS_KEY, parseLearningProgress, serializeLearningProgress, type LearningProgress } from '@/lib/learn/progress'
 import { makeEdition } from './fixtures/learn-edition'
 

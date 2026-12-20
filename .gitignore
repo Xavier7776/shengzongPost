@@ -31,3 +31,6 @@ supabase/.temp/
 .claude
 .trae
 .workbuddy
+
+# Generated from pinned OCR packages
+/public/question-ocr/

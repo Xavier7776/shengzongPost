@@ -8,9 +8,8 @@ import { Archive, ArchiveRestore, ArrowLeft, ArrowRight, BookOpen, ChevronDown, 
 import StudyHeader from '@/features/study-plan/StudyHeader'
 import { primary } from '@/features/study-records/RecordEditor'
 import { appendImages, useImageInput } from './images'
-import { download, key as questionKey, readDraft, restore, save, write } from './client'
+import { download, readDraft, restore, save, write } from './client'
 import { emptyImages, type Draft, type Question } from './model'
-import { samples } from './examples'
 import Editor from './Editor'
 import Pictures from './Pictures'
 import Practice from './Practice'
@@ -41,10 +40,7 @@ export default function QuestionBank({ owner, initial, startPractice }: {
   startPractice: boolean
 }) {
   const [items, setItems] = useState(initial)
-  const [showSamples, setShowSamples] = useState(!initial.length)
-  const [practice, setPractice] = useState<Question[] | undefined>(
-    startPractice ? (initial.length ? initial : samples) : undefined
-  )
+  const [practice, setPractice] = useState(startPractice && initial.length > 0)
   const [layout, setLayout] = useState<Layout>('split')
   const [view, setView] = useState<View>('全部')
   const [project, setProject] = useState('')
@@ -55,6 +51,7 @@ export default function QuestionBank({ owner, initial, startPractice }: {
   const [opened, setOpened] = useState<string[]>([])
   const [limit, setLimit] = useState(50)
   const [directory, setDirectory] = useState(false)
+  const [autoFormat, setAutoFormat] = useState(false)
   const [form, setForm] = useState<Form>()
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -71,16 +68,15 @@ export default function QuestionBank({ owner, initial, startPractice }: {
       setForm({ ...next, fromImage: true })
     })
   })
-  const source = showSamples ? samples : items
-  const projects = useMemo(() => unique([...items, ...samples].map(t => t.project)), [items])
-  const categories = useMemo(() => unique([...items, ...samples].map(t => t.c)), [items])
+  const projects = useMemo(() => unique(items.map(t => t.project)), [items])
+  const categories = useMemo(() => unique(items.map(t => t.c)), [items])
   const terms = useMemo(() => query.trim().toLowerCase().split(/\s+/).filter(Boolean), [query])
-  const filtered = useMemo(() => source.filter(t => {
+  const filtered = useMemo(() => items.filter(t => {
     if ((project && (t.project || '未分项目') !== project) || (category && category !== t.c)) return false
     if (!terms.length) return true
     const text = [t.q, t.a, t.c, t.project].join(' ').toLowerCase()
     return terms.every(term => text.includes(term))
-  }), [source, project, category, terms])
+  }), [items, project, category, terms])
   const groups = useMemo(() => ({
     全部: filtered.filter(t => !t.archived),
     收藏: filtered.filter(t => !t.archived && t.fav),
@@ -160,25 +156,17 @@ export default function QuestionBank({ owner, initial, startPractice }: {
   }
   function store(item: Question) {
     setItems(prev => prev.some(t => t.id === item.id) ? prev.map(t => t.id === item.id ? item : t) : [item, ...prev])
-    setShowSamples(false)
   }
   function enterPractice() {
-    if (!showSamples) {
-      setPractice(items)
-    } else {
-      const saved = new Map(items.filter(t => !t.qCount && !t.aCount).map(t => [questionKey(t), t]))
-      setPractice(samples.map(t => saved.get(questionKey(t)) ?? t))
-    }
+    setPractice(true)
     setDirectory(false)
     setMessage('')
   }
   async function record(item: Question) {
     const { id, revision } = item
-    const row = revision
-      ? { ...item, revision: await write(owner, { type: 'mistake', id, revision }), mistakes: Math.min(2147483647, item.mistakes + 1) }
-      : await save(owner, { ...await readDraft(item), mistakes: 1 })
+    const next = await write(owner, { type: 'mistake', id, revision })
+    const row = { ...item, revision: next, mistakes: Math.min(2147483647, item.mistakes + 1) }
     store(row)
-    setPractice(pool => pool?.map(t => t.id === id ? row : t))
     return row
   }
   function mastered(item: Question) {
@@ -189,10 +177,9 @@ export default function QuestionBank({ owner, initial, startPractice }: {
       setMessage('已移出错题本')
     })
   }
-  function importQuestions(source: File | Question[]) {
+  function importQuestions(source: File) {
     void run(async () => {
       const n = await restore(source, owner, items, store)
-      setShowSamples(false)
       reset()
       setMessage(`已导入 ${n} 道题，重复内容已跳过`)
     })
@@ -200,13 +187,6 @@ export default function QuestionBank({ owner, initial, startPractice }: {
   function mark(item: Question, change: 'fav' | 'archived') {
     void run(async () => {
       const next = { ...item, [change]: !item[change] }
-      if (!item.revision) {
-        const row = await save(owner, await readDraft(next))
-        store(row)
-        reset(row.archived ? '已归档' : '全部', row.id)
-        setMessage('示例已保存到个人题库')
-        return
-      }
       const { id, revision, fav, archived } = next
       const rev = await write(owner, { type: 'mark', id, revision, fav, archived })
       store({ ...next, revision: rev })
@@ -229,11 +209,11 @@ export default function QuestionBank({ owner, initial, startPractice }: {
         onClick={() => mark(t, 'fav')}><Star fill={t.fav ? 'currentColor' : 'none'} /></button>
       <Menu label="更多操作" icon={<Ellipsis />}>
         <button disabled={busy} onClick={() => run(async () => setForm({ item: t, initial: await readDraft(t), key: Date.now() }))}>
-          <Pencil />{t.revision ? '编辑题目' : '编辑并存入题库'}</button>
+          <Pencil />编辑题目</button>
         <button disabled={busy} onClick={() => mark(t, 'archived')}>
           {t.archived ? <ArchiveRestore /> : <Archive />}{t.archived ? '恢复题目' : '归档题目'}</button>
         {!!t.mistakes && !t.archived && <button disabled={busy} onClick={() => mastered(t)}><Check />移出错题本</button>}
-        {!!t.revision && <button disabled={busy} className={s.danger} onClick={() => remove(t)}><Trash2 />删除题目</button>}
+        <button disabled={busy} className={s.danger} onClick={() => remove(t)}><Trash2 />删除题目</button>
       </Menu>
     </>
   }
@@ -259,32 +239,36 @@ export default function QuestionBank({ owner, initial, startPractice }: {
   </div>
 
   return <section className={s.bank} aria-label="题屿" data-layout={practice ? 'card' : layout} data-directory={directory}>
-    {practice ? <Practice pool={practice} initialProject={project} initialScope={view === '已归档' ? '全部' : view}
+    {practice ? <Practice pool={items} initialProject={project} initialScope={view === '已归档' ? '全部' : view}
       record={record} zoom={zoom} leave={review => {
-        setPractice(undefined)
+        setPractice(false)
         if (startPractice) window.history.replaceState(null, '', '/study/questions')
-        if (review) { setShowSamples(false); reset('错题本') }
-        else if (showSamples === false && practice.some(t => !t.revision)) reset()
+        if (review) reset('错题本')
         window.scrollTo({ top: 0, behavior: 'instant' })
       }} /> : <>
-    <StudyHeader title="私人题库" subtitle={`题屿 · ${showSamples ? '示例题' : '个人题目'} ${source.length} 道 · ${unique(source.map(t => t.project)).length} 个项目`}>
+    <StudyHeader title="我的题库" subtitle={items.length ? `${items.length} 道题 · ${projects.length} 个项目` : '仅自己可见'}>
       <Link href="/study" prefetch={false} className={s.back}><ArrowLeft />学习计划</Link>
-      <Menu label="数据管理" icon={<Database />}>
+      {!!items.length && <Menu label="数据管理" icon={<Database />}>
         <button disabled={busy} onClick={() => input.current?.click()}><Upload />导入备份</button>
         <button disabled={busy || !items.length} onClick={() => run(() => download(items))}><Download />导出个人题库</button>
-        <button disabled={busy} onClick={() => importQuestions(samples.filter(t => t.project !== '通识学习'))}>
-          <Folder />导入项目示例题</button>
-        <button onClick={() => { setShowSamples(!showSamples); reset() }}>
-          {showSamples ? <EyeOff /> : <Eye />}{showSamples ? '隐藏示例题' : '显示示例题'}</button>
-      </Menu>
+      </Menu>}
       <input ref={input} hidden type="file" aria-label="导入 JSON" accept=".json,application/json" onChange={e => {
         const file = e.target.files?.[0]
         e.target.value = ''
         if (file) importQuestions(file)
       }} />
-      <button className={s.practice} disabled={busy} onClick={enterPractice}><Shuffle />刷题模式</button>
-      <button data-primary className={primary + ' !min-h-10 max-sm:!px-2'} disabled={busy} onClick={() => setForm(newForm())}><Plus />添加题目</button>
+      {!!items.length && <><button className={s.practice} disabled={busy} onClick={enterPractice}><Shuffle />刷题模式</button>
+      <button data-primary className={primary + ' !min-h-10 max-sm:!px-2'} disabled={busy} onClick={() => setForm(newForm())}><Plus />添加题目</button></>}
     </StudyHeader>
+    {!items.length ? <div className={s.welcome}>
+      <div className={s.paper} aria-hidden="true"><BookOpen /></div>
+      <h2>添加第一道题</h2>
+      <p>把截图拖到这里，或直接粘贴剪贴板里的图片。</p>
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <button data-primary className={primary} disabled={busy} onClick={() => setForm(newForm())}><Plus />添加题目</button>
+        <button disabled={busy} onClick={() => input.current?.click()}><Upload />导入备份</button>
+      </div>
+    </div> : <>
     <div className={s.filters}>
       <label className={s.search}><Search /><input ref={search} value={query} aria-label="搜索题目或答案"
         placeholder="搜索题目或答案" onChange={e => { setQuery(e.target.value); select(); setDirectory(layout === 'split' && !!e.target.value) }} />
@@ -293,11 +277,11 @@ export default function QuestionBank({ owner, initial, startPractice }: {
       <div className={s.selects}>
         <label><Folder /><select aria-label="按项目筛选" value={project} onChange={e => { setProject(e.target.value); select() }}>
           <option value="">全部项目</option>
-          {unique(source.map(t => t.project || '未分项目')).map(name => <option key={name}>{name}</option>)}
+          {unique(items.map(t => t.project || '未分项目')).map(name => <option key={name}>{name}</option>)}
         </select><ChevronDown /></label>
         <label><select aria-label="按分类筛选" value={category} onChange={e => { setCategory(e.target.value); select() }}>
           <option value="">全部分类</option>
-          {unique(source.map(t => t.c)).map(name => <option key={name}>{name}</option>)}
+          {categories.map(name => <option key={name}>{name}</option>)}
         </select><ChevronDown /></label>
       </div>
       <div role="group" aria-label="阅读方式" className={s.modes}>
@@ -355,11 +339,13 @@ export default function QuestionBank({ owner, initial, startPractice }: {
         </footer>}
       </div>
     </div>
+    </>}
     {over && <div role="status" className={s.dropOverlay}><ImagePlus />松开图片，添加到新题目</div>}
-    {form && <Editor key={form.key} fromImage={!!form.fromImage} initial={form.initial} editing={!!form.item} categories={categories}
-      projects={projects} close={() => setForm(undefined)} submit={async (draft, again) => {
+    {form && <Editor key={form.key} auto={autoFormat} setAuto={setAutoFormat} fromImage={!!form.fromImage} initial={form.initial} editing={!!form.item} categories={categories}
+      projects={projects} close={() => { setAutoFormat(false); setForm(undefined) }} submit={async (draft, again) => {
         const row = await save(owner, draft, form.item)
         store(row); reset(row.archived ? '已归档' : '全部', row.id)
+        if (!again) setAutoFormat(false)
         setForm(again ? newForm(row.project, row.c) : undefined)
         setMessage('题目已保存')
       }} />}

@@ -8,7 +8,8 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/components/sections/AttachmentList', () => ({ default: () => null }))
 vi.mock('@/components/sections/CodeCopyButton', () => ({ default: () => null }))
 vi.mock('@/components/sections/ImageLazyLoad', () => ({ default: () => null }))
-import LearnIndex from '@/app/learn/page'
+import LearnIndex from '@/app/admin/learn/archive/page'
+vi.mock('@/lib/auth', () => ({ requireAdmin: vi.fn() }))
 import PostContent from '@/app/blog/[slug]/PostContent'
 import { textVersion } from '@/lib/learn/publish'
 

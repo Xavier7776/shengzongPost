@@ -13,7 +13,6 @@ export default unstable_cache(async function sitemap(): Promise<MetadataRoute.Si
   const staticPages: MetadataRoute.Sitemap = [
     { url: BASE_URL, changeFrequency: 'weekly', priority: 1 },
     { url: `${BASE_URL}/blog`, changeFrequency: 'weekly', priority: 0.9 },
-    { url: `${BASE_URL}/learn`, changeFrequency: 'daily', priority: 0.9 },
     { url: `${BASE_URL}/skills`, changeFrequency: 'daily', priority: 0.9 },
     { url: `${BASE_URL}/gallery`, changeFrequency: 'monthly', priority: 0.7 },
     { url: `${BASE_URL}/work`, changeFrequency: 'monthly', priority: 0.8 },
@@ -53,4 +52,4 @@ export default unstable_cache(async function sitemap(): Promise<MetadataRoute.Si
   } catch {
     return staticPages
   }
-}, ['published-sitemap-v2'], {revalidate:300,tags:['published-content']})
+}, ['published-sitemap-v3'], {revalidate:300,tags:['published-content']})

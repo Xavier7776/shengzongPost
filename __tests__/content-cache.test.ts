@@ -7,7 +7,7 @@ describe('content invalidation across public entry points',()=>{
   it('covers distribution, old/new slugs and adjacent article navigation without private layouts',()=>{
     expect(invalidatePublishedContent(['old','new','old'])).toBe('invalidated')
     expect(tag).toHaveBeenCalledWith('published-content', { expire: 0 })
-    for(const route of ['/','/blog','/learn','/feed.xml','/sitemap.xml','/blog/old','/blog/new'])expect(path).toHaveBeenCalledWith(route)
+    for(const route of ['/','/blog','/feed.xml','/sitemap.xml','/blog/old','/blog/new'])expect(path).toHaveBeenCalledWith(route)
     expect(path).toHaveBeenCalledWith('/blog/[slug]','page')
     expect(path.mock.calls.filter(([route])=>route==='/blog/old')).toHaveLength(1)
     expect(path.mock.calls.every(([route,type])=>!route.startsWith('/admin')&&!route.startsWith('/dashboard')&&type!=='layout')).toBe(true)

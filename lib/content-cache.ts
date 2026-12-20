@@ -3,7 +3,7 @@ import { revalidatePath, revalidateTag } from 'next/cache'
 export function invalidatePublishedContent(slugs:string[]):'invalidated'|'failed' {
   let failed=false
   try {revalidateTag('published-content', { expire: 0 })} catch {failed=true}
-  for(const path of ['/','/blog','/learn','/work','/feed.xml','/sitemap.xml',...Array.from(new Set(slugs.map(slug=>'/blog/'+encodeURIComponent(slug))))]) {
+  for(const path of ['/','/blog','/work','/feed.xml','/sitemap.xml',...Array.from(new Set(slugs.map(slug=>'/blog/'+encodeURIComponent(slug))))]) {
     try {revalidatePath(path)} catch {failed=true}
   }
   // Publication changes also affect previous/next links on other article pages.

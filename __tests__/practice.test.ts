@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { samples } from '@/features/questions/examples'
+import { samples } from './fixtures/questions'
 import { candidates, draw } from '@/features/questions/draw'
 
 describe('question practice', () => {
