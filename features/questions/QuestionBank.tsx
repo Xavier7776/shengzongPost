@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Archive, ArchiveRestore, ArrowLeft, ArrowRight, BookOpen, ChevronDown, Copy, Database,
-  Download, Ellipsis, Eye, EyeOff, Folder, ImagePlus, List, PanelRight, Pencil, Plus, Search, Shuffle, Check,
+  Download, Ellipsis, Eye, EyeOff, Folder, ImagePlus, List, PanelLeft, Pencil, Plus, Search, Shuffle, Check,
   Star, Trash2, Upload, X } from 'lucide-react'
 import StudyHeader from '@/features/study-plan/StudyHeader'
 import { primary } from '@/features/study-records/RecordEditor'
@@ -12,6 +12,7 @@ import { download, readDraft, restore, save, write } from './client'
 import { emptyImages, type Draft, type Question } from './model'
 import Editor from './Editor'
 import Pictures from './Pictures'
+import AnswerBody from './AnswerBody'
 import QuestionText from './QuestionText'
 import Practice from './Practice'
 import s from './bank.module.css'
@@ -48,7 +49,7 @@ export default function QuestionBank({ owner, initial, startPractice }: {
   const [category, setCategory] = useState('')
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState('')
-  const [hidden, setHidden] = useState(false)
+  const [revealed, setRevealed] = useState('')
   const [opened, setOpened] = useState<string[]>([])
   const [limit, setLimit] = useState(50)
   const [directory, setDirectory] = useState(false)
@@ -61,6 +62,7 @@ export default function QuestionBank({ owner, initial, startPractice }: {
   const search = useRef<HTMLInputElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const reader = useRef<HTMLDivElement>(null)
+  const toc = useRef<HTMLElement>(null)
   const list = layout === 'list'
   const over = useImageInput(!practice && !form && !preview, 'q', (_, files) => {
     void run(async () => {
@@ -87,6 +89,15 @@ export default function QuestionBank({ owner, initial, startPractice }: {
   const results = groups[view]
   const index = Math.max(0, results.findIndex(t => t.id === selected))
   const current = results[index]
+  useEffect(() => {
+    const nav = toc.current
+    const active = nav?.querySelector<HTMLElement>('button[aria-pressed=true]')
+    if (!nav || !active || !nav.clientHeight) return
+    const top = active.offsetTop, bottom = top + active.offsetHeight
+    if (top < nav.scrollTop + 48 || bottom > nav.scrollTop + nav.clientHeight) {
+      nav.scrollTop = top - nav.clientHeight / 3
+    }
+  }, [index, directory, layout, practice, current?.id])
   const expanded = new Set(opened)
   const expandAll = list && results.length > 0 && results.every(t => expanded.has(t.id))
 
@@ -99,20 +110,22 @@ export default function QuestionBank({ owner, initial, startPractice }: {
 
   function select(id = '') {
     setSelected(id)
-    setHidden(false)
+    setRevealed('')
+    setOpened([])
     setDirectory(false)
-    if (!list && id && reader.current && reader.current.getBoundingClientRect().top < 0) {
+    if (!list && id && reader.current && reader.current.getBoundingClientRect().top < 80) {
       reader.current.scrollIntoView({ block: 'start', behavior: 'instant' })
     }
   }
   function reset(nextView: View = '全部', id = '') {
     setQuery(''); setProject(''); setCategory(''); setView(nextView); setLimit(50)
-    setOpened(id ? [id] : []); select(id)
+    select(id)
   }
   function changeLayout(next: Layout) {
     setLayout(next)
     setDirectory(false)
-    if (current) setOpened([current.id])
+    setOpened([])
+    setRevealed('')
     try { localStorage.setItem('tiyu:layout', next) } catch {}
   }
   useEffect(() => {
@@ -131,7 +144,7 @@ export default function QuestionBank({ owner, initial, startPractice }: {
       if (practice || form || lightbox.current?.open || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
       if (event.target === search.current) {
         if (event.key === 'Escape') { setQuery(''); search.current?.blur() }
-        if (event.key === 'Enter' && current) { select(current.id); setOpened([current.id]); search.current?.blur() }
+        if (event.key === 'Enter' && current) { select(current.id); search.current?.blur() }
         return
       }
       if (document.querySelector('dialog[open]')) return
@@ -159,6 +172,8 @@ export default function QuestionBank({ owner, initial, startPractice }: {
     setItems(prev => prev.some(t => t.id === item.id) ? prev.map(t => t.id === item.id ? item : t) : [item, ...prev])
   }
   function enterPractice() {
+    setRevealed('')
+    setOpened([])
     setPractice(true)
     setDirectory(false)
     setMessage('')
@@ -222,14 +237,14 @@ export default function QuestionBank({ owner, initial, startPractice }: {
   function answer(t: Question, concealed: boolean) {
     return <div className={s.answer}>
       <header>
-        {!list && <button onClick={() => setHidden(!hidden)} aria-expanded={!hidden}>
-          {hidden ? '查看答案' : '答案'}{hidden ? <Eye /> : <EyeOff />}</button>}
+        {!list && <button onClick={() => setRevealed(concealed ? t.id : '')} aria-expanded={!concealed}>
+          {concealed ? '查看答案' : '收起答案'}{concealed ? <Eye /> : <EyeOff />}</button>}
         {!concealed && t.a && <button aria-label="复制答案" title="复制答案" onClick={async () => {
           try { await navigator.clipboard.writeText(t.a); setMessage('答案已复制') }
           catch { setMessage('请选中答案手动复制') }
         }}><Copy /></button>}
       </header>
-      {!concealed && <><QuestionText text={t.a} highlight={highlight} /><Pictures item={t} side="a" zoom={zoom} /></>}
+      {!concealed && <AnswerBody item={t} highlight={highlight} zoom={zoom} />}
     </div>
   }
   const empty = <div className={s.empty}>
@@ -288,7 +303,7 @@ export default function QuestionBank({ owner, initial, startPractice }: {
       <div role="group" aria-label="阅读方式" className={s.modes}>
         {(Object.keys(layouts) as Layout[]).map(k => <button key={k} aria-label={layouts[k]} title={layouts[k]}
           aria-pressed={layout === k} onClick={() => changeLayout(k)}>
-          {k === 'split' ? <PanelRight /> : k === 'list' ? <List /> : <BookOpen />}<span>{layouts[k]}</span>
+          {k === 'split' ? <PanelLeft /> : k === 'list' ? <List /> : <BookOpen />}<span>{layouts[k]}</span>
         </button>)}
       </div>
     </div>
@@ -296,13 +311,13 @@ export default function QuestionBank({ owner, initial, startPractice }: {
       {(Object.keys(groups) as View[]).map(k => <button key={k} aria-pressed={view === k}
         onClick={() => { setView(k); select() }}>{k} {groups[k].length}</button>)}
       {list && <button onClick={() => setOpened(expandAll ? [] : results.map(t => t.id))}>{expandAll ? '全部收起' : '全部展开'}</button>}
-      {layout === 'split' && <button aria-label="题目目录" aria-expanded={directory} onClick={() => setDirectory(!directory)}><List />目录</button>}
+      {layout === 'split' && <button aria-label="题目目录" aria-expanded={directory} onClick={() => { setDirectory(!directory); setRevealed('') }}><List />目录</button>}
     </nav>
     <div className={s.content}>
-      {layout === 'split' && <aside aria-label="题目目录" className={s.toc}>
+      {layout === 'split' && <aside ref={toc} aria-label="题目目录" className={s.toc}>
         <h2>题目目录 <small>{results.length} 道</small></h2>
         {results.slice(0, Math.max(limit, index + 1)).map((t, i) => <button key={t.id} aria-pressed={t === current} onClick={() => select(t.id)}>
-          <small>{pad(i + 1)}</small><span>{highlight(t.q || '图片题')}</span>
+          <small>{pad(i + 1)}</small><span>{highlight(t.q.split('\n')[0].replace(/\\[()]/g, '').replace(/_\{([^}]+)\}/g, '_$1') || '图片题')}</span>
         </button>)}
         {results.length > Math.max(limit, index + 1) &&
           <button onClick={() => setLimit(Math.max(limit, index + 1) + 50)}>继续显示（{Math.max(limit, index + 1)} / {results.length}）</button>}
@@ -331,7 +346,7 @@ export default function QuestionBank({ owner, initial, startPractice }: {
             <QuestionText title text={current.q || '图片题'} highlight={highlight} />
           </div>
           <Pictures item={current} side="q" zoom={zoom} />
-          {answer(current, hidden)}
+          {answer(current, revealed !== current.id)}
         </article>}
         {!list && current && <footer className={s.pager}>
           <button disabled={!index} onClick={() => select(results[index - 1].id)}><ArrowLeft />上一题</button>

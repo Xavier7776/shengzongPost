@@ -83,7 +83,7 @@ export default function SiteShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div
-      className={`min-h-screen flex flex-col${isArticleReader ? '' : ' overflow-x-hidden'}`}
+      className={`min-h-screen flex flex-col${isArticleReader ? '' : pathname === '/study/questions' ? ' overflow-x-clip' : ' overflow-x-hidden'}`}
       style={{ background: isArticleReader ? '#fff' : '#FAFAF8' }}
     >
       <Navbar />
