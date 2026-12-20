@@ -95,7 +95,12 @@ export default function Editor({ initial, auto, setAuto, editing, fromImage, pro
               {draft.images[side].map((url, i) => <button key={i} type="button"
                 aria-label={`移除${label}配图 ${i + 1}`} onClick={() => {
                   setBatch(undefined)
-                  setDraft({ ...draft, images: {
+                  const a = side === 'a' ? draft.a.replace(/^!\[图 \d+\]\(attachment:(\d+)\)$/gm, (ref, number) => {
+                    const n = Number(number)
+                    if (n === i + 1) return ''
+                    return n > i + 1 ? '![图 ' + (n - 1) + '](attachment:' + (n - 1) + ')' : ref
+                  }) : draft.a
+                  setDraft({ ...draft, a, images: {
                     ...draft.images, [side]: draft.images[side].filter((_, n) => n !== i),
                   } })
                 }}>

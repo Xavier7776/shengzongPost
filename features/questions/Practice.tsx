@@ -5,6 +5,7 @@ import { button, control, primary } from '@/features/study-records/RecordEditor'
 import type { Question } from './model'
 import { candidates, draw, type Scope } from './draw'
 import Pictures from './Pictures'
+import AnswerBody from './AnswerBody'
 import QuestionText from './QuestionText'
 import s from './bank.module.css'
 
@@ -127,8 +128,7 @@ export default function Practice({ pool, initialProject, initialScope, record, l
           <Pictures item={current} side="q" zoom={zoom} />
           {revealed ? <div className={s.answer}>
             <h3 className="my-2 text-base font-bold text-slate-900">参考答案</h3>
-            <QuestionText text={current.a} />
-            <Pictures item={current} side="a" zoom={zoom} />
+            <AnswerBody item={current} zoom={zoom} />
             <p className="mt-5 !text-sm text-slate-500">对照答案自评，答错会自动记入错题本。</p>
             <div className="mt-3 grid grid-cols-2 gap-3">
               <button data-primary className={button + ' !text-red-700'} onClick={() => grade(false)}>

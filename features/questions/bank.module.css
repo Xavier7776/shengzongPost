@@ -49,16 +49,19 @@
 .tabs button:not([aria-pressed]) { margin-left:auto }
 .tabs [aria-label="题目目录"] { display:none }
 .content { display:grid; align-items:start; gap:32px; grid-template-columns:minmax(0,1fr) }
-.bank[data-layout=split] .content { grid-template-columns:minmax(0,1fr) 19.5rem }
-.toc { grid-area:1/2; overflow:auto; max-height:clamp(400px,65vh,800px); scrollbar-width:thin }
+.bank[data-layout=split] .content { grid-template-columns:minmax(15rem,31%) minmax(0,1fr); gap:24px }
+.toc { grid-area:1/1; position:sticky; top:96px; overflow:auto; max-height:calc(100dvh - 118px); scrollbar-width:thin; scrollbar-gutter:stable }
 .toc h2 { display:flex; align-items:center; justify-content:space-between; padding:6px 0 14px; font-size:18px;
   letter-spacing:-.025em; font-weight:700; background:#fafaf8; border-bottom:1px solid var(--line); position:sticky; top:0 }
 .toc small { font-size:13px; font-weight:500; font-variant-numeric:tabular-nums; color:#64748b }
 .toc button {
-  display:flex; justify-content:flex-start; gap:12px; width:100%; min-height:48px; text-align:left;
+  display:flex; justify-content:flex-start; align-items:flex-start; gap:12px; width:100%; min-height:48px; text-align:left;
   padding:10px 8px; border-radius:0; border-bottom:1px solid var(--line); color:#334155;
 }
-.toc span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.toc span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; overflow-wrap:anywhere; line-height:1.65; font-weight:500 }
+.toc button small { line-height:1.8; flex:none }
+.toc button[aria-pressed=true] span { font-weight:650 }
+.bank[data-layout=split] .reader { grid-area:1/2 }
 .toc [aria-pressed=true] { background:#eff6ff; color:var(--accent); box-shadow:inset 2px 0 #2563eb }
 .toc [aria-pressed=true] small { color:inherit }
 .reader {
@@ -91,7 +94,8 @@
 .row header button[aria-expanded=true] svg { transform:rotate(180deg) }
 .row .answer { display:flex; align-items:start; flex-wrap:wrap; margin:4px 0 14px 32px; padding-left:16px; border-left:2px solid #bfdbfe }
 .row .answer header { order:1 }
-.row .answer .prose { flex:1; min-width:0; margin:0; font-size:15px }
+.row .answer .body { flex:1; min-width:0 }
+.row .answer .prose { margin:0; font-size:15px }
 .row .answer .pics { width:100%; order:2 }
 .empty { min-height:290px; display:grid; place-content:center; gap:12px; justify-items:center; color:var(--muted) }
 .empty svg { width:24px; height:24px }
@@ -162,7 +166,8 @@
   .search button { padding:0 }
   .modes { gap:0 }
   .tabs { font-size:13px; margin:8px 0 14px; gap:14px }
-  .toc { display:none; grid-area:1/1; max-height:none }
+  .toc { display:none; position:relative; top:0; grid-area:1/1; max-height:65dvh }
+  .bank[data-layout=split] .reader { grid-area:1/1 }
   .bank[data-directory=true] .toc { display:block }
   .bank[data-layout=split][data-directory=true] .reader:has(.card) { display:none }
   .bank[data-layout=split][data-directory=true] .toc:has(p) { display:none }
@@ -250,4 +255,19 @@
       linear-gradient(90deg,#152a4612,transparent) left center / 12px 100% no-repeat scroll,
       linear-gradient(270deg,#152a4612,transparent) right center / 12px 100% no-repeat scroll;
   }
+}
+
+.cover > div.prose { font-size:16px; letter-spacing:normal; line-height:1.8; color:#475569; font-weight:400 }
+.bank .cover > div.prose p:first-child { color:var(--ink); font-size:1.35rem; font-weight:700; line-height:1.55; text-wrap:pretty }
+.bank[data-layout=card] .cover > div.prose { font-size:17px }
+.bank .card .answer:has([aria-expanded=false]) { padding:18px 0 }
+.card .answer header button[aria-expanded=false]:first-child { background:#1d4ed8; color:#fff; padding:0 18px; font-size:15px; min-height:44px }
+.card .answer header button[aria-expanded=false]:first-child svg { color:inherit }
+.card .answer header button[aria-expanded=false]:first-child:hover { background:#1e40af }
+.body .pics { justify-content:center; margin:1.25em 0 }
+.body .pics button { width:100%; justify-content:center }
+.body .pics img { min-width:0; max-width:100%; height:auto }
+@media(max-width:767px) {
+  .bank .cover > div.prose p:first-child { font-size:1.16rem }
+  .card .answer header button[aria-expanded=false]:first-child { width:100% }
 }
