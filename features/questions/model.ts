@@ -1,3 +1,5 @@
+export const experimentProject = '实验结果对比'
+
 export type Images = { q: string[]; a: string[] }
 export type Entry = {
   q: string
