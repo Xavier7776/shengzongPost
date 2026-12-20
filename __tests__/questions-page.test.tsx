@@ -1,31 +1,56 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { getServerSession } from 'next-auth'
-import { listQuestions } from '@/lib/db/private-questions'
+import { getServerSession, type NextAuthOptions } from 'next-auth'
+import { loadQuestionBank } from '@/lib/db/private-questions'
 import QuestionsPage from '@/app/study/questions/page'
+import { samples } from './fixtures/questions'
 
 vi.mock('next-auth', () => ({ getServerSession: vi.fn() }))
-vi.mock('@/lib/authOptions', () => ({ authOptions: {} }))
-vi.mock('@/lib/db/private-questions', () => ({ listQuestions: vi.fn() }))
+vi.mock('@/lib/db', () => ({ getUserByEmail: vi.fn(), getUserById: vi.fn() }))
+vi.mock('@/lib/auth-rate-limit', () => ({ normalizeEmail: (value: string) => value }))
+vi.mock('@/lib/db/private-questions', () => ({ loadQuestionBank: vi.fn() }))
 vi.mock('@/features/questions/QuestionBank', () => ({ default: () => null }))
 
 const page = (mode?: string) => QuestionsPage({ searchParams: Promise.resolve({ mode }) })
-beforeEach(() => {
-  vi.clearAllMocks()
-  vi.mocked(getServerSession).mockResolvedValue({ user: { id: '7', role: 'admin' } })
-})
+const account = { id: 7, role: 'admin', email: 'qa@example.invalid', password: 'private-hash' }
+const session = vi.mocked(getServerSession as (options: NextAuthOptions) => Promise<unknown>)
+const lookup = vi.mocked(loadQuestionBank)
 
-it('requires a signed admin session even for the practice shortcut', async () => {
-  for (const user of [undefined, { id: '7', role: 'user' }, { id: '', role: 'admin' }]) {
-    vi.mocked(getServerSession).mockResolvedValueOnce({ user })
-    await expect(page('practice')).rejects.toThrow('NEXT_REDIRECT')
+// Exercise the real JWT callback, replacing only NextAuth's cookie transport.
+function signedIn(email = account.email, id = '7') {
+  return async (options: NextAuthOptions) => {
+    const jwt = options.callbacks!.jwt!
+    const token = await jwt({ token: { dbId: id, email, role: 'admin' } } as unknown as Parameters<typeof jwt>[0])
+    expect(token).not.toHaveProperty('items')
+    expect(token).not.toHaveProperty('password')
+    return token.dbId ? { user: { id: token.dbId, role: token.role } } : null
   }
-  expect(listQuestions).not.toHaveBeenCalled()
+}
+beforeEach(() => {
+  vi.resetAllMocks()
+  session.mockImplementation(signedIn())
+  lookup.mockResolvedValue({ account, items: samples })
 })
 
-it('distinguishes revoked access from an empty bank and passes the requested mode', async () => {
-  vi.mocked(listQuestions).mockResolvedValueOnce(null).mockResolvedValue([])
+it('redirects missing or malformed sessions without reading the bank', async () => {
+  session.mockResolvedValueOnce(null).mockImplementationOnce(signedIn(account.email, '0'))
   await expect(page('practice')).rejects.toThrow('NEXT_REDIRECT')
-  expect(listQuestions).toHaveBeenCalledWith(7)
-  expect((await page('practice')).props).toMatchObject({ owner: 7, initial: [], startPractice: true })
-  expect((await page()).props.startPractice).toBe(false)
+  await expect(page()).rejects.toThrow('NEXT_REDIRECT')
+  expect(lookup).not.toHaveBeenCalled()
+})
+
+it('does not release data to a revoked, ordinary, or mismatched account', async () => {
+  lookup.mockResolvedValueOnce(null)
+    .mockResolvedValueOnce({ account: { ...account, role: 'user' }, items: samples })
+    .mockResolvedValueOnce({ account: { ...account, id: 9 }, items: samples })
+  for (let i = 0; i < 3; i++) await expect(page('practice')).rejects.toThrow('NEXT_REDIRECT')
+  session.mockImplementationOnce(signedIn('other@example.invalid'))
+  await expect(page()).rejects.toThrow('NEXT_REDIRECT')
+})
+
+it('loads a fresh bank once per request and only exposes question props', async () => {
+  lookup.mockResolvedValueOnce({ account, items: [] })
+  expect((await page('practice')).props).toEqual({ owner: 7, initial: [], startPractice: true })
+  expect(lookup).toHaveBeenCalledExactlyOnceWith(7)
+  expect((await page()).props).toEqual({ owner: 7, initial: samples, startPractice: false })
+  expect(lookup).toHaveBeenCalledTimes(2)
 })
