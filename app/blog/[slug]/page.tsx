@@ -116,7 +116,7 @@ export default async function BlogPostPage({ params }: PageProps) {
       <div className="technical-reader-layout">
         <div className="reader-article-column" id="blog-reader-root">
           <nav className="reader-breadcrumb" aria-label="文章位置"><Link href="/blog">博客</Link><ChevronRight size={13} aria-hidden="true" /><span>{isLearnPost ? '技术精读' : post.tags[0] || '技术随笔'}</span></nav>
-          <article className="technical-reader-article">
+          <article className={isLearnPost ? 'technical-reader-article is-learn' : 'technical-reader-article'}>
             <PostHeader post={post} variant={isLearnPost ? 'learn' : 'standard'} />
             <Suspense fallback={<PostContentSkeleton />}>
               <PostContent post={post} />

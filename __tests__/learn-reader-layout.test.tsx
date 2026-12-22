@@ -31,7 +31,7 @@ beforeEach(() => { localStorage.clear() })
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 describe('daily learn layout compatibility', () => {
-  it.each([['learn', 18], ['standard', 16]] as const)('renders the %s reader controls on the server at %dpx', (variant, font) => {
+  it.each([['learn', 20], ['standard', 16]] as const)('renders the %s reader controls on the server at %dpx', (variant, font) => {
     localStorage.setItem(variant === 'learn' ? 'learn-reader-font-size' : 'blog-reader-font-size', '24')
     const html = renderToStaticMarkup(<BlogReaderToolbar variant={variant} />)
     expect(html).toContain('aria-label="缩小字号"')
@@ -75,16 +75,16 @@ describe('daily learn layout compatibility', () => {
     expect(screen.queryByText('动手练习约 25 分钟')).not.toBeInTheDocument()
   })
 
-  it('defaults the edition reader to 18px without changing the standard reader default', async () => {
+  it('defaults the edition reader to 20px without changing the standard reader default', async () => {
     const { unmount } = render(
       <article id="blog-reader-root">
         <div className="reader-content">Reading</div>
         <BlogReaderToolbar variant="learn" />
       </article>
     )
-    await screen.findByText('18px')
+    await screen.findByText('20px')
     const reader = document.querySelector('article') as HTMLElement
-    await waitFor(() => expect(reader.style.getPropertyValue('--reader-font-size')).toBe('18px'))
+    await waitFor(() => expect(reader.style.getPropertyValue('--reader-font-size')).toBe('20px'))
     unmount()
     render(
       <article id="blog-reader-root">
@@ -143,12 +143,12 @@ describe('daily learn layout compatibility', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new DOMException('Denied', 'SecurityError') })
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('Denied', 'SecurityError') })
     render(<article><div className="reader-content" /><BlogReaderToolbar variant="learn" /></article>)
-    expect(screen.getByText('18px')).toBeInTheDocument()
+    expect(screen.getByText('20px')).toBeInTheDocument()
     fireEvent.click(screen.getByLabelText('阅读设置'))
     fireEvent.click(screen.getByRole('button', { name: '放大字号' }))
-    expect(screen.getByText('20px')).toBeInTheDocument()
+    expect(screen.getByText('22px')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '缩小字号' }))
-    expect(screen.getByText('18px')).toBeInTheDocument()
+    expect(screen.getByText('20px')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '深色模式' }))
     expect(document.querySelector('article')).toHaveClass('reader-mode-dark')
   })
