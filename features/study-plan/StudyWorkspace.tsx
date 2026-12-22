@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import Link, { useLinkStatus } from 'next/link'
-import { ArrowDown, ArrowUpRight, BookOpen, RefreshCw, Shuffle, Sparkles } from 'lucide-react'
+import { ArrowDown, ArrowUpRight, BookOpen, NotebookPen, RefreshCw, Shuffle, Sparkles } from 'lucide-react'
 import StudyHeader from './StudyHeader'
 import { warmQuestionBank } from '@/features/questions/navigation'
 import StudyJournal from '@/features/study-records/StudyJournal'
@@ -275,6 +275,9 @@ export default function StudyWorkspace({ initialPlan, initialRecords, today: ini
   return <>
     <StudyHeader title="学习计划" subtitle={currentStage
       ? `第 ${currentStage.month} 阶段 · ${currentStage.title}` : `六个月路线 · ${snapshot.startDate} 开始`}>
+      <Link href="/notes" prefetch={false} className={subtleAction + ' text-blue-700 hover:bg-blue-50 max-sm:px-1'}>
+        <NotebookPen className="hidden size-4 sm:block" aria-hidden="true" />知屿笔记
+      </Link>
       <Link href="/study/questions" prefetch={false} onFocus={warmQuestionBank} onPointerEnter={warmQuestionBank} className={subtleAction + ' text-blue-700 hover:bg-blue-50 max-sm:px-1'}>
         <QuestionBankLabel />
       </Link>

@@ -1,0 +1,25 @@
+.dialog[open] { width:min(630px,94vw); padding:20px 25px 26px; max-height:88dvh; font-size:14px; background:#fff; color:var(--ink); box-shadow:0 20px 60px #15182122 }
+.dialog::backdrop { background:#15182138; backdrop-filter:blur(3px) }
+.top,.batch,.item { display:flex; align-items:center; gap:6px }
+.top { border-bottom:1px solid var(--line); gap:15px }
+.dialog .top button { padding:0 2px; height:41px; border-radius:0; font-size:16px; color:var(--muted) }
+.dialog .top button[aria-pressed=true] { border-bottom:2px solid var(--ink); font-weight:600; color:var(--ink) }
+.top button:last-child { margin-left:auto }
+.dialog h3 { font-size:16px; font-weight:600; margin:24px 0 7px }
+.dialog p { color:var(--muted); line-height:1.85; margin:10px 0 14px; font-size:13px }
+.dialog .outline { border:1px solid var(--line); padding:0 14px; min-height:38px }
+.batch,.item { padding:10px 0; font-size:13px; border-bottom:1px solid var(--line) }
+.batch span,.item div { flex:1; min-width:0 }
+.list { max-height:48dvh; overflow:auto }
+.item b { font-weight:550; overflow-wrap:anywhere; font-size:14px }
+.item small { display:block; margin-top:4px; color:var(--muted); font-size:12px; overflow-wrap:anywhere }
+.dialog .item button { padding:0 6px; gap:5px }
+.item svg { width:15px; height:15px }
+.red { color:#ac443b }
+.preview,.empty { padding:16px; border-radius:10px; background:var(--rail); margin-top:16px }
+.empty { text-align:center; color:var(--muted); padding:44px 0 }
+@media(max-width:540px) {
+  .dialog[open] { padding:16px }
+  .item { flex-wrap:wrap; justify-content:flex-end }
+  .item div { flex-basis:100% }
+}

@@ -1,10 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { DM_Sans, DM_Mono } from 'next/font/google'
 import './globals.css'
-import CursorGlow from '@/components/ui/CursorGlow'
-import CursorFollower from '@/components/ui/CursorFollower'
 import SiteShell from '@/components/layout/SiteShell'
-import AnalyticsTracker from '@/components/AnalyticsTracker'
 import Providers from './providers'
 import { getSiteUrl } from '@/lib/site-url'
 import { jsonLdText } from '@/lib/seo'
@@ -92,9 +89,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           dangerouslySetInnerHTML={{ __html: jsonLdText(websiteJsonLd) }}
         />
         <Providers>
-          <CursorGlow />
-          <CursorFollower />
-          <AnalyticsTracker />
           <SiteShell>{children}</SiteShell>
         </Providers>
       </body>

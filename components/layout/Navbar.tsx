@@ -15,6 +15,7 @@ import { questionPath, warmQuestionBank } from '@/features/questions/navigation'
 const NAV_ITEMS = [
   { label: '首页',     href: '/' },
   { label: '博客',     href: '/blog' },
+  { label: '笔记',     href: '/notes' },
   { label: '热门',     href: '/skills' },
   { label: '个人项目', href: '/work' },
   { label: '关于',     href: '/projects' },
@@ -183,7 +184,7 @@ export default function Navbar() {
           </Link>
 
           {/* 桌面端导航 */}
-          <div className={`hidden items-center md:flex ${isAdmin ? 'space-x-4 lg:space-x-7 xl:space-x-10' : 'space-x-10'} ${isArticleReader ? 'reader-desktop-links' : ''} ${pathname === '/gallery' && !isAdmin ? 'md:absolute md:left-1/2 md:-translate-x-1/2' : ''}`}>
+          <div className={`hidden items-center md:flex ${isAdmin ? 'space-x-3 lg:space-x-5 xl:space-x-8' : 'space-x-5 lg:space-x-8 xl:space-x-10'} ${isArticleReader ? 'reader-desktop-links' : ''} ${pathname === '/gallery' && !isAdmin ? 'md:absolute md:left-1/2 md:-translate-x-1/2' : ''}`}>
             {navItems.map(({ label, href }) => {
               const isActive = href === activeHref
               return (

@@ -1,0 +1,43 @@
+.dialog {
+  margin:auto; width:min(640px,calc(100vw - 24px)); max-width:none; max-height:calc(100dvh - 24px);
+  border:1px solid var(--line); border-radius:18px; padding:24px 28px;
+  background:white; color:var(--ink); box-shadow:0 20px 80px #12271f22; font-size:14px;
+}
+.dialog::backdrop { background:#14251e35; backdrop-filter:blur(3px) }
+.dialog header,.bar,.dialog footer,.destination,.status { display:flex; align-items:center; gap:8px }
+.dialog header { justify-content:space-between }
+.dialog header h2 { font:600 22px/1.5 var(--notes-sans); color:var(--ink); margin:0; padding:0; border:0 }
+.dialog .hint,.status { font-size:13px; color:var(--muted); margin:6px 0 18px; line-height:1.65 }
+.dialog .bar { gap:3px; margin-bottom:10px }
+.dialog .bar button { padding:4px 11px; color:var(--muted); font-size:13px }
+.dialog .bar button[aria-pressed=true] { background:var(--tint); font-weight:600; color:var(--deep) }
+.bar label { margin-left:auto; font-size:13px; color:var(--muted); gap:6px; cursor:pointer }
+.bar input { accent-color:var(--accent); width:14px; height:14px }
+.dialog textarea,.preview {
+  display:block; width:100%; resize:none; height:clamp(180px,37dvh,390px); padding:17px 20px;
+  border:1px solid #dbe4de; border-radius:12px; font:400 16px/var(--reading-leading) var(--notes-sans); letter-spacing:.015em;
+  overflow:auto; overscroll-behavior:contain; overflow-wrap:anywhere; scrollbar-width:thin;
+}
+.dialog textarea:focus { border-color:#65917f; box-shadow:0 0 0 3px #2157470d }
+.dialog textarea::placeholder { color:#7b8981 }
+.preview h3 { margin:0 0 16px; font:600 20px/1.5 var(--notes-sans) }
+.preview h4 { margin:18px 0 4px; font-size:17px; font-weight:600; color:var(--deep) }
+.preview p,.preview pre { margin:4px 0; white-space:pre-wrap }
+.preview b { color:var(--accent); font-size:15px; font-weight:550 }
+.preview em { color:var(--muted); font-style:normal; font-size:13px }
+.status { margin:8px 0 17px; min-height:22px; color:#53685c }
+.destination { flex-wrap:wrap; color:var(--muted); font-size:13px }
+.destination label { flex:1; min-width:165px; gap:8px }
+.destination select { flex:1; border:1px solid var(--line); padding:8px; border-radius:8px; color:var(--ink); text-overflow:ellipsis }
+.destination span { flex:1 }
+.dialog footer { margin-top:20px; justify-content:flex-end }
+.dialog footer button { border:1px solid var(--line); min-height:40px; padding:6px 18px; font-weight:500 }
+.dialog footer .save { background:var(--accent); color:white; border:0 }
+.dialog footer .save:enabled:hover { color:white; background:var(--deep) }
+@media(max-width:540px) {
+  .dialog { padding:18px 16px }
+  .dialog .bar button { padding:4px 7px }
+  .bar label { font-size:12px }
+  .dialog textarea,.preview { padding:12px; height:clamp(150px,34dvh,320px) }
+  .destination label { flex-basis:100% }
+}
