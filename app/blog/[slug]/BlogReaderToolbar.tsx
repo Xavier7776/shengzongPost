@@ -1,6 +1,6 @@
 'use client'
 // 博客阅读工具栏：字号调节 + 阅读模式切换
-// - 字号范围 14~24px，步进 2px，默认 16px
+// - 字号范围 14~24px，步进 2px，普通文章默认 16px，技术精读默认 20px
 // - 阅读模式：默认 / 护眼 / 深色
 // - 使用 localStorage 持久化用户选择
 // - 仅影响文章正文区域（.reader-content）
@@ -14,7 +14,7 @@ const MODE_KEY = 'blog-reader-mode'
 const MIN_FONT = 14
 const MAX_FONT = 24
 const DEFAULT_FONT = 16
-const LEARN_DEFAULT_FONT = 18
+const LEARN_DEFAULT_FONT = 20
 const STEP = 2
 
 type Mode = 'default' | 'sepia' | 'dark'

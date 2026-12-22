@@ -106,6 +106,7 @@ GET / PUT `/api/research/workbook` 使用服务端会话和 revision 乐观锁�
 
 ## 5. 开发约定
 
+- **默认交付流程**：除非用户另有说明，每次完成本仓库的修改并验证后，提交本次任务的改动、推送工作分支、创建或更新 PR。跟进 CI，修复本次改动引起的问题。检查通过且满足仓库合并条件后，直接将 PR 合并到目标分支（默认 `main`），核实合并结果并回复 PR 链接和合并提交。遇到无法自行解决的权限、审批或检查阻塞时，说明具体原因和当前状态。
 - **字体**：由 `app/layout.tsx` 用 `next/font`（DM Sans / DM Mono）自托管。
   不要再往 CSS 里加 `fonts.googleapis.com` 的 `@import`，会造成渲染阻塞。
   > ⚠️ 曾发生过一次静默回归：`layout.tsx` 的 `next/font` 与 `app/globals.css` 的
