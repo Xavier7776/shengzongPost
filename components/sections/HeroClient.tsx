@@ -3,7 +3,7 @@
 // components/sections/HeroClient.tsx
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
-import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ArrowRight, ChevronLeft, ChevronRight, NotebookPen } from 'lucide-react'
 
 function slideImageProps(src: string) {
   let variant: (width: number) => string
@@ -64,7 +64,7 @@ export default function HeroClient({ slides }: { slides: Slide[] }) {
           </p>
         </div>
 
-        <div className="flex items-center gap-4 mt-8">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-4 mt-8 max-sm:[&>a]:px-3">
           <Link
             href="/work"
             className="inline-flex items-center gap-2 bg-gray-900 text-white px-6 py-3 rounded-2xl font-bold text-sm hover:bg-blue-600 transition-all duration-300 group"
@@ -77,6 +77,10 @@ export default function HeroClient({ slides }: { slides: Slide[] }) {
             className="inline-flex items-center gap-2 border border-gray-200 text-gray-600 px-6 py-3 rounded-2xl font-bold text-sm hover:border-gray-400 hover:text-gray-900 transition-all duration-300"
           >
             技术随笔
+          </Link>
+          <Link href="/notes" prefetch={false}
+            className="inline-flex items-center gap-2 border border-gray-200 text-gray-600 px-6 py-3 rounded-2xl font-bold text-sm hover:border-gray-400 hover:text-gray-900 transition-all duration-300">
+            <NotebookPen aria-hidden="true" className="size-4" />笔记
           </Link>
         </div>
       </div>

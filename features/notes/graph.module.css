@@ -1,0 +1,79 @@
+.graph {
+  display:flex; flex-direction:column; flex:1; min-height:0; min-width:0; container-type:inline-size;
+  color:var(--ink); font-size:14px; overscroll-behavior:contain; outline:none;
+}
+.graph header small { margin-left:auto; font-variant-numeric:tabular-nums; white-space:nowrap }
+@media(prefers-reduced-motion:no-preference) {
+  .grid { animation:reveal .2s var(--ease) }
+}
+@keyframes reveal { from { opacity:.3; transform:translateY(4px) } }
+.graph small { color:var(--muted); font-size:13px }
+.grid { display:grid; flex:1; min-height:0; grid-template-columns:minmax(0,1fr) clamp(242px,27cqw,310px) }
+.grid section { position:relative; min-height:0; overflow:hidden; background:radial-gradient(circle,#dfe4e0 .9px,transparent 1px) center/22px 22px,#fafbf9 }
+.bar,.graph footer { display:flex; gap:9px; align-items:center; position:absolute; inset-inline:22px; z-index:1 }
+.bar { top:18px }
+.bar>button,.bar select,.search label,.graph footer button,.detail label { background:white; border:1px solid var(--line); min-height:36px; border-radius:8px; padding-inline:11px }
+.bar>button { flex:none }
+.bar>button[aria-pressed=true] { background:var(--tint); border-color:#9dada3 }
+.bar select { max-width:30%; font-size:13px }
+.search { position:relative; width:230px; min-width:0 }
+.search input { width:100%; font-size:13px }
+.search label svg { color:var(--muted); width:16px }
+.search>div { position:absolute; top:44px; min-width:210px; width:100%; background:white; border:1px solid var(--line); border-radius:10px; padding:7px; max-height:35vh; overflow:auto; box-shadow:0 12px 26px #172d2212 }
+.search button { text-align:left; width:100%; padding:6px; justify-content:start; overflow-wrap:anywhere }
+.graph footer { bottom:18px; gap:6px; pointer-events:none }
+.graph footer small { margin-right:auto; display:flex; align-items:center; gap:7px; font-size:12px }
+.graph footer i { width:21px; border-top:2px solid #526a60 }
+.graph footer i+i { border-top:1px dashed #94a79d; margin-left:6px }
+.graph footer button { padding:0; width:36px; pointer-events:auto }
+.canvas { position:absolute; inset:66px 0; cursor:grab; touch-action:none; user-select:none; display:grid; place-items:center; color:var(--muted) }
+.canvas:active { cursor:grabbing }
+.world { position:absolute; left:50%; top:50%; width:0; height:0; transform-origin:0 0 }
+.world>svg { position:absolute; overflow:visible; pointer-events:none }
+.graph .world button { cursor:grab; touch-action:none; position:absolute; flex-direction:column; width:164px; gap:9px; min-height:0; transform:translate(-50%,-15px); background:none!important; color:var(--ink) }
+.graph .world button:active { cursor:grabbing; z-index:1 }
+.world i { display:grid; place-items:center; border-radius:100%; width:30px; height:30px; background:white; border:1px solid #9daea3; box-shadow:0 0 0 5px #f9fbf9c9 }
+.world .dot i::after { content:''; width:12px; height:12px; background:#71857a; border-radius:100% }
+.world .dot[data-near=true] i { border-color:#466854; background:#dfe9e2 }
+.world .dot[aria-pressed=true] i { background:var(--accent); border-color:var(--accent); box-shadow:0 0 0 6px #dae6df,0 0 0 7px #bed0c4 }
+.world .dot[aria-pressed=true] i::after { background:white }
+.world .dot:hover i { box-shadow:0 0 0 6px #dae6df }
+.graph .world button span { white-space:normal; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; max-width:100%; padding:2px 5px; background:#fafbf9ed; font-size:13px; font-weight:500; line-height:1.5; border-radius:5px }
+.world button[aria-pressed=true] span { font-weight:700; color:#192c22 }
+.graph .world .hub { transform:translate(-50%,-20px) }
+.world .hub i { width:40px; height:40px; background:#eff2ee; border:1px dashed #71857a; color:var(--accent) }
+.graph .world .hub span { color:#586b61; font-weight:650 }
+.detail { padding:30px 23px; border-left:1px solid var(--line); overflow:auto; min-height:0 }
+.detail>small { display:flex; align-items:center; gap:7px; overflow-wrap:anywhere }
+.detail h2 { font-size:clamp(18px,2cqw,21px); font-weight:600; text-wrap:balance; line-height:1.5; margin:14px 0 22px; overflow-wrap:anywhere }
+.detail>button { width:100% }
+.detail h3 { border-top:1px solid var(--line); margin:23px 0 9px; padding-top:22px; font-weight:600 }
+.detail h3 small { float:right }
+.detail>div { display:flex; gap:5px; align-items:center; margin-bottom:6px }
+.detail>div button:first-child { flex:1; justify-content:start; font-size:13px }
+.detail>div button:last-child { color:var(--muted) }
+.detail label { margin-top:12px; position:relative; justify-content:center; font-size:13px }
+.detail select { position:absolute; inset:0; width:100%; opacity:0 }
+.detail label:focus-within { outline:2px solid var(--accent) }
+@container(max-width:760px){
+  .graph header small { font-size:12px }
+  .grid { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) minmax(130px,30%) }
+  .bar,.graph footer { inset-inline:10px; gap:5px }
+  .bar { top:10px }
+  .graph footer { bottom:9px }
+  .graph footer i { width:14px }
+  .graph footer button { width:32px; min-height:32px }
+  .bar select,.bar>button,.search label { padding-inline:6px; font-size:12px }
+  .canvas { inset:54px 0 }
+  .detail { border:0; border-top:1px solid var(--line); padding:13px 16px }
+  .detail h2 { font-size:17px; margin:6px 0 10px }
+  .detail h3 { margin-top:13px; padding-top:12px }
+}
+@container(max-width:380px){
+  .graph header small { font-size:11px }
+  .bar select { max-width:29% }
+  .bar>button { padding-inline:5px }
+  .search label { gap:4px }
+  .graph footer small { gap:4px; font-size:11px }
+  .graph footer i { width:9px }
+}

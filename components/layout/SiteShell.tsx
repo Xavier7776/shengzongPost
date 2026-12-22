@@ -50,6 +50,8 @@ export default function SiteShell({ children }: { children: React.ReactNode }) {
     return () => observer.disconnect()
   }, [pathname])
 
+  if (pathname === '/notes') return <>{children}</>
+
   if (isPdfPage) {
     // /work/[slug]/pdf 独立打印页：不渲染 Navbar/Footer，全屏展示
     return <div className="min-h-screen">{children}</div>
