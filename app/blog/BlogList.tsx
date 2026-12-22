@@ -267,6 +267,21 @@ export default function BlogList({ posts, total, page, pageSize, globalTags, pop
 
           {/* ── 右栏：侧边栏 ── */}
           <aside className="space-y-6">
+            <section className="rounded-2xl border border-teal-100 bg-teal-50 p-5">
+              <h2 className="mb-2 text-sm font-bold text-teal-800">看得见的算法</h2>
+              <a href="/labs/drone.html" className="group block rounded-lg focus-visible:outline-teal-700">
+                <span className="flex items-center justify-between text-lg font-bold text-slate-900 group-hover:text-teal-800">
+                  无人机送货
+                  <ArrowRight aria-hidden="true" className="h-4 w-4 text-teal-700" />
+                </span>
+                <span className="mt-1 block text-sm leading-6 text-slate-700">
+                  交换两次送货顺序，能把 12 公里缩短到 9 公里吗？点开地图试一试。
+                </span>
+              </a>
+              <a className="mt-3 inline-block text-sm text-teal-800 underline underline-offset-4" href="https://afdian.com/a/VibeAlgoLab" target="_blank" rel="noopener noreferrer">
+                我的爱发电主页
+              </a>
+            </section>
             {/* 分类导航 */}
             {categories.length > 0 && (
               <section className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
