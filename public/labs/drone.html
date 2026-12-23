@@ -1,718 +1,280 @@
 <!doctype html>
-<html lang="zh-CN">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta
-      name="description"
-      content="从六个送货站点出发，在地图上交换两次送货次序，亲手发现局部最优。"
-    />
-    <title>无人机送货 · 看得见的算法 01</title>
-    <style>
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        color: #071935;
-        background: #fdf9f0;
-        font:
-          16px/1.55 "Microsoft YaHei",
-          "PingFang SC",
-          sans-serif;
-        --g: #004b46;
-        --o: #eb5500;
-        font-variant-numeric: tabular-nums;
-      }
-      header {
-        border-bottom: 1.5px solid var(--g);
-      }
-      header div,
-      main {
-        width: min(1100px, 94%);
-        margin: auto;
-      }
-      header div {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 12px 4px;
-        color: #002f36;
-        font-size: 20px;
-        letter-spacing: 1px;
-      }
-      header small {
-        margin-left: auto;
-        font-size: 15px;
-      }
-      h1 {
-        margin: 26px 0 7px 8px;
-        font-size: clamp(32px, 4.3vw, 52px);
-        line-height: 1;
-        border-left: 10px solid var(--o);
-        padding-left: 22px;
-        letter-spacing: 2px;
-      }
-      p {
-        margin: 0;
-      }
-      #intro {
-        margin: 10px 0 19px 41px;
-        font-size: 19px;
-      }
-      article {
-        border: 1.6px solid #074745;
-        border-radius: 18px;
-        padding: 0 16px 16px;
-        background: #fff;
-      }
-      button,
-      select {
-        font: inherit;
-        font-weight: 600;
-        cursor: pointer;
-        border: 1.7px solid var(--g);
-        color: var(--g);
-        background: white;
-        border-radius: 9px;
-        padding: 9px 12px;
-        min-height: 44px;
-        touch-action: manipulation;
-      }
-      button:focus-visible,
-      summary:focus-visible {
-        outline: 3px solid #e9942a;
-        outline-offset: 3px;
-      }
-      button:disabled {
-        opacity: 0.45;
-        cursor: default;
-      }
-      button:hover:enabled {
-        background: #ebf6f2;
-      }
-      nav {
-        display: flex;
-        border-bottom: 1px solid var(--g);
-        gap: 36px;
-        padding: 0 16px;
-        margin-bottom: 14px;
-      }
-      section {
-        display: grid;
-        grid-template-columns: 1.68fr 1fr;
-        gap: 18px;
-      }
-      #map {
-        background-color: #e3faec;
-        border-radius: 12px;
-        position: relative;
-        isolation: isolate;
-        min-height: 420px;
-        overflow: hidden;
-        background-image: radial-gradient(#398b7950 0.9px, transparent 1.1px);
-        background-size: 26px 26px;
-      }
-      #map > svg {
-        width: 100%;
-        height: 100%;
-        inset: 0;
-        position: absolute;
-        z-index: -1;
-      }
-      .pin {
-        display: grid;
-        place-items: center;
-        min-width: 44px;
-        height: 44px;
-        border: 2.5px solid var(--g);
-        padding: 0;
-        border-radius: 50%;
-        font: bold 23px Arial;
-        position: absolute;
-        transform: translate(-50%, -50%);
-        box-shadow: 0 2px 1px #002a2e20;
-      }
-      .pin[aria-pressed="true"],
-      .pin[aria-pressed="true"]:hover {
-        box-shadow: 0 0 0 5px #ec58002d;
-        background: var(--o);
-        color: white;
-        border-color: white;
-      }
-      #home {
-        background: var(--o);
-        border-color: white;
-        color: white;
-        font: bold 19px sans-serif;
-      }
-      #track {
-        position: absolute;
-        bottom: 10px;
-        text-align: center;
-        font-size: 14px;
-        font-weight: bold;
-        width: 100%;
-        letter-spacing: 1px;
-        color: var(--g);
-      }
-      #north {
-        position: absolute;
-        left: 4%;
-        top: 4%;
-        width: 52px;
-        color: var(--g);
-        font: bold 11px Arial;
-      }
-      #scale {
-        position: absolute;
-        bottom: 50px;
-        left: 4%;
-        text-align: center;
-        font: bold 11px Arial;
-        color: var(--g);
-      }
-      #scale div {
-        border: solid;
-        border-width: 0 2px 2px;
-        height: 6px;
-      }
-      aside {
-        border-left: 1px solid #adc2be;
-        padding: 7px 10px 2px 22px;
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-        justify-content: space-between;
-      }
-      h2 {
-        font-size: 20px;
-        color: var(--g);
-        margin: 0;
-      }
-      #d {
-        color: var(--o);
-        font: bold clamp(50px, 6.1vw, 76px)/1.18 Arial;
-        letter-spacing: -2px;
-      }
-      #metric {
-        font: bold 32px Arial;
-        color: var(--o);
-      }
-      #goal {
-        font-size: 18px;
-      }
-      #control {
-        border-top: 1px solid #9cb7b0;
-        padding-top: 13px;
-      }
-      .row {
-        display: flex;
-        gap: 12px;
-      }
-      .row > * {
-        flex: 1;
-      }
-      .primary,
-      .primary:hover:enabled {
-        width: 100%;
-        background: var(--g);
-        color: white;
-        font-size: 20px;
-        padding: 12px;
-      }
-      .primary:hover:enabled {
-        background: #086961;
-      }
-      .record {
-        display: flex;
-        align-items: baseline;
-        gap: 10px;
-        margin-top: 9px;
-        font-size: 17px;
-      }
-      .record span {
-        flex: 1;
-        border-bottom: 2px dotted #9ab3ab;
-        text-align: center;
-        font: bold 18px Arial;
-        padding-bottom: 3px;
-      }
-      #note {
-        font-size: 15px;
-        color: #234a47;
-        min-height: 24px;
-      }
-      details {
-        max-width: 820px;
-        margin: 15px auto;
-      }
-      summary {
-        cursor: pointer;
-        text-align: center;
-        font-size: 18px;
-        color: var(--g);
-        text-decoration: underline;
-        text-underline-offset: 5px;
-        list-style: none;
-        padding: 7px;
-      }
-      summary::after {
-        content: " ⌄";
-      }
-      details[open] summary::after {
-        content: " ⌃";
-      }
-      details p {
-        margin: 1em auto;
-      }
-      footer {
-        text-align: center;
-        color: #526966;
-        font-size: 12px;
-        margin: 18px auto 24px;
-      }
-      [hidden] {
-        display: none !important;
-      }
-      @media (max-width: 820px) {
-        header div {
-          font-size: 17px;
-          gap: 6px;
-        }
-        header small {
-          font-size: 12px;
-        }
-        header svg {
-          width: 28px;
-        }
-        h1 {
-          margin: 20px 0 7px 3px;
-          padding-left: 12px;
-          border-width: 6px;
-        }
-        #intro {
-          font-size: 15px;
-          margin: 10px 4px 13px 4px;
-        }
-        article {
-          padding: 0 8px 10px;
-          border-radius: 13px;
-        }
-        nav {
-          padding: 0;
-          gap: 0;
-          justify-content: space-around;
-          margin-bottom: 8px;
-        }
-        section {
-          display: block;
-        }
-        #map {
-          min-height: 0;
-          height: clamp(292px, 90vw, 410px);
-        }
-        #north {
-          width: 34px;
-          top: 6px;
-          left: 6px;
-        }
-        #scale {
-          display: none;
-        }
-        .pin {
-          font-size: 19px;
-        }
-        #track {
-          font-size: 12px;
-          letter-spacing: 0;
-          bottom: 7px;
-        }
-        aside {
-          padding: 10px 4px 0;
-          border: none;
-          gap: 8px;
-        }
-        h2 {
-          font-size: 16px;
-        }
-        #readout {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          flex-wrap: wrap;
-        }
-        #goal {
-          font-size: 14px;
-          margin-left: auto;
-        }
-        #d {
-          font-size: 36px;
-          letter-spacing: -1px;
-        }
-        #metric {
-          font-size: 17px;
-        }
-        #control {
-          padding-top: 7px;
-        }
-        #challenge {
-          display: flex;
-          gap: 12px;
-        }
-        #challenge h2 {
-          display: none;
-        }
-        .record {
-          margin: 0;
-          font-size: 14px;
-          flex: 1;
-          gap: 4px;
-        }
-        .record span {
-          font-size: 15px;
-        }
-        .primary {
-          padding: 8px;
-        }
-        #note {
-          font-size: 14px;
-        }
-        summary {
-          font-size: 16px;
-        }
-      }
-      a {
-        color: var(--g);
-        text-underline-offset: 4px;
-      }
-      header a {
-        margin-left: auto;
-        font-size: 15px;
-      }
-      nav {
-        align-items: center;
-        justify-content: space-between;
-        padding: 10px 12px;
-        gap: 10px;
-      }
-      nav strong {
-        color: var(--g);
-        font-size: 18px;
-      }
-      nav a {
-        font-size: 15px;
-      }
-      .intro-note {
-        max-width: 770px;
-        margin: 36px auto;
-        line-height: 1.85;
-      }
-      .intro-note p {
-        margin: 14px 0;
-      }
-      .intro-note details {
-        margin-bottom: 25px;
-      }
-      .intro-note summary {
-        text-align: left;
-      }
-      @media (max-width: 520px) {
-        nav {
-          padding: 8px 2px;
-        }
-        nav strong,
-        nav a,
-        header a {
-          font-size: 14px;
-        }
-      }
-    </style>
-  </head>
-  <body>
-    <header>
-      <div>
-        <svg
-          width="38"
-          height="30"
-          viewBox="0 0 42 32"
-          fill="none"
-          stroke="#eb5500"
-          stroke-width="2.2"
-          stroke-linejoin="round"
-        >
-          <path
-            d="M2 12 40 2 24 30 15 19 2 12ZM15 19 40 2 19 23 14 27 15 19"
-          /></svg
-        ><b>看得见的算法</b><a href="/blog">返回技术随笔</a>
-      </div>
-    </header>
-    <main>
-      <h1>无人机送货</h1>
-      <p id="intro">每次交换两站的送货顺序，试试两步能省多少路。</p>
-      <article>
-        <nav aria-label="实验与作者">
-          <strong>两步挑战 · 试玩版</strong
-          ><a
-            href="https://afdian.com/a/VibeAlgoLab"
-            target="_blank"
-            rel="noopener noreferrer"
-            >我的爱发电主页</a
-          >
-        </nav>
-        <section>
-          <div id="map" role="group" aria-label="点两个站点调换顺序，仓库固定">
-            <svg id="geo" aria-hidden="true"></svg>
-            <div id="north">
-              <svg viewBox="0 0 56 56" fill="currentColor" text-anchor="middle">
-                <text x="28" y="10">N</text>
-                <text x="28" y="55">S</text>
-                <text x="6" y="32">W</text>
-                <text x="51" y="32">E</text>
-                <path d="M28 12 31 25 43 28 31 31 28 44 25 31 13 28 25 25Z" />
-              </svg>
-            </div>
-            <div id="scale">
-              1 km
-              <div></div>
-            </div>
-            <div id="home" class="pin">仓</div>
-            <div id="track"></div>
-          </div>
-          <aside>
-            <div id="readout" aria-live="polite">
-              <h2>当前航程</h2>
-              <div id="metric"><span id="d"></span> km</div>
-              <div id="goal"></div>
-            </div>
-            <div id="control">
-              <div id="challenge">
-                <h2>交换记录</h2>
-                <div class="record">第一步<span id="one"></span></div>
-                <div class="record">第二步<span id="two"></span></div>
-              </div>
-            </div>
-            <p id="note" role="status"></p>
-            <div class="row" id="actions">
-              <button id="undo">撤销</button><button id="again">重来</button>
-            </div>
-            <button id="step" class="primary">演示一步</button>
-          </aside>
-        </section>
-      </article>
-      <div class="intro-note">
-        <h2>为什么第一步总是更远？</h2>
-        <p>
-          我给自己出了道题。无人机从仓库出发，送完六家再回仓，每次只允许对调两家的先后顺序。原来的路线有交叉，看起来很容易改善。可我把
-          15 种换法试了个遍，哪怕挑最省的一种，也得多飞 500 米。
-        </p>
-        <p>
-          如果只接受更短的路线，第一步就迈不出去。算法里把这种状态叫作局部最优。这里的“局部”，取决于我们允许怎么改路线。
-        </p>
-        <details>
-          <summary>做完挑战，再看这条路线</summary>
-          <p>
-            先换 2 和 6，航程从 12 公里增加到 12.5 公里。接着换 3 和
-            5，航程一下降到 9 公里。最后的顺序是
-            1、6、5、4、3、2。如果允许反转一整段，把原来的 2 到 6
-            倒过来，一步就够了。
-          </p>
-          <p>
-            六个站点共有 720
-            种有向顺序。我按平面直线距离逐一计算，最短的两条路线互为反向，都是 9
-            公里。这个实验忽略了载重、续航和禁飞区，只用于解释算法。
-          </p>
-        </details>
-        <p>
-          我在爱发电以「看得见的算法」的名字分享互动实验和科普短片。我的创作主页是
-          <a
-            href="https://afdian.com/a/VibeAlgoLab"
-            rel="noopener noreferrer"
-            target="_blank"
-            >afdian.com/a/VibeAlgoLab</a
-          >。
-        </p>
-      </div>
-      <footer>看得见的算法　/　01　 ·　AI 辅助制作</footer>
-    </main>
-    <script>
-      "use strict";
-      const $ = (s) => document.querySelector(s),
-        geo = $("#geo"),
-        map = $("#map");
-      const original = [
-          [1.0628003154, 2.7520665217],
-          [0.1229987303, 1.3748125036],
-          [1.7299276222, 3.1495783503],
-          [2.8085647312, 2.3899745049],
-          [2.2989134477, 1.348033331],
-          [1.9787018121, 0.0781896115],
-          [0.4967667224, 0.1466367987],
-        ],
-        init = [1, 2, 3, 4, 5, 6],
-        pins = [$("#home")];
-      let pts = original,
-        sel = 0,
-        hist = [],
-        route = init,
-        best = 9;
-      function lengthOf(a) {
-        let last = 0,
-          t = 0;
-        for (const n of [...a, 0]) {
-          t += Math.hypot(pts[last][0] - pts[n][0], pts[last][1] - pts[n][1]);
-          last = n;
-        }
-        return t;
-      }
-      function change(a, x, y, flip = false) {
-        let u = a.indexOf(x),
-          v = a.indexOf(y);
-        if (v < u) [u, v] = [v, u];
-        const b = a.slice();
-        if (flip) b.splice(u, v - u + 1, ...a.slice(u, v + 1).reverse());
-        else [b[u], b[v]] = [b[v], b[u]];
-        return b;
-      }
-      function plot() {
-        const w = map.clientWidth,
-          h = map.clientHeight,
-          sz = Math.min((w - 68) / 3.1, (h - 98) / 2.69);
-        const organ = pts.map(([a, b], i) => {
-          const x = w / 2 + (1.614 - b) * sz,
-            y = h / 2 - 13 + (1.466 - a) * sz;
-          pins[i].style.left = x + "px";
-          pins[i].style.top = y + "px";
-          return [x, y];
-        });
-        $("#scale").style.width = sz + "px";
-        let lines = "",
-          arrows = "",
-          contours = "";
-        for (let i = -2; i <= 12; i++) {
-          const y = i * 49;
-          contours +=
-            '<path d="M-1 ' +
-            y +
-            " c " +
-            w * 0.25 +
-            " -115 " +
-            w * 0.39 +
-            " 145 " +
-            w * 0.65 +
-            " 5 s " +
-            w * 0.28 +
-            " 18 " +
-            w * 0.4 +
-            ' 0"/>';
-        }
-        const r = [0, ...route, 0];
-        for (let i = 0; i < 7; i++) {
-          const [x, y] = organ[r[i]],
-            [a, b] = organ[r[i + 1]],
-            dx = a - x,
-            dy = b - y;
-          lines += "M " + x + " " + y + "L " + a + " " + b;
-          if (Math.hypot(dx, dy) > 55)
-            arrows +=
-              '<path transform="translate(' +
-              (x + dx * 0.5) +
-              " " +
-              (y + dy * 0.5) +
-              ") rotate(" +
-              (Math.atan2(dy, dx) * 180) / Math.PI +
-              ')" d="M-4 -5L6 0 -4 5Z"/>';
-        }
-        geo.innerHTML =
-          '<g stroke="#cbe9db" fill="none">' +
-          contours +
-          '</g><path stroke="#004b46" stroke-width="2.6" fill="none" d="' +
-          lines +
-          '"/><g fill="#004b46">' +
-          arrows +
-          "</g>";
-      }
-      function draw() {
-        const n = hist.length,
-          done = n === 2,
-          d = lengthOf(route),
-          win = Math.abs(d - best) < 1e-7;
-        pins.slice(1).forEach((b, i) => {
-          b.setAttribute("aria-pressed", i + 1 === sel);
-          b.setAttribute("aria-disabled", done);
-        });
-        $("#d").textContent = d.toFixed(2);
-        $("#goal").textContent = "目标　9 km";
-        $("#track").textContent = "仓 → " + route.join(" → ") + " → 仓";
-        $("#one").textContent = hist[0]?.pair.join(" ↔ ") || "";
-        $("#two").textContent = hist[1]?.pair.join(" ↔ ") || "";
-        $("#note").textContent = sel
-          ? "已选 " + sel + " 号，请再选一站"
-          : win
-            ? "已达到全局最短航程！"
-            : done
-              ? "还有更短的走法，撤销一步试试。"
-              : n
-                ? "比出发时多飞 " + (d - 12).toFixed(2) + " 公里，还能换一次。"
-                : "点地图上的两个编号，交换顺序。";
-        $("#undo").disabled = !sel && !n;
-        $("#step").textContent = done
-          ? "再挑战一次"
-          : n && !remaining()
-            ? "从头演示第一步"
-            : "演示一步";
-        plot();
-      }
-      function reset() {
-        sel = 0;
-        hist = [];
-        route = init;
-        draw();
-      }
-      function move(x, y) {
-        hist.push({ before: route, pair: [x, y] });
-        route = change(route, x, y, false);
-        sel = 0;
-        draw();
-      }
-      function choose(i) {
-        if (hist.length === 2) return;
-        if (!sel || sel === i) {
-          sel = sel ? 0 : i;
-          draw();
-        } else move(sel, i);
-      }
-      function remaining() {
-        for (const [a, b] of [
-          [2, 6],
-          [3, 5],
-        ])
-          if (lengthOf(change(route, a, b)) < 9.000001) return [a, b];
-      }
-      $("#undo").onclick = () => {
-        if (sel) sel = 0;
-        else if (hist.length) route = hist.pop().before;
-        draw();
-      };
-      $("#again").onclick = reset;
-      $("#step").onclick = () => {
-        if (hist.length === 2) return reset();
-        const next = remaining();
-        if (next) return move(...next);
-        reset();
-        move(2, 6);
-      };
-      init.forEach((i) => {
-        const b = document.createElement("button");
-        b.textContent = i;
-        b.className = "pin";
-        b.setAttribute("aria-label", i + " 号站");
-        b.onclick = () => choose(i);
-        map.append(b);
-        pins.push(b);
-      });
-      draw();
-      new ResizeObserver(plot).observe(map);
-    </script>
-  </body>
-</html>
+<html lang="zh-CN" data-type="software"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>无人机送货 · 看得见的算法 01</title>
+<meta name="description" content="给六个站送货，两次交换能把 12 公里缩短到 9 公里吗？"><meta name="page-type" content="software"><meta name="site-kind" content="software">
+<meta property="og:title" content="无人机送货 · 看得见的算法"><meta property="og:description" content="六站送货，两次交换，试着省下三公里。">
+<style>*{box-sizing:border-box}
+:root{--ink:#112f34;--g:#006854;--line:#d5e2de;--soft:#f1f6f4;--muted:#536967;--orange:#ee6423;--mint:#99f5ce}
+body{margin:0;font:16px/1.55 system-ui,"Microsoft YaHei","PingFang SC",sans-serif;color:var(--ink);background:#f2f6f4;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+header{background:#fff;border-bottom:1px solid var(--line)}
+header>div,main{width:min(1184px,92%);margin:auto}
+header>div,.heading,nav,.row,#actions,#speed,.tools,#readout,.record,#track,.caption{display:flex;align-items:center}
+header>div{gap:11px;min-height:68px;font-size:19px;letter-spacing:.04em}
+header>div>svg{display:block;width:36px;height:36px;padding:6px;background:#033e37;border-radius:11px;stroke:var(--mint)}
+header small,header a{margin-left:auto;font-size:14px;color:var(--muted);letter-spacing:0}
+a{color:var(--g);text-underline-offset:4px;text-decoration:none}
+a:hover{text-decoration:underline}
+a,summary,button{transition:color .18s,background .18s,box-shadow .18s,translate .18s}
+header a,nav a{display:inline-flex;align-items:center;min-height:44px}
+main{padding:clamp(22px,4vh,48px) 0 26px}
+.heading{justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:24px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(34px,3.4vw,48px);font-weight:790;line-height:1.25;letter-spacing:.01em}
+#intro{margin-top:8px;color:var(--muted);font-size:17px}
+nav{padding:5px;gap:4px;align-self:end;background:#e5ece9;border-radius:14px}
+nav button,button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;font:inherit;font-weight:600;font-size:15px;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:9px 16px;background:#fff;touch-action:manipulation}
+button svg{width:18px;height:18px}
+nav button{border:0;background:none;color:var(--muted)}
+nav button[aria-pressed=true]{color:var(--g);background:white;box-shadow:0 2px 7px #102f3412}
+nav:has(a){gap:22px;background:none;padding:0;font-size:15px}
+nav strong{color:#3e5d59;font-weight:550}
+button:disabled{opacity:.45;cursor:default}
+button:hover:enabled{translate:0 -2px;box-shadow:0 4px 14px #173d341a;color:var(--g)}
+button:active:enabled{translate:0 1px}
+:focus-visible{outline:3px solid #e98128;outline-offset:3px}
+section{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,32vw,402px);gap:20px}
+.chart,aside{border:1px solid var(--line);border-radius:24px;overflow:hidden;background:white;box-shadow:0 5px 14px #0b382f06,0 18px 42px #0b382f07}
+.chart{display:flex;flex-direction:column}
+#map{position:relative;isolation:isolate;flex:1;min-height:434px;background:#e4efe6;overflow:hidden}
+.city,#geo{inset:0;position:absolute;width:100%;height:100%;pointer-events:none;z-index:-2}
+#geo{z-index:-1}
+.pin{position:absolute;transform:translate(-50%,-50%);width:46px;height:46px;padding:0;display:grid;place-items:center;background:#073e38;color:#fff;border:3px solid #fff;border-radius:50%;box-shadow:0 3px 7px #00372635,0 0 0 1px #00372615;font:700 21px Arial}
+.pin:hover:enabled,.pin[aria-pressed=true]{color:white;background:#018468;translate:none;box-shadow:0 0 0 6px #008c6b28,0 6px 12px #06403835}
+.pin[aria-pressed=true],.pin[aria-pressed=true]:hover,#home{background:#de510b;border-color:white;box-shadow:0 0 0 6px #f3672826,0 4px 10px #a03b2040}
+.pin[aria-disabled=true]{cursor:default}
+#home{border-radius:14px}
+#home svg{width:25px;height:25px}
+#north{position:absolute;top:16px;left:18px;text-align:center;color:#244a45;font:bold 12px Arial}
+#north svg{display:block;width:25px;height:30px}
+#scale{position:absolute;left:22px;bottom:18px;font:bold 12px Arial;text-shadow:0 0 3px #fff;color:#1b4438}
+#scale div{margin-top:2px;border:solid;border-width:0 2px 2px;height:6px}
+#fly{position:absolute;top:16px;right:16px;font-size:14px;box-shadow:0 3px 10px #0b382f12;background:#fffffff2;border-color:#ffffff}
+#craft{position:absolute;z-index:3;pointer-events:none;width:48px;height:48px;transform:translate(-50%,-50%);filter:drop-shadow(0 6px 4px #16393157)}
+#track{background:#fff;gap:clamp(5px,.95vw,15px);min-height:64px;padding:10px;justify-content:center;color:#79918d;font-size:15px}
+#track b{color:#163b35;font:bold 16px Arial}
+#track b:first-child,#track b:last-child{font:600 14px system-ui;color:#ac4106}
+aside{display:flex;flex-direction:column;padding:0 24px 23px;gap:17px}
+#readout{margin:0 -24px;padding:23px 26px 21px;display:grid;grid-template-columns:1fr auto;gap:3px;background:radial-gradient(ellipse at 115% -20%,#227260,transparent 73%),#073d38;color:#fff;position:relative;overflow:hidden}
+#readout:after{content:"";pointer-events:none;position:absolute;right:-145px;width:320px;height:270px;transform:rotate(-35deg);background:repeating-radial-gradient(ellipse at center,transparent 0 10px,#c0ffe512 10px 11px);border-radius:50%}
+h2{font-size:17px;line-height:1.5}
+#readout h2{font-size:15px;color:#d2ebe4;font-weight:500}
+#metric{grid-row:2;font:500 20px Arial;color:#c4ebdc;white-space:nowrap}
+#d{font:650 clamp(50px,4.7vw,68px)/1.15 Arial;color:white;letter-spacing:-.045em}
+#goal{font-size:14px;color:var(--mint);justify-self:end}
+#delta{grid-column:2;grid-row:2;align-self:end;justify-self:end;margin-bottom:9px;font-size:14px;color:#d3fbee;white-space:nowrap}
+#challenge h2,.caption{margin-bottom:10px}
+.record{gap:12px;padding:11px 0;color:var(--muted);font-size:15px}
+.record+.record{border-top:1px solid #e9efed}
+.record span{margin-left:auto;color:var(--ink);font-weight:600;font-size:16px}
+.record span:empty:after{content:"待交换";font-size:14px;font-weight:400;color:#6a7b78}
+.record i{border:1px dashed #aabbb5;border-radius:50%;display:grid;place-items:center;width:25px;height:25px;font:600 13px Arial}
+.record:has(span:not(:empty)) i{background:#dcf5ea;border-color:#dcf5ea;color:var(--g)}
+#note{margin-top:auto;border-radius:10px;background:var(--soft);color:#365d55;font-size:14px;padding:12px 14px;line-height:1.65}
+.won #note{background:#d6f8e6;color:#065642;font-weight:600}
+.row{gap:10px}.row>*{flex:1}
+#actions{gap:10px}
+#actions button{flex:1}
+.primary,.primary:hover:enabled{background:var(--g);color:white;border:0;min-height:50px;font-size:17px}
+.primary:hover:enabled{background:#045442}
+#list{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+#list button{padding:4px;display:block;font-size:14px;line-height:1.4}
+#list small{display:block;font-size:12px;font-weight:450}
+#list button[aria-pressed=true],.row button[aria-pressed=true]{background:var(--g);color:white}
+#other>*+*{margin-top:12px}
+details,.intro-note{max-width:790px;margin:34px auto;line-height:1.9}
+.intro-note h2{font-size:24px}
+.intro-note details{margin:14px auto}
+summary{cursor:pointer;font-weight:650;min-height:44px;color:var(--g);padding:7px 0}
+summary:hover{color:#ab4108}
+details p,.intro-note p{margin:12px 0;color:#364e4d}
+footer{text-align:center;color:var(--muted);font-size:13px;margin:28px auto 0}
+.skip{position:fixed;top:-100px;background:white;padding:10px;z-index:8}.skip:focus{top:0}
+@media(prefers-reduced-motion:no-preference){
+[data-enter]{animation:arrive .38s ease-out both}
+@keyframes arrive{from{opacity:.85;transform:translateY(7px)}}
+.won #note{animation:finish .48s ease-out}
+@keyframes finish{from{box-shadow:inset 0 -50px #a2ecc9}to{box-shadow:inset 0 0 #a2ecc9}}
+}
+@media(max-width:980px){section{gap:12px;grid-template-columns:minmax(0,1fr) 318px}aside{padding:0 16px 16px;gap:12px}#readout{margin:0 -16px;padding:18px}nav button{padding:8px 11px}#intro{font-size:15px}#track{gap:6px}#delta{font-size:13px}#goal{font-size:13px}}
+@media(max-width:820px){
+header>div,main{width:min(94%,660px)}header>div{min-height:55px;gap:8px;font-size:16px}header>div>svg{width:30px;height:30px}
+header small,header a{font-size:13px}
+main{padding-top:17px}.heading{gap:12px;margin-bottom:12px}
+h1{font-size:30px}#intro{margin-top:4px;font-size:14px}
+nav{width:100%;justify-content:space-between;padding:3px}nav button{flex:1;white-space:nowrap;padding:6px 2px;font-size:14px}
+nav:has(a){font-size:14px;min-height:44px}
+section{display:flex;flex-direction:column;gap:12px}.chart,aside{border-radius:17px}
+#map{min-height:0;flex:none;height:clamp(298px,84vw,422px)}
+.pin{width:44px;height:44px;font-size:19px}
+#fly{top:8px;right:8px;padding:6px 10px;font-size:13px}
+#north{top:10px;left:12px;font-size:10px}#north svg{width:19px;height:22px}
+#scale{bottom:9px;left:13px;font-size:10px}
+#track{min-height:44px;padding:6px;gap:clamp(3px,1.55vw,10px);font-size:12px}
+#track b{font-size:14px}#track b:first-child,#track b:last-child{font-size:12px}
+#readout{padding:11px 16px;grid-template-columns:auto 1fr auto;gap:6px 10px}
+#metric{grid-row:1/3;grid-column:2;font-size:15px}#d{font-size:36px}
+#readout h2{grid-row:1/3;font-size:14px}
+#delta,#goal{grid-column:3;font-size:12px;margin:0;line-height:1.2}
+#challenge{display:flex;gap:12px}#challenge h2,.record i{display:none}.record{flex:1;font-size:13px;gap:4px;padding:0}
+.record span,.record span:empty:after{font-size:13px}.record+.record{border:none}
+#note{font-size:13px;padding:8px 10px}aside{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 12px 12px}#readout{margin:0 -12px}
+aside>*{grid-column:1/-1}#actions,.primary{grid-column:auto}#actions{gap:6px}#actions button{padding:7px 3px;font-size:14px;gap:3px}.primary{min-height:44px;font-size:14px;padding:8px 4px}
+#actions[hidden]+.primary{grid-column:1/-1}#list{grid-template-columns:repeat(5,1fr);gap:4px}#list button{padding:3px 0;font-size:12px}
+.intro-note,details{margin:24px auto;font-size:15px}.intro-note h2{font-size:21px}
+}
+@media(max-width:375px){#track{gap:3px}#readout{gap:3px 6px}#d{font-size:30px}#actions svg{display:none}#intro{font-size:13px}.record span{font-size:12px}.record{flex-direction:column;align-items:flex-start}.record span{margin:0}#delta,#goal{font-size:11px}#list{grid-template-columns:repeat(3,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><a class="skip" href="#map">跳到航线地图</a>
+<header><div><svg width="38" height="30" viewBox="0 0 42 32" fill="none" stroke="#eb5500" stroke-width="2.2" stroke-linejoin="round"><path d="M2 12 40 2 24 30 15 19 2 12ZM15 19 40 2 19 23 14 27 15 19"/></svg><b>看得见的算法</b><a href="/blog">返回技术随笔</a></div></header>
+<main><div class="heading" data-enter><div><h1>无人机送货</h1><p id="intro">交换两次送货顺序，把 12 公里缩短到 9 公里。</p></div>
+<nav aria-label="实验与作者"><strong>两步挑战 · 试玩版</strong><a href="https://afdian.com/a/VibeAlgoLab" target="_blank" rel="noopener noreferrer">我的爱发电主页</a></nav></div>
+<article class="app-frame" data-enter>
+<section>
+<div class="chart"><div id="map" tabindex="-1" role="group" aria-label="点两个站点调换顺序，仓库固定">
+<svg class="city" viewBox="0 0 720 480" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<defs>
+ <pattern id="blocks" width="148" height="118" patternTransform="rotate(-22)" patternUnits="userSpaceOnUse">
+ <rect width="148" height="118" fill="#fcfbf4"/>
+ <g fill="#e9ede5"><rect x="3" y="3" width="89" height="52" rx="6"/><rect x="3" y="59" width="89" height="56" rx="6"/><rect x="96" y="3" width="49" height="112" rx="6"/></g>
+ <path stroke="#dbe3db" fill="none" stroke-width="7" d="M14 40V14H45M57 15H81V40H71M12 94V70H28 M48 69V105M68 68H83V105M110 20V56H133M129 71V103H110V80"/>
+ <path stroke="#f4f6ef" stroke-width="4" d="M34 55V118M96 64H148"/>
+ </pattern>
+ <pattern id="trees" width="24" height="19" patternUnits="userSpaceOnUse" patternTransform="rotate(18)">
+ <rect width="24" height="19" fill="#c6e6c9"/><circle r="5" cx="5" cy="5" fill="#b5dbbb"/><circle r="4" cx="17" cy="14" fill="#abd6b5"/>
+ </pattern>
+ <path id="roads" d="M-20 186L740 -121 M-10 343Q120 297 169 246T316 134L716 -27 M45 -20L170 283 Q199 346 240 361L528 487 M365 -38L600 510 M-25 470L738 161M23 532L777 230M477 510L391 316Q372 270 381 234L454 -43 M-10 70L275 196L579 247L750 385"/>
+ <path id="water" d="M594 -30C566 78 682 94 611 188S585 302 427 343S338 475 134 512"/>
+ <path id="bridges" d="M508 222L719 169M270 350L470 441M377 272L451 451M505 177L650 293M590 51L698 6"/>
+</defs>
+<rect width="720" height="480" fill="url(#blocks)"/>
+<path d="M-10 304L120 253 158 347 133 411 12 457 -12 425Z M175 12L266 -27 322 66 210 113Z M455 172L550 134 582 206 482 241Z M579 310L707 249 744 350 616 389Z M266 204L298 132 362 154 343 234Z" fill="url(#trees)"/>
+<g fill="none"><use href="#roads" stroke="#d2ddd6" stroke-width="12"/><use href="#roads" stroke="#fffef8" stroke-width="9"/>
+<use href="#water" stroke="#acd8bc" stroke-width="69"/><use href="#water" stroke="#d2eed8" stroke-width="56"/><use href="#water" stroke="#98d4e0" stroke-width="47"/><use href="#water" stroke="#b8e8ef" stroke-width="36"/>
+<use href="#bridges" stroke="#ceded8" stroke-width="12"/><use href="#bridges" stroke="#fffef8" stroke-width="8"/>
+<path d="M-50 160Q270 242 301 235T490 141T750 116" stroke="#abbeb4" stroke-width="3"/><path d="M-50 160Q270 242 301 235T490 141T750 116" stroke="#fff" stroke-width="2" stroke-dasharray="7 4"/>
+</g>
+<rect width="720" height="480" fill="#f8fffc" opacity=".2"/>
+</svg>
+<svg id="geo" aria-hidden="true"></svg>
+<div id="north" aria-hidden="true">N<svg viewBox="0 0 28 30"><path d="M14 1 3 28 14 22 25 28Z" fill="#183e37"/><path d="M14 1V22L25 28Z" fill="#7d9a91"/></svg></div>
+<button id="fly" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 10 21 3 14 21 11 13Z M11 13 21 3"/></svg><span>试飞路线</span></button>
+<div id="craft" hidden aria-hidden="true"><svg viewBox="0 0 52 52" fill="#fcffff" stroke="#163b38" stroke-width="2.5">
+<path d="M10 10L42 42M10 42L42 10" stroke-width="7"/>
+<circle cx="10" cy="10" r="8"/><circle cx="42" cy="10" r="8"/><circle cx="10" cy="42" r="8"/><circle cx="42" cy="42" r="8"/>
+<path d="M5 9L15 11M37 11L47 9M5 43L15 41M37 41L47 43"/><rect x="17" y="15" width="18" height="22" rx="6" fill="#ffa15e"/><path d="M22 20H30"/></svg></div>
+<div id="scale">1 km<div></div></div><div id="home" class="pin" role="img" aria-label="仓库"><svg viewBox="0 0 24 24" stroke="white" stroke-width="1.8" stroke-linejoin="round" fill="none"><path d="M2 20V8L12 3 22 8V20H2Z M6 20V10H18V20M6 13H18M6 16H18"/></svg></div>
+</div><div id="track" aria-label="当前送货顺序"></div></div>
+<aside>
+<div id="readout" aria-live="polite"><h2>当前航程</h2><div id="metric"><span id="d"></span> km</div><div id="goal"></div><div id="delta"></div></div>
+<div id="control">
+<div id="challenge"><h2>交换记录 · 公里</h2><div class="record"><i>1</i>第一步<span id="one"></span></div><div class="record"><i>2</i>第二步<span id="two"></span></div></div>
+</div>
+<p id="note" role="status"></p><div class="row" id="actions"><button id="undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 10 9 16M4 10H14Q21 10 21 19"/></svg>撤销</button><button id="again"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4V10H10M4 10A8.5 8.5 0 1 1 4 15"/></svg>重来</button></div>
+<button id="step" class="primary">演示一步</button>
+</aside>
+</section></article>
+<div class="intro-note">
+<h2>为什么第一步总是更远？</h2>
+<p>我给自己出了道题。无人机从仓库出发，送完六家再回仓，每次只允许对调两家的先后顺序。原来的路线有交叉，看起来很容易改善。可我把 15 种换法试了个遍，哪怕挑最省的一种，也得多飞 500 米。</p>
+<p>如果只接受更短的路线，第一步就迈不出去。算法里把这种状态叫作局部最优。这里的“局部”，取决于我们允许怎么改路线。</p>
+<details><summary>做完挑战，再看这条路线</summary>
+<p>先换 2 和 6，航程从 12 公里增加到 12.5 公里。接着换 3 和 5，航程一下降到 9 公里。最后的顺序是 1、6、5、4、3、2。如果允许反转一整段，把原来的 2 到 6 倒过来，一步就够了。</p>
+<p>六个站点共有 720 种有向顺序。我按平面直线距离逐一计算，最短的两条路线互为反向，都是 9 公里。这个实验忽略了载重、续航和禁飞区，只用于解释算法。</p>
+</details>
+<p>我在爱发电以「看得见的算法」的名字分享互动实验和科普短片。我的创作主页是 <a href="https://afdian.com/a/VibeAlgoLab" rel="noopener noreferrer" target="_blank">afdian.com/a/VibeAlgoLab</a>。</p>
+</div>
+<footer>看得见的算法　/　01　 ·　AI 辅助制作</footer></main>
+<script>
+'use strict';
+const $=s=>document.querySelector(s),geo=$('#geo'),map=$('#map');
+const original=[[1.0628003154, 2.7520665217], [0.1229987303, 1.3748125036], [1.7299276222, 3.1495783503], [2.8085647312, 2.3899745049], [2.2989134477, 1.348033331], [1.9787018121, 0.0781896115], [0.4967667224, 0.1466367987]],init=[1,2,3,4,5,6],pins=[$('#home')];
+let pts=original,sel=0,hist=[],route=init,best=9;
+function lengthOf(a){let last=0,t=0;for(const n of [...a,0]){t+=Math.hypot(pts[last][0]-pts[n][0],pts[last][1]-pts[n][1]);last=n}return t}
+function change(a,x,y,flip=false){
+ let u=a.indexOf(x),v=a.indexOf(y);if(v<u)[u,v]=[v,u];const b=a.slice();
+ if(flip)b.splice(u,v-u+1,...a.slice(u,v+1).reverse());else [b[u],b[v]]=[b[v],b[u]];
+ return b
+}
+const craft=$('#craft'),fly=$('#fly'),reduced=matchMedia('(prefers-reduced-motion:reduce)');
+let flight=0,course=[];
+function stop(){
+ cancelAnimationFrame(flight);flight=0;craft.hidden=true;fly.querySelector('span').textContent='试飞路线';
+ fly.setAttribute('aria-pressed','false')
+}
+fly.onclick=()=>{
+ if(flight)return stop();
+ const path=course,legs=path.slice(1).map(([x,y],i)=>Math.hypot(x-path[i][0],y-path[i][1]));
+ const total=legs.reduce((a,b)=>a+b,0),start=performance.now();
+ fly.querySelector('span').textContent='停止试飞';fly.setAttribute('aria-pressed','true');craft.hidden=false;
+ function frame(now){
+  const f=Math.max(0,(now-start)/7400);
+  if(f>=1)return stop();
+  let i=0,dist=f*total;
+  while(i<6&&dist>legs[i])dist-=legs[i++];
+  const [x,y]=path[i],[xx,yy]=path[i+1],t=reduced.matches?0:dist/legs[i];
+  craft.style.left=x+(xx-x)*t+'px';craft.style.top=y+(yy-y)*t+'px';
+  flight=requestAnimationFrame(frame)
+ }
+ frame(start)
+};
+function plot(){
+ const w=map.clientWidth,h=map.clientHeight,sz=Math.min((w-69)/3.1,(h-114)/2.69);
+ const organ=pts.map(([a,b],i)=>{
+ const x=w/2+(1.614-b)*sz,y=h/2+(pts===original?5:23)+(1.466-a)*sz;
+ pins[i].style.left=x+'px';pins[i].style.top=y+'px';return [x,y]});
+ $('#scale').style.width=sz+'px';
+ const locations=[0,...route,0].map(i=>organ[i]);
+ if(flight&&locations.some(([x,y],i)=>x!==course[i][0]||y!==course[i][1]))stop();
+ course=locations;
+ const color='#007859',points=course.map(p=>p.join(',')).join(' ');
+ let arrows='';
+ for(let i=0;i<7;i++){
+ const [x,y]=course[i],[a,b]=course[i+1],dx=a-x,dy=b-y;
+ if(Math.hypot(dx,dy)>62)arrows+='<path transform="translate('+(x+dx*.5)+' '+(y+dy*.5)+') rotate('+Math.atan2(dy,dx)*180/Math.PI+')" d="M-3 -4L2 0 -3 4" />'}
+ geo.innerHTML='<g fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline stroke="#fff" stroke-width="8" points="'+points+'"/><polyline stroke="'+color+'" stroke-width="4" points="'+points+'"/><g stroke="'+color+'" stroke-width="6">'+arrows+'</g><g stroke="white" stroke-width="2">'+arrows+'</g></g>';
+}
+function updatePanel(d,win){
+ const delta=d-lengthOf(init);
+ $('#delta').textContent=Math.abs(delta)<.00001?(route.join()===init.join()?'初始航程':'与初始相同'):(delta<0?'省下 ':'多飞 ')+Math.abs(delta).toFixed(2)+' km';
+ $('aside').classList.toggle('won',win);
+ $('#track').innerHTML=['仓',...route,'仓'].map(id=>'<b>'+id+'</b>').join('<span>→</span>');
+ hist.slice(0,2).forEach(({before,pair},i)=>{
+ if(pair.length){
+ const diff=lengthOf(change(before,...pair))-lengthOf(before);
+ const cell=$(i?'#two':'#one');
+ cell.textContent=pair.join(' ↔ ')+'　'+(diff>0?'+':'−')+Math.abs(diff).toFixed(2)
+ }
+ });
+}
+function draw(){
+ const n=hist.length,done=n===2,d=lengthOf(route),win=Math.abs(d-best)<1e-7;
+ pins.slice(1).forEach((b,i)=>{b.setAttribute('aria-pressed',i+1===sel);b.setAttribute('aria-disabled',done)});
+ $('#d').textContent=d.toFixed(2);$('#goal').textContent='目标　9 km';
+ $('#one').textContent=hist[0]?.pair.join(' ↔ ')||'';$('#two').textContent=hist[1]?.pair.join(' ↔ ')||'';
+ $('#note').textContent=sel?'已选 '+sel+' 号，请再选一站':win?'已找到最短路线！':done?'还有更短的走法，撤销一步试试。':n?'比出发时多飞 '+(d-12).toFixed(2)+' 公里，还能换一次。':'点选两个站点交换顺序，再点同一站可取消。';
+ $('#undo').disabled=!sel&&!n;
+ $('#step').textContent=done?'再挑战一次':n&&!remaining()?'从头演示第一步':'演示一步';
+ updatePanel(d,win);plot()
+}
+function reset(){sel=0;hist=[];route=init;draw()}
+function move(x,y){
+ hist.push({before:route,pair:[x,y]});route=change(route,x,y,false);sel=0;draw()
+}
+function choose(i){
+ if(hist.length===2)return;
+ if(!sel||sel===i){sel=sel?0:i;draw()}else move(sel,i)
+}
+function remaining(){
+ for(const [a,b] of [[2,6],[3,5]])if(lengthOf(change(route,a,b))<9.000001)return [a,b];
+}
+$('#undo').onclick=()=>{if(sel)sel=0;else if(hist.length)route=hist.pop().before;draw()};
+$('#again').onclick=reset;
+$('#step').onclick=()=>{
+ if(hist.length===2)return reset();
+ const next=remaining();if(next)return move(...next);
+ reset();move(2,6)
+};
+init.forEach(i=>{const b=document.createElement('button');b.textContent=i;b.className='pin';b.setAttribute('aria-label',i+' 号站');b.onclick=()=>choose(i);map.append(b);pins.push(b)});
+draw();new ResizeObserver(plot).observe(map);
+</script></body></html>
