@@ -82,3 +82,9 @@
   .stats small { font-size:12px }
   .page header nav { gap:9px }
 }
+
+.cover { width:clamp(108px,14vw,166px); height:88px; object-fit:contain; background:white; border:1px solid var(--line); border-radius:9px; padding:4px; align-self:center }
+@container (max-width:580px) {
+  .cover { width:84px; height:66px }
+  .point:has(.cover)>svg { display:none }
+}

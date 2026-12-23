@@ -2,9 +2,11 @@ import { sql } from './_core'
 import type { Draft, Entry, Saved } from '@/features/notes/model'
 
 export async function listNotes(owner: number): Promise<Entry[]> {
-  const rows = await sql`SELECT id, title, folder, tags, revision, updated_at AS updated FROM study_live_notes
+  const rows = await sql`SELECT id, title, folder, tags, revision, updated_at AS updated,
+    (SELECT i.id FROM study_note_images i WHERE i.user_id=n.user_id AND i.note_id=n.id
+      AND i.removed_at IS NULL ORDER BY created_at,i.id LIMIT 1) AS cover FROM study_live_notes n
     WHERE user_id = ${owner} ORDER BY updated_at DESC`
-  return rows.map(row => ({ id: row.id, title: row.title, folder: row.folder, tags:row.tags,revision:row.revision, updated: new Date(row.updated).toISOString() }))
+  return rows.map(row => ({ id: row.id, cover:row.cover??undefined, title: row.title, folder: row.folder, tags:row.tags,revision:row.revision, updated: new Date(row.updated).toISOString() }))
 }
 
 export async function loadNote(owner: number, id: string): Promise<Saved | null> {
