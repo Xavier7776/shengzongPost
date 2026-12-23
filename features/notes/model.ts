@@ -5,7 +5,7 @@ import { isRecord } from '@/features/questions/model'
 export type Quiz = { question: string; answer: string }
 export type Draft = { title: string; folder: string; body: JSONContent; quiz: Quiz[] }
 export type Saved = Draft & { id: string; revision: number; images: string[] }
-export type Entry = Pick<Saved, 'id' | 'title' | 'folder'> & { updated: string; tags?:string[]; revision?:number }
+export type Entry = Pick<Saved, 'id' | 'title' | 'folder'> & { updated: string; cover?:string; tags?:string[]; revision?:number }
 export type Analysis = {
   title: string; folder: string; summary: string; heading: string; points: string[]
   code: string; explanation: string; uncertain: string; quiz: Quiz[]

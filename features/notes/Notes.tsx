@@ -1,12 +1,13 @@
 'use client'
 
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
-import { ClipboardPenLine, ArrowLeft, Check, ChevronDown, ChevronsLeft, Clock3, Cloud, Download, FileText, Folder, MessageSquare, BookOpen, PanelRight, ArrowUpRight,
+import { Pencil, Mountain, ClipboardPenLine, ArrowLeft, Check, ChevronDown, ChevronsLeft, Clock3, Cloud, Download, FileText, Folder, MessageSquare, BookOpen, PanelRight, ArrowUpRight,
   Image as ImageIcon, ImagePlus, Maximize, Minimize, LoaderCircle, Network, Notebook, PanelLeft, Plus, ScanText, Search, Sparkles, Tag, Trash2, X } from 'lucide-react'
 import { defense, defenseFolders, shortFolder, studyFolders, pendingFolder } from './categories'
 import { TextFormat } from './TextFormat'
@@ -30,7 +31,9 @@ import { useCapture } from './useCapture'
 import { EditorTools } from './EditorTools'
 import s from './notes.module.css'
 
-const extensions = [StarterKit.configure({ link: false, codeBlock: false, heading: { levels: [2] } }),
+const NoteReader=dynamic(()=>import('./NoteReader'),{loading:()=> <p role="status">正在排版…</p>})
+
+const extensions = [StarterKit.configure({ link: false, codeBlock: false, heading: { levels: [2,3] } }),
   CodeBlock,
   Placeholder.configure({ placeholder: '写下你的理解，或粘贴一张学习截图…' })]
 const date = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric', month: 'long', day: 'numeric' })
@@ -109,6 +112,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, s
   }
 
   const [filter, setFilter] = useState('')
+  const [reading,setReading]=useState(()=>!!initial && defenseFolders.includes(initial.folder))
   const [preview, setPreview] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
   const picker = useRef<HTMLInputElement>(null)
@@ -120,7 +124,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, s
     onUpdate: ({ editor: e }) => update({ body: e.getJSON() }),
   }, [session])
   useEffect(() => {
-    if (!source || !editor || editor.isDestroyed || note.id !== source.id) return
+    if (reading || !source || !editor || editor.isDestroyed || note.id !== source.id) return
     const frame = requestAnimationFrame(() => {
       if (editor.isDestroyed) return
       const quote = source.quote.split('\n').sort((a,b) => b.length-a.length)[0].trim()
@@ -135,8 +139,9 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, s
       }
     })
     return () => cancelAnimationFrame(frame)
-  },[editor,source,note.id])
+  },[editor,source,note.id,reading])
   function show(next: Saved) {
+    setReading(!!next.id && defenseFolders.includes(next.folder))
     open(next)
     setSession(i => i + 1)
   }
@@ -175,7 +180,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, s
       })
       const restored=await request<Saved>('?id='+n.id)
       show(restored)
-      setItems(list => [{id:n.id,title:restored.title,folder:restored.folder,revision:restored.revision,tags:result.tags,updated:result.updated}, ...list.filter(item => item.id !== n.id)])
+      setItems(list => [{id:n.id,title:restored.title,folder:restored.folder,cover:restored.images[0],revision:restored.revision,tags:result.tags,updated:result.updated}, ...list.filter(item => item.id !== n.id)])
       lib.say(version?'已恢复版本 '+version.revision+'，原始截图已保留。':'已找回移除的原图，正文未改变。')
     } catch (err) { warn(message(err)) }
     finally { setLocked(false) }
@@ -200,7 +205,8 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, s
       const draft=formattedDraft(layout,formatted,base,append)
       const row=await request<{revision:number;updated:string}>('',{owner,id,revision:base.revision,type:'save',draft})
       show({...base,...draft,id,revision:row.revision})
-      setItems(list=>[{id,title:draft.title,folder:draft.folder,tags:list.find(n=>n.id===id)?.tags,
+      setReading(false)
+      setItems(list=>[{id,title:draft.title,folder:draft.folder,cover:base.images[0],tags:list.find(n=>n.id===id)?.tags,
         revision:row.revision,updated:row.updated},...list.filter(n=>n.id!==id)])
       setGraph(false)
       if(home)backToLibrary.current=lib.active
@@ -243,6 +249,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, s
   function jump(id:string, quote?:string) {
     locate(quote ? { id,quote } : null)
     if (id === note.id) {
+      if(defenseFolders.includes(note.folder))setReading(true)
       setGraph(false)
       setHighlighted(id)
       if(lib.active)backToLibrary.current=true
@@ -323,7 +330,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, s
       await flush()
       const result=await request<{revision:number;updated:string}>('', {type:'detach',owner,id:note.id,imageId:preview,revision:current.current.revision})
       open({...current.current,revision:result.revision,images:current.current.images.filter(id=>id!==preview)})
-      setItems(list=>list.map(n=>n.id===note.id?{...n,...result}:n))
+      setItems(list=>list.map(n=>n.id===note.id?{...n,...result,cover:current.current.images[0]}:n))
     } catch (err) { warn(message(err)) }
     finally { setLocked(false) }
   }
@@ -368,7 +375,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, s
     }}>
     {disabled && <button className={s.backdrop} aria-label="关闭侧栏" onClick={closePanel} />}
     <aside className={s.side} aria-label="笔记目录">
-      <header><button className={s.brand} disabled={busy} onClick={()=>void overview()} aria-label="知屿，返回学习主页">知屿</button>
+      <header><button className={s.brand} disabled={busy} onClick={()=>void overview()} aria-label="知屿，返回学习主页"><Mountain/>知屿</button>
         <button title="收起目录" onClick={toggleLeft}><ChevronsLeft /></button></header>
       <button className={s.primary} disabled={busy} onClick={() => void change()} title={filter?'新建到「'+filter+'」':'新建笔记'}><Plus />新建笔记</button>
       <button className={s.search} onClick={()=>void browse('',true)} disabled={busy}><Search />全文搜索<kbd>/</kbd></button>
@@ -429,16 +436,19 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, s
         </> : <>
         <button className={s.moveFolder} aria-label="移动到目录" title="移动到目录" disabled={busy} onClick={()=>void folderDialog(true)}><Folder /><span>{note.folder || '未分类'}</span><ChevronDown /></button>
 
-        <i>/</i><strong>{note.title || '新笔记'}</strong>
+        {!reading && <><i>/</i><strong>{note.title || '新笔记'}</strong>
         <button className={s.state} onClick={saveClick} title="保存笔记 (Ctrl+S)" aria-live="polite">
-          {status === '保存中…' ? <LoaderCircle className="animate-spin" /> : status === '已保存' ? <Check /> : <Cloud />}{status}</button>
+          {status === '保存中…' ? <LoaderCircle className="animate-spin" /> : status === '已保存' ? <Check /> : <Cloud />}{status}</button></>}
+        <button className={s.readToggle} disabled={busy} onClick={()=>{locate(null); setReading(!reading)}}>
+          {reading?<><Pencil/>编辑</>:<><BookOpen/>阅读</>}
+        </button>
         <button className={s.focus} title={focused ? '退出专注模式' : '专注模式'} aria-pressed={focused} onClick={toggleFocus}>
           {focused ? <Minimize /> : <Maximize />}
         </button>
         <Versions note={note} busy={busy} restore={restore} flush={flush}/>
 
         </>}
-        <button className={s.openRight} title="AI 助手" onClick={toggleRight}><PanelRight/>{!small && home && "AI 助手"}</button>
+        <button className={s.openRight} title="AI 助手" onClick={toggleRight}><PanelRight/>{!small && (home || reading) && "AI 助手"}</button>
       </div>
       {lib.active && <div className={s.scroll}>
         {!right && notice}
@@ -448,7 +458,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, s
       {home && !lib.active && <div className={s.scroll}>
         {lib.feedback && <Feedback lib={lib}/>}
         {!right && notice}
-        <Overview browse={()=>void browse()} view={view} setView={setView} owner={owner} ai={aiAvailable} count={items.length} version={[activity,linkVersion,items[0]?.updated,items.length].join('/')}
+        <Overview entries={items} browse={()=>void browse()} view={view} setView={setView} owner={owner} ai={aiAvailable} count={items.length} version={[activity,linkVersion,items[0]?.updated,items.length].join('/')}
           busy={busy} jump={jump} review={()=>assistant('复习')} create={()=>void change()} upload={pick}
           shortcuts={small && <>
             <button onClick={()=>void browse()}><Notebook/>全部笔记</button>
@@ -459,7 +469,13 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, s
           </>}/>
       </div>}
       <div hidden={home} className={s.scroll} key={session} data-reading={!!highlighted && highlighted===note.id}>
-        <div className={s.content}>
+        {reading && !home && <>
+          {error && <p className={s.error} role="alert">{error} <button onClick={saveClick}>重试保存</button></p>}
+          {!right && notice}
+          <NoteReader key={note.id} note={note} quote={source?.id===note.id?source.quote:undefined}
+            preview={id=>{setPreview(id); dialog.current?.showModal()}} review={()=>assistant('复习')}/>
+        </>}
+        <div className={s.content} hidden={reading}>
           {error && <p className={s.error} role="alert">{error} <button onClick={saveClick}>重试保存</button></p>}
           <textarea rows={1} ref={title} className={s.title} value={note.title} onChange={e => update({ title: e.target.value.replace(/[\r\n]+/g, ' ') })} maxLength={120}
             placeholder="未命名笔记" aria-label="笔记标题" onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); editor?.commands.focus('start') } }} />
@@ -555,8 +571,9 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, s
     <NoteDialog ref={dialog} className={s.modal} onClose={() => setPreview('')}>
       {preview && <>
         <header>原图 {preview.slice(0, 4).toUpperCase()}<button title="关闭" onClick={() => dialog.current?.close()}><X /></button></header>
-        {/* eslint-disable-next-line @next/next/no-img-element -- authenticated private original */}
-        <img alt="原始截图" src={imageUrl(note.id, preview)} />
+        <div className={s.zoom}><button aria-label="切换原图大小" onClick={e=>{e.currentTarget.classList.toggle(s.actual)}}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- private attachment */}
+          <img alt="原始截图" src={imageUrl(note.id, preview)} /></button></div>
         <footer>
           <button disabled={busy} onClick={() => void detach()}><Trash2 />移除</button>
           <a href={imageUrl(note.id, preview)} download><Download />下载原图</a>
@@ -569,7 +586,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, s
 
   function categoryButton(folder:string) {
     return <button key={folder} className={defenseFolders.includes(folder)?s.child:undefined}
-      disabled={busy} title={folder} aria-current={!graph && lib.active && filter===folder}
+      disabled={busy} title={folder} aria-current={!graph && (lib.active ? filter===folder : !home && note.folder===folder)}
       onClick={()=>void browse(folder)}><Folder/><span>{shortFolder(folder)}</span>{counts.has(folder) && <small>{counts.get(folder)}</small>}</button>
   }
 

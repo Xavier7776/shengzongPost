@@ -11,7 +11,9 @@ export async function searchNotes(owner:number,query:string) {
     WHERE user_id=${owner} ORDER BY updated_at DESC,id`
   return rows.flatMap(row=>{
     const body=plain(row.body).trim()
-    const text=words.length || !body ? [body,...row.quiz.flatMap((q:Quiz)=>[q.question,q.answer])].join('\n') : body
+    const preview=!words.length && row.quiz.length && body.includes('今日模拟答辩题目')
+      ? row.quiz.map((q:Quiz)=>q.question.split('\n')[0]).join('　') : ''
+    const text=preview || (words.length || !body ? [body,...row.quiz.flatMap((q:Quiz)=>[q.question,q.answer])].join('\n') : body)
     const match=matchNote(row as Entry,text,words)
     return match?[match]:[]
   }).sort((a,b)=>b.rank-a.rank)

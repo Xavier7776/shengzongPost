@@ -66,7 +66,7 @@ export function useCapture(owner: number, available: boolean, book: ReturnType<t
         owner, type: keep ? 'keep' : 'apply', imageId, target, manual, revision, folder,
       })
       setPending(list => list.filter(item => item.id !== imageId))
-      setItems(list => [{...entry,revision:note.revision,tags:list.find(n=>n.id===note.id)?.tags}, ...list.filter(n => n.id !== note.id)])
+      setItems(list => [{...entry,cover:note.images[0],revision:note.revision,tags:list.find(n=>n.id===note.id)?.tags}, ...list.filter(n => n.id !== note.id)])
       if (!current.current.id || current.current.id === entry.id) show(note)
       previous.current = { id: entry.id, time: Date.now() }
       report({ id: entry.id, title: entry.title, outcome: keep ? '已保存原图' : target ? '已合并' : '已新建' })

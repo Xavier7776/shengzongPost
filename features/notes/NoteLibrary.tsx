@@ -1,7 +1,7 @@
 import { useEffect,useRef,useState } from 'react'
 import { ArrowRight,Download,Folder,FolderInput,Plus,Search,Tag,Trash2,Upload,X } from 'lucide-react'
 import { studyFolders } from './categories'
-import { message,request } from './client'
+import { imageUrl,message,request } from './client'
 import type { Entry } from './model'
 import type { useLibrary } from './useLibrary'
 import { keywords,type Hit } from './collection-model'
@@ -112,6 +112,9 @@ export function Library({currentId,showCreate,browse,lib,entries,owner,folder,bu
       <label><input type="checkbox" checked={selection.has(item.id)} aria-label={'选择 '+(item.title||'未命名笔记')} disabled={busy} onChange={()=>toggle(item.id)}/></label>
       <div className={c.body}>
         <button className={c.open} aria-current={currentId===item.id?'page':undefined} disabled={busy} onClick={()=>open(item.id,hit.quote)}>
+          {item.cover &&
+            /* eslint-disable-next-line @next/next/no-img-element -- authenticated private thumbnail */
+            <img className={c.cover} src={imageUrl(item.id,item.cover)} alt="" loading="lazy"/>}
           <b>{highlight(item.title||'未命名笔记',query)}<ArrowRight/></b>
           {hit.excerpt && <p title={hit.excerpt}>{highlight(hit.excerpt,query)}</p>}
         </button>

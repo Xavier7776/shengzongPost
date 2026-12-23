@@ -38,7 +38,8 @@ export async function insights(owner:number) {
     ranked.map(n=>[n.id,n.revision,n.reason,n.task])])).digest('hex')
   const saved=cache[0]?.fingerprint===fingerprint?cache[0]:null
   const digest:Digest=saved?.content ?? {points:selected.slice(0,3).map(n=>{
-    const quote=n.text.split('\n').find(line=>line.trim().length>=10 && !line.includes('AI 提炼'))?.slice(0,120) ?? n.text.slice(0,100)
+    const quote=(n.text.includes('今日模拟答辩题目') && n.practice && n.text.includes(n.practice.split('\n')[0])
+      ? n.practice.split('\n')[0].slice(0,120) : undefined) ?? n.text.split('\n').find(line=>line.trim().length>=10 && !line.includes('AI 提炼'))?.slice(0,120) ?? n.text.slice(0,100)
     return {id:n.id,title:n.title,point:quote,quote}
   }),path:ranked}
   const overview:Overview={...digest,path:digest.path.map(n=>({...n,done:!!byId.get(n.id)?.done})),

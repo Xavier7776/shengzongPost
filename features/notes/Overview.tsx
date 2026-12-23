@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowRight, CalendarDays, Check, ChevronRight, Circle, LoaderCircle, RefreshCw } from 'lucide-react'
-import { message, request } from './client'
+import type { Entry } from './model'
+import { imageUrl, message, request } from './client'
 import { grades } from './learning'
 import type { Overview as Data, Step } from './insights'
 import s from './notes.module.css'
@@ -8,12 +9,12 @@ import o from './overview.module.css'
 
 const views=['知识总结','薄弱点','学习路径'] as const
 type View=typeof views[number]
-type Props = { browse:()=>void; view:View; setView:(value:View)=>void; shortcuts:React.ReactNode; owner:number; ai:boolean; version:string; busy:boolean; count:number; review:()=>void
+type Props = { entries:Entry[]; browse:()=>void; view:View; setView:(value:View)=>void; shortcuts:React.ReactNode; owner:number; ai:boolean; version:string; busy:boolean; count:number; review:()=>void
   jump:(id:string,quote?:string)=>void; create:()=>void; upload:()=>void }
 const today = new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',weekday:'long',timeZone:'Asia/Shanghai'})
 const generatedTime=new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Shanghai'})
 
-export default function Overview({browse,view,setView,shortcuts,owner,ai,version,busy,count,review,jump,create,upload}:Props) {
+export default function Overview({entries,browse,view,setView,shortcuts,owner,ai,version,busy,count,review,jump,create,upload}:Props) {
   const [data,set]=useState<Data>()
   const [error,warn]=useState('')
   const [generating,work]=useState(false)
@@ -85,11 +86,16 @@ export default function Overview({browse,view,setView,shortcuts,owner,ai,version
         {!data.covered && <div className={o.empty}>写一段笔记或粘贴截图，提炼知识要点。
           <div><button onClick={create} disabled={busy}>写笔记</button><button onClick={upload}>上传截图</button></div>
         </div>}
-        {data.points.map((p,i)=><button key={i} className={o.point} disabled={busy} onClick={()=>jump(p.id,p.quote)}>
+        {data.points.map((p,i)=>{
+          const cover=entries.find(n=>n.id===p.id)?.cover
+          return <button key={i} className={o.point} disabled={busy} onClick={()=>jump(p.id,p.quote)}>
           <small>{String(i+1).padStart(2,'0')}</small>
           <div><b>{p.title}</b><p>{p.point}</p></div>
+          {cover &&
+            /* eslint-disable-next-line @next/next/no-img-element -- private note thumbnail */
+            <img className={o.cover} src={imageUrl(p.id,cover)} alt="" loading="lazy"/>}
           <ChevronRight/>
-        </button>)}
+        </button>})}
         {!!data.covered && <p className={o.note}>{data.generated?'AI 总结 · '+generatedTime.format(new Date(data.generated)):'原文摘录'}</p>}
       </>}
       {view==='薄弱点' && data && <>

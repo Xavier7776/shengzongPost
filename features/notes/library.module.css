@@ -104,3 +104,10 @@
   .tags { gap:4px }
   .tags .date::before { margin-right:5px }
 }
+
+.cover { width:clamp(108px,14vw,166px); height:88px; object-fit:contain; background:white; border:1px solid var(--line); border-radius:9px; padding:4px; align-self:center }
+.open .cover { float:right; margin:2px 0 5px 16px }
+@container (max-width:580px) {
+  .cover { width:84px; height:66px }
+  .open .cover { margin-left:10px }
+}

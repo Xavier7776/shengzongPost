@@ -54,7 +54,7 @@ export function useNotebook(owner: number, entries: Entry[], initial: Saved) {
         dirty.current = snapshot !== current.current
         current.current = { ...current.current, revision: row.revision }
         setNote(current.current)
-        setItems(list => [{ id, title, folder, tags:list.find(n=>n.id===id)?.tags, revision:row.revision,updated: row.updated }, ...list.filter(n => n.id !== id)])
+        setItems(list => [{ id, title, folder, cover:snapshot.images[0], tags:list.find(n=>n.id===id)?.tags, revision:row.revision,updated: row.updated }, ...list.filter(n => n.id !== id)])
       }
       setStatus('已保存')
     }

@@ -18,10 +18,10 @@ body:has(.root)::before { display:none }
 .root :where(button,a):hover:enabled,.root a:hover { color:var(--deep); background:var(--tint) }
 .root button:disabled { cursor:default; opacity:.45 }
 .root :where(button,a,summary,select):focus-visible,.meta .moveFolder:focus-within { outline:2px solid var(--accent); outline-offset:2px }
-.root svg { width:18px; height:18px; flex:none; stroke-width:1.7 }
+.root svg:where(:not(:global(.katex) *)) { width:18px; height:18px; flex:none; stroke-width:1.7 }
 .root :where(input,select,textarea) { background:transparent; outline:0; min-width:0 }
 .root :where(button,select,summary) { cursor:pointer }
-.root :where(span,strong):not(.body *) { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; min-width:0 }
+.root :where(span,strong):not(.body *,[data-reader] *) { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; min-width:0 }
 .root kbd { font:500 12px/20px var(--notes-sans); min-width:21px; padding:0 5px; border:1px solid #dde4dd; border-radius:5px; text-align:center; color:var(--muted); background:#ffffffcc }
 
 .side,.assistant { display:flex; flex-direction:column; flex:none; font-size:14px }
@@ -390,3 +390,20 @@ body:has(.root)::before { display:none }
 .history details { margin-top:12px; border-top:1px solid var(--line); padding-top:12px }
 .history details p { white-space:pre-wrap; overflow-wrap:anywhere; font-size:14px; max-height:42vh; overflow:auto; margin:14px 0; line-height:1.8 }
 @media(max-width:580px) { .meta { gap:2px; font-size:13px } }
+
+.scroll[data-reading] { container-type:inline-size }
+.root .side .brand svg { width:28px; height:28px; color:#246a50; fill:#d7eee1 }
+.meta .readToggle { flex:none; padding:0 12px; border:1px solid #bed2c6; gap:6px; color:var(--accent); font-size:14px }
+.meta .moveFolder+.readToggle { margin-left:auto }
+.meta .readToggle svg { width:16px }
+.zoom { overflow:auto; max-height:67dvh; margin:12px 0 }
+.modal .zoom button { display:block; cursor:zoom-in; width:100%; padding:0 }
+.modal .zoom img { margin:auto; max-height:66dvh }
+.modal .zoom .actual { width:max-content; min-width:100%; cursor:zoom-out }
+.modal .actual img { max-height:none; max-width:none }
+@media(max-width:580px) {
+  .meta .readToggle { padding:0 6px; font-size:13px }
+  .meta .moveFolder { flex:1; max-width:none }
+  .meta .moveFolder~.versionButton { font-size:0; gap:0 }
+  .meta .moveFolder~.versionButton svg { display:block }
+}
