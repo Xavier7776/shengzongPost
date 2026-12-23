@@ -3,6 +3,7 @@ import { plain } from '../organize'
 import { foundation } from './foundation'
 import { practice } from './practice'
 import { statistics } from './statistics'
+import { sliderDemo } from './slider'
 import { archive } from './archive'
 import type { Demo } from './model'
 
@@ -66,6 +67,13 @@ export function segments(nodes:JSONContent[]) {
   const lines=nodes.map(n=>plain(n).trim().replace(/\s+/g,' '))
   let from=0
   for(let i=0;i<nodes.length;i++){
+    const slider=sliderDemo(nodes[i])
+    if(slider){
+      if(i>from)out.push({nodes:nodes.slice(from,i)})
+      out.push({demo:slider,nodes:[nodes[i]]})
+      from=i+1
+      continue
+    }
     const text=lines[i].replace(/^(?:（4）)?交互演示：/,'')
     let last=i
     let key:Key|undefined
