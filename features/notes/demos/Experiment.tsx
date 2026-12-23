@@ -45,9 +45,9 @@ function Plot({x,y,lines,cursor,bounds}:NonNullable<Result['plot']>) {
   </div>
 }
 
-function Bars({bars,ceiling=0}:{bars:NonNullable<Result['bars']>;ceiling?:number}) {
+function Bars({bars,floor=0,ceiling=0}:{bars:NonNullable<Result['bars']>;floor?:number;ceiling?:number}) {
   const values=Object.values(bars)
-  const min=Math.min(0,...values),span=Math.max(ceiling,...values,0)-min||1
+  const min=Math.min(0,floor,...values),span=Math.max(ceiling,...values,0)-min||1
   return <div className={s.bars}>{Object.entries(bars).map(([label,value])=>
     <div key={label}>{label}<strong>{Number(value.toFixed(4))}</strong>
       <div><i style={{left:-min/span*100+'%'}}/><span style={{
@@ -76,7 +76,7 @@ export function Experiment({demo,children}:{demo:Demo;children:ReactNode}) {
         if(choices)return <div className={s.choices} role="group" aria-label={label} key={label}>
           {choices.map((name,j)=><button type="button" key={name} aria-pressed={values[i]===j} onClick={()=>change(i,j)}>{name}</button>)}
         </div>
-        const digits=String(step).split('.')[1]?.length??0
+        const digits=Math.max(...[min,max,step].map(n=>String(n).split('.')[1]?.length??0))
         return <label className={s.range} key={label}>
           <span>{label}<output>{values[i].toFixed(digits)}</output></span>
           <input aria-label={label} type="range" min={min} max={max} step={step} value={values[i]}
@@ -103,7 +103,7 @@ export function Experiment({demo,children}:{demo:Demo;children:ReactNode}) {
         {rows.map((row,j)=><div key={j}>{row.map((v,i)=>
           <span key={i} style={{background:v<0?'#fbe7d8':'rgba(30,130,95,'+(.05+.24*Math.min(v/2,1))+')'}}>{Number(v.toFixed(3))}</span>)}</div>)}
       </div>)}</div>}
-    {result.bars&&<Bars bars={result.bars} ceiling={result.ceiling}/>}
+    {result.bars&&<Bars bars={result.bars} floor={result.floor} ceiling={result.ceiling}/>}
     {result.caption&&<div className={s.caption}>{result.caption}</div>}
     <button type="button" className={s.original} aria-expanded={source} onClick={()=>show(!source)}>{source?'收起原始快照':'查看原始快照'}</button>
     {source&&<div className={s.source}>{children}</div>}

@@ -7,6 +7,7 @@ export type Result = {
   stats:Record<string,number|string>
   path?:number[]
   bars?:Record<string,number>
+  floor?:number
   ceiling?:number
   plot?:{x:string; y:string; lines:Series[]; cursor?:number; bounds?:Point}
   matrices?:Record<string,number[][]>
