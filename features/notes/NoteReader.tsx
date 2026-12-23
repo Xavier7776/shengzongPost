@@ -2,6 +2,8 @@ import { Fragment, memo, useEffect, useMemo, useRef, useState, type ReactNode } 
 import { BookOpenCheck, CalendarDays, ChevronDown, Expand, Images, Layers, ListTree } from 'lucide-react'
 import type { JSONContent } from '@tiptap/core'
 import QuestionText from '@/features/questions/QuestionText'
+import { segments, type Segment } from './demos/catalog'
+import { Experiment } from './demos/Experiment'
 import { NoteDiagram, diagram } from './NoteDiagram'
 import { imageUrl } from './client'
 import { plain } from './organize'
@@ -61,13 +63,16 @@ function Blocks({nodes,...src}:Source & {nodes:JSONContent[]}) {
 }
 
 type Group=NonNullable<ReturnType<typeof readingSections>>['answers'][number]
-function Answer({group,...src}:Source & {group:Group}) {
-  const [open,setOpen]=useState(false)
-  const {topic,reference,body}=answerInfo(group.nodes)
-  return <details className={s.answer} onToggle={e=>setOpen(e.currentTarget.open)}>
+function Answer({group,parts,...src}:Source & {group:Group;parts:Segment[]}) {
+  // Keep the learner's settings when an answer is folded and opened again.
+  const [visited,visit]=useState(false)
+  const {topic,reference}=answerInfo(group.nodes)
+  return <details data-answer="" className={s.answer} onToggle={e=>{visit(e.currentTarget.open||parts.some(p=>!!p.demo))}}>
     <summary><b>{num(group.number)}</b><div>{group.title.replace(/^问题\s*\d+\s*[·：:]?\s*/,'')}
       {topic && <small>{topic}</small>}{reference && <small>{reference}</small>}</div><ChevronDown/></summary>
-    {open && <div className={s.detail}><Blocks nodes={body} {...src}/></div>}
+    {visited && <div className={s.detail}>{parts.map(({demo,nodes},i)=>demo
+      ? <Experiment key={i} demo={demo}><Blocks nodes={nodes} {...src}/></Experiment>
+      : <Blocks key={i} nodes={nodes} {...src}/>)}</div>}
   </details>
 }
 
@@ -87,6 +92,8 @@ function Recall({note,review}:Pick<Props,'note'|'review'>) {
 export default memo(function NoteReader({note,preview,review,quote}:Props) {
   const src={note,preview}
   const doc=useMemo(()=>readingSections(note.body),[note.body])
+  const groups=useMemo(()=>doc?.answers.map(a=>segments(answerInfo(a.nodes).body))??[],[doc])
+  const labs=groups.flatMap((parts,index)=>parts.filter(p=>p.demo).map((part,i)=>({title:part.demo!.title,index,i})))
   const root=useRef<HTMLDivElement>(null)
   const [active,select]=useState(0)
   const nodes=note.body.content??[]
@@ -101,6 +108,22 @@ export default memo(function NoteReader({note,preview,review,quote}:Props) {
     ...rest.length?['原始截图']:[],
     ...note.quiz.length?['口述自测']:[],
   ]
+  function jumpToExperiment({index,i}:typeof labs[number]) {
+    const answer=root.current?.querySelectorAll<HTMLDetailsElement>('details[data-answer]')[index]
+    if(!answer)return
+    answer.open=true
+    function focus() {
+      const lab=answer?.querySelectorAll<HTMLElement>('[data-demo]')[i]
+      if(!lab)return false
+      lab.scrollIntoView({block:'start'})
+      lab.focus({preventScroll:true})
+      return true
+    }
+    if(focus())return
+    const observer=new MutationObserver(()=>{if(focus())observer.disconnect()})
+    observer.observe(answer,{childList:true,subtree:true})
+    setTimeout(()=>observer.disconnect(),3000)
+  }
   const parts=()=>Array.from(root.current?.querySelectorAll<HTMLElement>('[data-section]')??[])
   function go(i:number) {
     parts()[i]?.scrollIntoView({block:'start'})
@@ -125,7 +148,7 @@ export default memo(function NoteReader({note,preview,review,quote}:Props) {
     if(!value)return
     const prompt=doc?.questions.some(q=>q.nodes.some(n=>plain(n).includes(value)))
     const index=prompt ? -1 : doc?.answers.findIndex(a=>a.nodes.some(n=>plain(n).includes(value)))??-1
-    const answer=root.current.querySelectorAll<HTMLDetailsElement>('details')[index]
+    const answer=root.current.querySelectorAll<HTMLDetailsElement>('details[data-answer]')[index]
     if(answer)answer.open=true
     const area=answer??root.current
     function locate() {
@@ -151,6 +174,12 @@ export default memo(function NoteReader({note,preview,review,quote}:Props) {
         {doc && <div><Layers/>{doc.questions.length} 道答辩题</div>}
         {!!count && <div><Images/>{count} 张图</div>}
       </div>
+      {!!labs.length && <label className={s.experiments}>
+        <select aria-label="直达交互演示" value="" onChange={e=>jumpToExperiment(labs[Number(e.target.value)])}>
+          <option value="" disabled>直达交互演示 · 共 {labs.length} 处</option>
+          {labs.map((lab,i)=><option key={i} value={i}>第 {lab.index+1} 题 · {lab.title}</option>)}
+        </select>
+      </label>}
       {toc.length>1 && <label className={s.jump}><ListTree/>本文目录
         <select value={active} onChange={e=>go(Number(e.target.value))}>{toc.map((t,i)=><option key={i} value={i}>{t}</option>)}</select>
       </label>}
@@ -168,7 +197,7 @@ export default memo(function NoteReader({note,preview,review,quote}:Props) {
         <section data-section="">
           <h2>{doc.answerTitle}</h2>
           <Blocks nodes={doc.answerIntro} {...src}/>
-          {doc.answers.map(a=><Answer key={a.number} group={a} {...src}/>)}
+          {doc.answers.map((a,i)=><Answer parts={groups[i]} key={a.number} group={a} {...src}/>)}
         </section>
       </>}
       <Blocks nodes={other.slice(0,sections[0])} {...src}/>
