@@ -1,28 +1,46 @@
 'use client'
-import { useEffect,useState, type ComponentProps } from 'react'
+import { useEffect,useRef,useState, type ComponentProps } from 'react'
 import { WorkspaceDialogs } from './WorkspaceDialogs'
-import { message,request } from './client'
+import Notes from './Notes'
+import { message,readResponse,request } from './client'
 
-type Notes=typeof import('./Notes').default
-type Session=Omit<ComponentProps<Notes>,'startHome'>
+type Session=Omit<ComponentProps<typeof Notes>,'startHome'>
+type StartupScript=HTMLScriptElement & { pendingSession?:Promise<Response | null> }
+
+// On a direct visit start the authenticated POST while React is downloading.
+// Keep the promise on this document's script element only, never in storage.
+const startup=`(()=>{
+  if(document.prerendering || location.pathname!=='/notes') return;
+  const script=document.currentScript;
+  const library=new URLSearchParams(location.search).get('view')==='library';
+  const load=()=>fetch('/api/admin/notes/session'+(library?'':'?home=1'),{
+    method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:'{}'
+  });
+  script.pendingSession=(navigator.locks?navigator.locks.request('study-session',load):load()).catch(()=>null);
+})()`
+
 export default function Workspace({startHome=false}:{startHome?:boolean}) {
-  const [workspace,open]=useState<{Notes:Notes;session:Session}>()
+  const script=useRef<StartupScript>(null)
+  const [session,open]=useState<Session>()
   const [error,warn]=useState('')
   useEffect(()=>{
     let active=true
-    const init=async()=>active ? request<Session>('/session',{}) : undefined
-    // Only serialize cookie creation across tabs. Download the UI during the request.
-    const ready=navigator.locks ? navigator.locks.request('study-session',init) : Promise.resolve().then(init)
-    void Promise.all([ready,import('./Notes')]).then(([session,module])=>{
-      if(active && session) open({session,Notes:module.default})
-    }).catch(e=>{if(active)warn(message(e))})
+    async function init() {
+      const early=await script.current?.pendingSession
+      if(!active) return
+      const home=startHome && new URLSearchParams(location.search).get('view')!=='library'
+      const load=async()=>active ? request<Session>(home?'/session?home=1':'/session',{}) : undefined
+      // Client-side navigation doesn't run inline scripts. Use the same cross-tab lock.
+      const data=early ? await readResponse<Session>(early)
+        : await (navigator.locks ? navigator.locks.request('study-session',load) : load())
+      if(active && data) open(data)
+    }
+    void init().catch(e=>{if(active)warn(message(e))})
     return ()=>{active=false}
-  },[])
-  if(workspace) {
-    const {Notes,session}=workspace
-    return <WorkspaceDialogs><Notes key={session.owner} {...session} startHome={startHome}/></WorkspaceDialogs>
-  }
+  },[startHome])
+  if(session) return <WorkspaceDialogs><Notes key={session.owner} {...session} startHome={startHome}/></WorkspaceDialogs>
   return <main style={{display:'grid',height:'100dvh',placeItems:'center',background:'#fafbf9',color:'#3e5147'}}>
+    {startHome && <script ref={script} dangerouslySetInnerHTML={{__html:startup}}/>}
     <div role="status">{error || '正在打开知屿…'} {error && <button onClick={()=>location.reload()}>重试</button>}</div>
   </main>
 }

@@ -10,6 +10,10 @@ export async function request<T>(path: string, data?: object, signal?: AbortSign
   const res = await fetch(api + path, {
     cache: 'no-store', signal, ...(data && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
   })
+  return readResponse<T>(res)
+}
+
+export async function readResponse<T>(res:Response):Promise<T> {
   const value = await res.json().catch(() => null)
   if (!res.ok || value === null) throw new Error(value?.error || '请求失败，请重试。')
   return value
