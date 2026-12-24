@@ -73,6 +73,40 @@ it('preserves legacy notes, prefers authenticated sessions and cascades user del
   expect(await loadNote(3,existing)).toBeNull()
   expect(await noteOwner(request(a.cookie))).toBe(a.owner)
 })
+it('loads the latest live note and its image IDs together with the directory',async()=>{
+  const {cookie,owner,initial}=await guest()
+  const image=randomUUID()
+  await attachImage(owner,initial.id,image,'original','hash')
+  const deleted=randomUUID()
+  await writeNote(owner,deleted,0,{...blank(),title:'已删除'})
+  await removeNote(owner,deleted,1)
+  sql.mockClear()
+  const result=await session(request(cookie))
+  expect(result.headers.get('cache-control')).toBe('private, no-store')
+  const {entries,initial:latest}=await result.json()
+  expect(sql).toHaveBeenCalledTimes(3) // guest lookup, directory including current note, inbox
+  expect(entries).toHaveLength(3)
+  expect(entries[0]).toMatchObject({id:initial.id,cover:image})
+  expect(entries[0]).not.toHaveProperty('body')
+  expect(latest).toEqual(await loadNote(owner,initial.id))
+})
+it('keeps older priority notes and fills empty excerpts without loading every body on startup',async()=>{
+  const {owner,initial}=await guest()
+  for(let i=0;i<16;i++) {
+    const draft=blank()
+    if(i<14) draft.body=initial.body
+    await writeNote(owner,randomUUID(),0,{...draft,title:'笔记 '+i})
+  }
+  await gradeCard(owner,initial.id,cardKey(initial.quiz[0]),0,'again')
+  sql.mockClear()
+  const {selected}=await insights(owner)
+  const firstRead=await sql.mock.results[0].value
+  expect(firstRead).toHaveLength(19)
+  expect(firstRead.filter((row:{body:unknown})=>row.body)).toHaveLength(10)
+  expect(selected).toHaveLength(10)
+  expect(selected[0].id).toBe(initial.id)
+  expect(selected.every(n=>n.text && !['笔记 14','笔记 15'].includes(n.title))).toBe(true)
+})
 it('does not accept another visitor’s id, steps, cookie guesses or private notes',async()=>{
   const a=await guest(),b=await guest()
   expect(a.owner).toBeLessThan(0)

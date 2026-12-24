@@ -3,6 +3,8 @@
   "functions": {
     "app/study/questions/page.tsx": { "regions": ["sin1"] },
     "app/api/admin/questions/route.ts": { "regions": ["sin1"] },
+    "app/api/admin/notes/route.ts": { "regions": ["sin1"] },
+    "app/api/admin/notes/*/route.ts": { "regions": ["sin1"] },
     "app/api/search/route.ts": {
       "regions": ["sin1"]
     }
