@@ -34,3 +34,4 @@ supabase/.temp/
 
 # Generated from pinned OCR packages
 /public/question-ocr/
+/public/notes-app/

@@ -1,0 +1,5 @@
+@tailwind base;
+
+body { overflow: hidden; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale }
+.animate-spin { animation: spin 1s linear infinite }
+@keyframes spin { to { transform: rotate(360deg) } }

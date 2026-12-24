@@ -1,9 +1,6 @@
 'use client'
 
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import dynamic from 'next/dynamic'
-import { useRouter } from 'next/navigation'
-import Link from 'next/link'
+import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/react'
 import { Pencil, Mountain, ClipboardPenLine, ArrowLeft, Check, ChevronDown, ChevronsLeft, Clock3, Cloud, Download, FileText, Folder, MessageSquare, BookOpen, PanelRight, ArrowUpRight,
   Image as ImageIcon, ImagePlus, Maximize, Minimize, LoaderCircle, Network, Notebook, PanelLeft, Plus, ScanText, Search, Sparkles, Tag, Trash2, X } from 'lucide-react'
@@ -24,15 +21,14 @@ import { imageUrl, thumbnailUrl, message, request, useNotebook } from './client'
 import { useCapture } from './useCapture'
 import s from './notes.module.css'
 
-const NoteReader=dynamic(()=>import('./NoteReader'),{loading:()=> <p role="status">正在排版…</p>})
-
-const NoteEditor=dynamic(()=>import('./NoteEditor'),{loading:()=> <p role="status">正在加载编辑器…</p>})
-const Graph=dynamic(()=>import('./KnowledgeGraph'))
-const Ask=dynamic(()=>import('./Ask').then(m=>m.Ask))
-const Related=dynamic(()=>import('./LearningPanel').then(m=>m.Related))
-const Review=dynamic(()=>import('./LearningPanel').then(m=>m.Review))
-const TextFormat=dynamic(()=>import('./TextFormat').then(m=>m.TextFormat))
-const Recovery=dynamic(()=>import('./RecoveryDialog').then(m=>m.Recovery))
+const NoteReader=lazy(()=>import('./NoteReader'))
+const NoteEditor=lazy(()=>import('./NoteEditor'))
+const Graph=lazy(()=>import('./KnowledgeGraph'))
+const Ask=lazy(()=>import('./Ask').then(m=>({default:m.Ask})))
+const Related=lazy(()=>import('./LearningPanel').then(m=>({default:m.Related})))
+const Review=lazy(()=>import('./LearningPanel').then(m=>({default:m.Review})))
+const TextFormat=lazy(()=>import('./TextFormat').then(m=>({default:m.TextFormat})))
+const Recovery=lazy(()=>import('./RecoveryDialog').then(m=>({default:m.Recovery})))
 
 const date = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric', month: 'long', day: 'numeric' })
 
@@ -42,7 +38,6 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
   pending: Pending[]
   owner: number; entries: Entry[]; initial: Saved | null; aiAvailable: boolean
 }) {
-  const router = useRouter()
   const decide=useDecision()
   const folderKey='study.emptyFolders.'+owner
   const [expanded,setExpanded]=useState(true)
@@ -428,17 +423,19 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
         <button disabled={busy} onClick={()=>void openRecovery('回收站')}><Trash2/>回收站</button>
         <button disabled={busy} onClick={()=>void openRecovery('完整备份')}><Download/>完整备份</button>
       </div>
-      <Link className={s.back} href="/" prefetch={false} onClick={event => {
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- direct visits run outside the blog router */}
+      <a className={s.back} href="/" onClick={event => {
         if (processing.current) { event.preventDefault(); warn('请等待截图处理完成再离开。') }
         else if (status === '未保存' || status === '待保存' || status === '保存中…') {
           event.preventDefault()
-          void flush().then(() => router.push('/')).catch(() => {})
+          const destination=event.currentTarget.href
+          void flush().then(() => window.location.assign(destination)).catch(() => {})
         }
-      }}>博客首页<ArrowUpRight /></Link>
+      }}>博客首页<ArrowUpRight /></a>
     </aside>
     <article className={s.paper} data-graph={graph} inert={locked || disabled || capture.writing || lib.working}>
-      {graph && <Graph key={items.length} activity={activity} owner={owner} entries={items} active={note.revision ? note.id : ''} jump={jump}
-        toggleLeft={toggleLeft} toggleRight={toggleRight} close={closeGraph} onLinksChanged={()=>refreshLinks(n=>n+1)}/>}
+      {graph && <Suspense fallback={null}><Graph key={items.length} activity={activity} owner={owner} entries={items} active={note.revision ? note.id : ''} jump={jump}
+        toggleLeft={toggleLeft} toggleRight={toggleRight} close={closeGraph} onLinksChanged={()=>refreshLinks(n=>n+1)}/></Suspense>}
       <div className={s.meta} data-list={lib.active}>
         <button className={s.openLeft} title="笔记目录" onClick={toggleLeft}><PanelLeft /></button>
         {(!home || lib.active) && <button title={!home && backToLibrary.current?'返回笔记列表':'返回学习主页'} className={s.returnHome} disabled={busy}
@@ -492,8 +489,8 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
         {reading && !home && <>
           {error && <p className={s.error} role="alert">{error} <button onClick={saveClick}>重试保存</button></p>}
           {!right && notice}
-          <NoteReader key={note.id} note={note} quote={source?.id===note.id?source.quote:undefined}
-            preview={id=>{setPreview(id); dialog.current?.showModal()}} review={()=>assistant('复习')}/>
+          <Suspense fallback={<p role="status">正在排版…</p>}><NoteReader key={note.id} note={note} quote={source?.id===note.id?source.quote:undefined}
+            preview={id=>{setPreview(id); dialog.current?.showModal()}} review={()=>assistant('复习')}/></Suspense>
         </>}
         <div className={s.content} hidden={reading}>
           {error && <p className={s.error} role="alert">{error} <button onClick={saveClick}>重试保存</button></p>}
@@ -522,12 +519,12 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
           </div>
           {lib.feedback && <Feedback lib={lib}/>}
           {/* Keep undo history and in-flight image analysis alive until the note changes. */}
-          {((!home && !reading) || preview || editor) && <NoteEditor body={note.body} update={update} ready={setEditor}
+          {((!home && !reading) || preview || editor) && <Suspense fallback={<p role="status">正在加载编辑器…</p>}><NoteEditor body={note.body} update={update} ready={setEditor}
             pick={small ? () => { setMode('截图'); toggleRight() } : pick}>
             {!right && notice}
             {!right && !busy && (capture.receipts.length > 0 || capture.pending.length > 0) &&
               <button className={s.hint} onClick={() => {setMode('截图'); toggleRight()}}>查看整理结果{capture.pending.length > 0 && ' · ' + capture.pending.length + ' 张待确认'}</button>}
-          </NoteEditor>}
+          </NoteEditor></Suspense>}
           {note.quiz.length > 0 && <details className={s.quiz}>
             <summary><BookOpen/>自测<small>{note.quiz.length} 题</small><ChevronDown/></summary>
             {note.quiz.map((q, i) => <details key={i}><summary>{i + 1}. {q.question}</summary><p>{q.answer}</p></details>)}
@@ -547,9 +544,9 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
       </nav>
       <div className={s.inside}>
         {right && mode !== '截图' && notice}
-        {asked && <div className={s.learning} hidden={mode !== '问答'}><Ask {...learning}/></div>}
-        {mode === '关联' && <div className={s.learning}><Related key={note.id+linkVersion} {...learning}/></div>}
-        {mode === '复习' && <div className={s.learning}><Review key={note.id} {...learning}/></div>}
+        {asked && <div className={s.learning} hidden={mode !== '问答'}><Suspense fallback={null}><Ask {...learning}/></Suspense></div>}
+        {mode === '关联' && <div className={s.learning}><Suspense fallback={null}><Related key={note.id+linkVersion} {...learning}/></Suspense></div>}
+        {mode === '复习' && <div className={s.learning}><Suspense fallback={null}><Review key={note.id} {...learning}/></Suspense></div>}
         {mode === '截图' && <>
         <button className={s.drop} aria-label="上传截图" onClick={pick} disabled={locked}>
           <ImagePlus aria-hidden="true" className={s.photos} />{small ? '点击上传截图' : drag ? '松开添加截图' : '粘贴或拖入截图'}
@@ -582,17 +579,17 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
         </>}
       </div>
     </aside>
-    {formatSource!==undefined && <TextFormat initial={formatSource} offset={questionOffset(note.body)} owner={owner} ai={aiAvailable} folders={folders}
+    {formatSource!==undefined && <Suspense fallback={null}><TextFormat initial={formatSource} offset={questionOffset(note.body)} owner={owner} ai={aiAvailable} folders={folders}
       defaultFolder={lib.active?filter:!home && !note.id?note.folder:''} currentTitle={!home && note.id?note.title:undefined}
-      close={()=>setFormatSource(undefined)} save={saveFormat}/>}
-    {recovery && <Recovery owner={owner} folders={created} initial={recovery} close={()=>setRecovery(undefined)}
+      close={()=>setFormatSource(undefined)} save={saveFormat}/></Suspense>}
+    {recovery && <Suspense fallback={null}><Recovery owner={owner} folders={created} initial={recovery} close={()=>setRecovery(undefined)}
       sync={entries=>{
         setItems(entries)
         lib.clear()
         setFilter('')
         refreshLinks(v=>v+1)
         refreshHome(v=>v+1)
-      }}/>}
+      }}/></Suspense>}
     <NoteDialog ref={dialog} className={s.modal} onClose={() => setPreview('')}>
       {preview && <>
         <header>原图 {preview.slice(0, 4).toUpperCase()}<button title="关闭" onClick={() => dialog.current?.close()}><X /></button></header>
