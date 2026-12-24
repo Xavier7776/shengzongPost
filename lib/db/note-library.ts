@@ -1,22 +1,40 @@
 import { sql } from './_core'
 import { randomUUID } from 'node:crypto'
 import { plain } from '@/features/notes/organize'
-import { keywords,matchNote,type Patch,type Selection } from '@/features/notes/collection-model'
+import { excerpt,keywords,matchNote,type Patch,type Selection } from '@/features/notes/collection-model'
 import type { Draft,Entry,Quiz } from '@/features/notes/model'
 import { writeMarkdown } from '@/lib/note-markdown'
 
 export async function searchNotes(owner:number,query:string) {
   const words=keywords(query)
+  // A word can span multiple formatted text nodes. A single Han character
+  // survives JSON serialization and case folding, so it is a safe coarse filter.
+  const glyph=query.match(/\p{Script=Han}/u)?.[0]??''
   const rows=await sql`SELECT id,title,folder,tags,body,quiz FROM study_live_notes
-    WHERE user_id=${owner} ORDER BY updated_at DESC,id`
+    WHERE user_id=${owner} AND (${glyph}='' OR strpos(title,${glyph})>0 OR strpos(folder,${glyph})>0
+      OR strpos(tags::text,${glyph})>0 OR strpos(quiz::text,${glyph})>0 OR strpos(body::text,${glyph})>0)
+    ORDER BY updated_at DESC,id`
   return rows.flatMap(row=>{
     const body=plain(row.body).trim()
-    const preview=!words.length && row.quiz.length && body.includes('今日模拟答辩题目')
-      ? row.quiz.map((q:Quiz)=>q.question.split('\n')[0]).join('　') : ''
-    const text=preview || (words.length || !body ? [body,...row.quiz.flatMap((q:Quiz)=>[q.question,q.answer])].join('\n') : body)
+    if(!words.length) return [{id:row.id,rank:0,quote:'',excerpt:previewText(body,row.quiz)}]
+    const text=[body,...row.quiz.flatMap((q:Quiz)=>[q.question,q.answer])].join('\n')
     const match=matchNote(row as Entry,text,words)
     return match?[match]:[]
   }).sort((a,b)=>b.rank-a.rank)
+}
+
+export async function previewNotes(owner:number,selection:Selection[]) {
+  const rows=await sql`SELECT n.id,n.body,n.quiz FROM study_live_notes n
+    JOIN jsonb_to_recordset(${JSON.stringify(selection)}::jsonb) AS s(id uuid,revision integer)
+    ON n.id=s.id AND n.revision=s.revision WHERE n.user_id=${owner}`
+  return rows.map(row=>({id:row.id,excerpt:previewText(plain(row.body).trim(),row.quiz)}))
+}
+
+function previewText(body:string,quiz:Quiz[]) {
+  const summary=quiz.length && body.includes('今日模拟答辩题目')
+    ? quiz.map(q=>q.question.split('\n')[0]).join('　') : ''
+  const text=summary || body || ['',...quiz.flatMap(q=>[q.question,q.answer])].join('\n')
+  return excerpt(text)
 }
 
 export async function importNotes(owner:number,drafts:(Draft & {tags:string[]})[]) {

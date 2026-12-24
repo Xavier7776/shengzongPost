@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -17,10 +17,10 @@ import { Library,Feedback } from './NoteLibrary'
 import Overview from './Overview'
 import type { Overview as Summary } from './insights'
 import { CapturePanel, Versions } from './CapturePanel'
-import type { Pending, Version } from './organize'
+import { plain, type Pending, type Version } from './organize'
 import { useMediaQuery } from '@/shared/browser-state'
 import { blank, styles, type Entry, type Saved } from './model'
-import { imageUrl, message, request, useNotebook } from './client'
+import { imageUrl, thumbnailUrl, message, request, useNotebook } from './client'
 import { useCapture } from './useCapture'
 import s from './notes.module.css'
 
@@ -60,6 +60,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
   const { note, items, current, setItems, processing, error, status, flush, update, open } = book
   const [startLibrary]=useState(()=>new URLSearchParams(window.location.search).get('view')==='library')
   const [home,setHome] = useState(startHome || startLibrary)
+  const previousRef=useRef<{entries:Entry[];version:string;data:Summary} | undefined>(undefined)
   const firstOverview=useRef(startHome && !startLibrary ? initialSummary : undefined)
   const [activity,refreshHome] = useState(0)
   const [session, setSession] = useState(0)
@@ -155,9 +156,13 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
     open(next)
     setSession(i => i + 1)
   }
-  const counts=new Map<string,number>()
-  for(const item of items) if(item.folder) counts.set(item.folder,(counts.get(item.folder)??0)+1)
-  const folders=Array.from(new Set([...studyFolders,...created,...counts.keys()]))
+  const counts=useMemo(()=>{
+    const result=new Map<string,number>()
+    for(const item of items) if(item.folder) result.set(item.folder,(result.get(item.folder)??0)+1)
+    return result
+  },[items])
+  const folders=useMemo(()=>Array.from(new Set([...studyFolders,...created,...counts.keys()])),[created,counts])
+  const characterCount=useMemo(()=>home || reading ? 0 : plain(note.body).replace(/\s/g,'').length,[home,reading,note.body])
   const defenseCount=defenseFolders.reduce((sum,name)=>sum+(counts.get(name)??0),0)
   const lib=useLibrary(owner,book,folders,startLibrary,(entries,affected)=>{
     const active=current.current
@@ -275,7 +280,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
     try {
       await flush()
       setGraph(false)
-      if(!restore) {lib.clear();lib.filterTag(tag)}
+      if(!restore) {setHighlighted('');lib.clear();lib.filterTag(tag)}
       setFilter(folder)
       if(defenseFolders.includes(folder))setExpanded(true)
       setHome(true)
@@ -306,6 +311,11 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
     if (deleting && !await decide({title:'移入回收站？',detail:'当前笔记和截图可以从回收站恢复。',action:'移入回收站'})) return
     setLocked(true)
     setHighlighted(id ?? '')
+    if(id) {
+      const target=items.find(item=>item.id===id)
+      // Fetch the selected view in parallel with the document.
+      void (target && defenseFolders.includes(target.folder)?import('./NoteReader'):import('./NoteEditor')).catch(()=>{})
+    }
     warn('')
     try {
       await flush()
@@ -468,7 +478,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
       {home && !lib.active && <div className={s.scroll}>
         {lib.feedback && <Feedback lib={lib}/>}
         {!right && notice}
-        <Overview firstOverview={firstOverview} entries={items} browse={()=>void browse()} view={view} setView={setView} owner={owner} ai={aiAvailable} count={items.length} version={[activity,linkVersion,items[0]?.updated,items.length].join('/')}
+        <Overview previousRef={previousRef} firstOverview={firstOverview} entries={items} browse={()=>void browse()} view={view} setView={setView} owner={owner} ai={aiAvailable} count={items.length} version={[activity,linkVersion,items[0]?.updated,items.length].join('/')}
           busy={busy} jump={jump} review={()=>assistant('复习')} create={()=>void change()} upload={pick}
           shortcuts={small && <>
             <button onClick={()=>void browse()}><Notebook/>全部笔记</button>
@@ -500,7 +510,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
             </div>)}
           </div>}
           <div className={s.noteActions}>
-            <div className={s.info}><Clock3 />{updated ? date.format(new Date(updated)) : '尚未保存'}<i>·</i>{editor?.getText().replace(/\s/g, '').length ?? 0} 字</div>
+            <div className={s.info}><Clock3 />{updated ? date.format(new Date(updated)) : '尚未保存'}<i>·</i>{characterCount} 字</div>
             <button onClick={()=>void browse()} disabled={busy} title="全部笔记" aria-label="全部笔记"><Notebook/><span>全部笔记</span></button>
             <button disabled={busy} onClick={()=>openFormat()}><ClipboardPenLine/>文字排版</button>
             {entry && <>
@@ -563,9 +573,9 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
         <CapturePanel entries={items} busy={busy} capture={capture} jump={jump} />
         {home && note.id && <button className={s.origin} disabled={busy} onClick={()=>jump(note.id)}><FileText/><span>{note.title||'未命名笔记'}</span></button>}
         <h2>原始截图 <span>{note.images.length}</span></h2>
-        {note.images.map(imageId => <button key={imageId} className={s.thumb} onClick={() => { setPreview(imageId); dialog.current?.showModal() }}>
+        {right && note.images.map(imageId => <button key={imageId} className={s.thumb} onClick={() => { setPreview(imageId); dialog.current?.showModal() }}>
           {/* eslint-disable-next-line @next/next/no-img-element -- authenticated private original */}
-          <img src={imageUrl(note.id, imageId)} loading="lazy" alt={'查看原图 ' + imageId.slice(0, 4).toUpperCase()} />
+          <img src={thumbnailUrl(note.id, imageId)} loading="lazy" alt={'查看原图 ' + imageId.slice(0, 4).toUpperCase()} />
           <small><ImageIcon />图 {imageId.slice(0, 4).toUpperCase()}</small>
         </button>)}
         {!note.images.length && <p className={s.hint}>{auto && !capture.pinned ? '原图会保存在归档后的笔记中。' : '原图会随当前笔记一起保存。'}</p>}

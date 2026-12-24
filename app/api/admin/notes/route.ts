@@ -1,3 +1,4 @@
+import sharp from 'sharp'
 import { fingerprint } from '@/lib/ai/note-image'
 import { duplicateImage } from '@/lib/db/study-captures'
 import { noteOwner } from '@/lib/db/note-space'
@@ -28,8 +29,20 @@ export async function GET(request: Request) {
   const data = await readImage(owner, id, imageId)
   if (!data) return missing()
   const [prefix, payload] = data.split(',')
-  return new Response(new Uint8Array(Buffer.from(payload, 'base64')), {
-    headers: { ...headers, 'Content-Type': prefix.slice(5, -7), 'X-Content-Type-Options': 'nosniff' },
+  let bytes = Buffer.from(payload, 'base64')
+  let mime = prefix.slice(5, -7)
+  if (query.get('thumbnail') === '1') {
+    try {
+      const small = await sharp(bytes, { limitInputPixels: 16000000 }).rotate()
+        .resize(384, 280, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 78 }).toBuffer()
+      if (small.length < bytes.length) {
+        bytes = small
+        mime = 'image/webp'
+      }
+    } catch { /* Older attachments may only be readable by the browser. */ }
+  }
+  return new Response(new Uint8Array(bytes), {
+    headers: { ...headers, 'Content-Type': mime, 'X-Content-Type-Options': 'nosniff' },
   })
 }
 

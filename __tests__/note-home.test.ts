@@ -4,13 +4,14 @@ import sharp from 'sharp'
 import { fingerprint } from '@/lib/ai/note-image'
 import { attachImage,readImage,removeNote,removeImage } from '@/lib/db/study-notes'
 import { history,restoreVersion,stageImage,removedCount,restoreImages } from '@/lib/db/study-captures'
-import { edges,saveTurn,threads } from '@/lib/db/note-workspace'
+import { edges,saveTurn,setPreferences,threads } from '@/lib/db/note-workspace'
 import { trash,recycle,snapshot,readPart,storePart,replaceSnapshot } from '@/lib/db/note-recovery'
 import { validateParts } from '@/lib/note-backup'
 import { readFileSync } from 'node:fs'
 import { NextRequest } from 'next/server'
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { GET as read } from '@/app/api/admin/notes/route'
 import { POST as collection } from '@/app/api/admin/notes/library/route'
 import { readMarkdown, writeMarkdown } from '@/lib/note-markdown'
 import { plain } from '@/features/notes/organize'
@@ -21,7 +22,7 @@ import { noteOwner } from '@/lib/db/note-space'
 import { insights, markStep, saveDigest } from '@/lib/db/note-insights'
 import * as summaries from '@/lib/db/note-insights'
 import { loadNote, writeNote } from '@/lib/db/study-notes'
-import { cardKey, gradeCard } from '@/lib/db/note-learning'
+import { cardKey, deck, gradeCard } from '@/lib/db/note-learning'
 import { blank, type Saved } from '@/features/notes/model'
 import { diagnose, parseDigest, recommend, type Attempt } from '@/features/notes/insights'
 
@@ -144,6 +145,27 @@ it('does not accept another visitor’s id, steps, cookie guesses or private not
   expect(await markStep(b.owner,a.initial.id,1,true)).toBe(false)
   expect((await insights(a.owner)).overview.path).toHaveLength(3)
 })
+it('matches the review queue for duplicate cards, new limits, future reviews and retries after reaching the goal',async()=>{
+  const {owner,initial}=await guest()
+  const card=initial.quiz[0]
+  await writeNote(owner,initial.id,initial.revision,{...initial,quiz:[card,card]})
+  const compare=async()=>{
+    const {overview}=await insights(owner)
+    const {completed,due}=await deck(owner,null)
+    expect(overview).toMatchObject({completed,due})
+  }
+  await setPreferences(owner,{goal:100,newLimit:100,weakFirst:true,focus:''})
+  await compare()
+  await setPreferences(owner,{goal:1,newLimit:1,weakFirst:true,focus:''})
+  await compare()
+  expect(await gradeCard(owner,initial.id,cardKey(card),0,'again')).toBe(true)
+  await compare()
+  await db.query('UPDATE study_note_reviews SET due_at=now() WHERE user_id=$1',[owner])
+  await compare()
+  await setPreferences(owner,{goal:5,newLimit:2,weakFirst:false,focus:''})
+  await compare()
+})
+
 it('prioritizes a struggled question and invalidates cached summaries and progress after edits',async()=>{
   const {owner}=await guest()
   const before=await insights(owner)
@@ -227,6 +249,53 @@ it('rejects an invalid import as a whole and rejects duplicate selection or inva
   expect((await post({type:'delete',rows:[row,row]})).status).toBe(400)
   expect((await post({type:'edit',rows:[{...row,tags:['a','A']}]})).status).toBe(400)
   expect((await (await post({type:'search',query:''})).json())).toHaveLength(3)
+})
+
+it('returns only requested live excerpts from the same space and revision',async()=>{
+  const {owner,cookie,initial}=await guest()
+  const other=await guest()
+  const preview=(rows:unknown[])=>collection(request(cookie,{owner,type:'previews',rows}))
+  const row={id:initial.id,revision:initial.revision}
+  const response=await preview([row,{id:other.initial.id,revision:other.initial.revision}])
+  expect(response.headers.get('cache-control')).toContain('no-store')
+  expect(await response.json()).toEqual([{id:row.id,excerpt:expect.stringContaining('推挽输出')}])
+  expect(await (await preview([{...row,revision:row.revision+1}])).json()).toEqual([])
+  expect((await preview([row,row])).status).toBe(400)
+  expect((await preview([{...row,revision:0}])).status).toBe(400)
+  expect((await preview(Array.from({length:25},()=>({id:randomUUID(),revision:1})))).status).toBe(400)
+  expect((await collection(request(other.cookie,{owner,type:'previews',rows:[row]}))).status).toBe(401)
+  await removeNote(owner,row.id,row.revision)
+  expect(await (await preview([row])).json()).toEqual([])
+})
+
+it('finds Chinese text across formatting boundaries and preserves case-insensitive search',async()=>{
+  const {owner,cookie}=await guest()
+  const id=randomUUID()
+  const body={type:'doc',content:[{type:'paragraph',content:[
+    {type:'text',text:'跨'},{type:'text',text:'样式',marks:[{type:'bold'}]},{type:'text',text:'检索'}
+  ]}]}
+  await writeNote(owner,id,0,{...blank(),body,title:'Notebook'})
+  for(const query of ['notebook 跨样式检索','NOTEBOOK']) {
+    expect(await (await collection(request(cookie,{owner,type:'search',query}))).json())
+      .toMatchObject([{id,excerpt:'跨样式检索'}])
+  }
+})
+
+it('serves smaller private thumbnails without changing original downloads',async()=>{
+  const {owner,initial,cookie}=await guest()
+  const imageId=randomUUID()
+  const bytes=await sharp({create:{width:1024,height:800,channels:3,background:'white'}}).png().toBuffer()
+  await attachImage(owner,initial.id,imageId,'data:image/png;base64,'+bytes.toString('base64'),'hash')
+  const url='https://example.org/api/admin/notes?id='+initial.id+'&imageId='+imageId
+  const get=(who:string,suffix:string)=>read(new Request(url+suffix,{headers:{cookie:who}}))
+  expect((await get((await guest()).cookie,'&thumbnail=1')).status).toBe(404)
+  const response=await get(cookie,'&thumbnail=1')
+  expect(response.headers.get('cache-control')).toContain('no-store')
+  expect(response.headers.get('content-type')).toBe('image/webp')
+  const small=Buffer.from(await response.arrayBuffer())
+  expect(small.length).toBeLessThan(bytes.length)
+  expect((await sharp(small).metadata()).height).toBe(280)
+  expect(Buffer.from(await (await get(cookie,'')).arrayBuffer()).equals(bytes)).toBe(true)
 })
 
 it('keeps the default preview focused on the note and still finds quiz answers',async()=>{
