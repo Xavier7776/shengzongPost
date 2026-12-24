@@ -10,7 +10,7 @@
   "scripts": {
     "learn:validate": "tsx scripts/validate-learn-edition.ts",
     "predev": "node scripts/prepare-question-ocr.mjs",
-    "prebuild": "node scripts/prepare-question-ocr.mjs",
+    "prebuild": "node scripts/prepare-question-ocr.mjs && node scripts/build-notes.mjs",
     "dev": "node --use-env-proxy ./node_modules/next/dist/bin/next dev",
     "build": "next build --webpack",
     "build:ci": "node scripts/ci-build.mjs",
@@ -80,6 +80,7 @@
     "tailwindcss": "^3.4.1",
     "tsx": "^4.22.4",
     "typescript": "^5",
+    "vite": "^8.3.8",
     "vitest": "^4.1.12",
     "modern-web-guidance": "1.0.0"
   },

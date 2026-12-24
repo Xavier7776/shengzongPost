@@ -87,8 +87,27 @@ const nextConfig = {
       },
     ],
   },
+  async rewrites() {
+    // Only full browser navigations need the standalone document. Next's RSC
+    // requests and development continue to use the shared workspace page.
+    if (process.env.NODE_ENV !== 'production') return []
+    return {
+      beforeFiles: [{
+        source: '/notes',
+        has: [{ type: 'header', key: 'sec-fetch-dest', value: 'document' }],
+        missing: [{ type: 'header', key: 'rsc' }],
+        destination: '/notes-app/index.html',
+      }],
+      afterFiles: [],
+      fallback: [],
+    }
+  },
   async headers() {
     return [
+      {
+        source: '/notes-app/assets/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+      },
       {
         source: '/:section(admin|study|dashboard|profile|notifications|login|register|verify)/:path*',
         headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
