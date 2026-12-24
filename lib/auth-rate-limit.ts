@@ -56,9 +56,15 @@ function identifier(scope: string, value: string): string {
   return createHmac('sha256', secret).update(scope + '\0' + value).digest('hex')
 }
 
+// Derive the same private counter keys for operations that enforce quotas in SQL.
+export function attemptKeys(request: Request, action: keyof typeof AUTH_RATE_POLICIES, identity: string) {
+  const account = action + '.account'
+  const ip = action + '.ip'
+  return { account, ip, accountHash:identifier(account, identity), ipHash:identifier(ip, clientIp(request)) }
+}
+
 /** Neon INSERT .. ON CONFLICT acts as one atomic counter per identity, across serverless instances. */
-async function recordAttempt(scope: string, subject: string, limit: number, periodSeconds: number) {
-  const hash = identifier(scope, subject)
+async function recordAttempt(scope: string, hash: string, limit: number, periodSeconds: number) {
   const rows = await sql`INSERT INTO auth_rate_limits (scope,subject_hash,window_started_at,hit_count)
     VALUES (${scope},${hash},NOW(),1)
     ON CONFLICT (scope, subject_hash) DO UPDATE
@@ -75,10 +81,10 @@ async function recordAttempt(scope: string, subject: string, limit: number, peri
 /** Fail closed if database unavailable. Count attempts before looking up the user account. */
 export async function allowAuthAttempt(request: Request, action: keyof typeof AUTH_RATE_POLICIES, identity: string) {
   const { identityMax, ipMax, windowSeconds } = AUTH_RATE_POLICIES[action]
-  const ip = clientIp(request)
+  const keys = attemptKeys(request, action, identity)
   const [userAllowed, ipAllowed] = await Promise.all([
-    recordAttempt(action + '.account', identity, identityMax, windowSeconds),
-    recordAttempt(action + '.ip', ip, ipMax, windowSeconds),
+    recordAttempt(keys.account, keys.accountHash, identityMax, windowSeconds),
+    recordAttempt(keys.ip, keys.ipHash, ipMax, windowSeconds),
   ])
   return userAllowed && ipAllowed
 }

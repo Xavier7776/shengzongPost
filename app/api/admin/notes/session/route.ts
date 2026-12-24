@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server'
 import { withWriteGuard } from '@/lib/security/write-guard'
-import { allowAuthAttempt } from '@/lib/auth-rate-limit'
-import { noteOwner, newVisitor, guestCookie, registerAccount, aiEnabled } from '@/lib/db/note-space'
-import { noteIndex } from '@/lib/db/study-notes'
-import { inbox } from '@/lib/db/study-captures'
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/lib/authOptions'
+import { visitorHash, newVisitor, guestCookie, aiEnabled } from '@/lib/db/note-space'
+import { directory, readSnapshot } from '@/lib/db/note-snapshot'
 import { insights } from '@/lib/db/note-insights'
 import { defaults } from '@/features/notes/workspace'
 import type { Overview } from '@/features/notes/insights'
@@ -23,25 +23,36 @@ async function optionalOverview(task:Promise<Overview | undefined>) {
 }
 
 export const POST = withWriteGuard(async request=>{
-  let owner = await noteOwner(request)
-  let token = ''
-  if (!owner) {
-    if (!await allowAuthAttempt(request,'note-guest','visitors')) return NextResponse.json({error:'访客访问频繁，请稍后重试。'},{status:429})
-    const visitor = await newVisitor()
-    token = visitor.token
-    owner = visitor.owner
-  }
+  const started=performance.now()
+  // NextAuth verifies the signed session and password stamp. readSnapshot
+  // rechecks users.role before returning any account-owned data.
+  const session=await getServerSession(authOptions)
+  const user=session?.user as {id?:string|number;role?:string}|undefined
+  const id=Number(user?.id)
+  const account=user?.role==='admin' && Number.isSafeInteger(id) && id>0 ? id : null
+  const hash=account?null:visitorHash(request)
   const home=request.nextUrl.searchParams.get('home')==='1'
-  const summary=home && !token ? insights(owner).then(data=>data.overview).catch(()=>undefined) : undefined
-  // A newly allocated guest space is empty. Existing spaces can be read while
-  // ensuring the account exists, but all writes must finish before we respond.
-  const [{entries,initial},pending] = token ? [{entries:[],initial:null},[]] : await Promise.all([
-    noteIndex(owner,true), inbox(owner), owner>0 ? registerAccount(owner) : undefined,
-  ])
-  const overview=summary ? await optionalOverview(summary) : home ? emptyOverview : undefined
-  const result = NextResponse.json({owner,entries,pending,initial,overview,
-    aiAvailable:aiEnabled(owner) && Boolean(process.env.OPENCODE_GO_API_KEY?.trim())},
+  const verified=performance.now()
+  const snapshot=account || hash ? await readSnapshot(account,hash,home?'home':'library') : undefined
+  if(account && !snapshot)return NextResponse.json({error:'登录权限已更改，请刷新页面。'},
+    {status:403,headers:{'Cache-Control':'private, no-store'}})
+  const visitor=snapshot?null:await newVisitor(request)
+  if(!snapshot && !visitor) return NextResponse.json({error:'访客访问频繁，请稍后重试。'},{status:429,headers:{'Cache-Control':'private, no-store'}})
+  const token=visitor?.token
+  const data=snapshot?directory(snapshot):{owner:visitor!.owner,entries:[],pending:[],initial:null}
+  const fetched=performance.now()
+  const overview=!home?undefined:!snapshot?emptyOverview:await optionalOverview(
+    insights(data.owner,snapshot).then(data=>data.overview).catch(()=>undefined))
+  const result=NextResponse.json({...data,overview,
+    aiAvailable:aiEnabled(data.owner) && Boolean(process.env.OPENCODE_GO_API_KEY?.trim())},
     {headers:{'Cache-Control':'private, no-store'}})
+  const finished=performance.now()
+  result.headers.set('Server-Timing',[
+    'auth;dur='+Math.round(verified-started),
+    'workspace;dur='+Math.round(fetched-verified),
+    'overview;dur='+Math.round(finished-fetched),
+    'session;dur='+Math.round(finished-started),
+  ].join(', '))
   if (token) result.cookies.set(guestCookie,token,{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',
     path:'/',maxAge:3600*24*365})
   return result
