@@ -3,6 +3,7 @@ import type { Entry } from './model'
 export type Selection=Pick<Entry,'id'|'revision'>
 export type Patch=Selection & {tags?:string[];folder?:string}
 export type Hit={id:string; excerpt:string; quote?:string}
+export const previewBatchSize=24
 export type ImportFile={name:string; text:string}
 export type MarkdownFile={title:string; text:string}
 export const tagName=(s:string)=>s.trim().replace(/^#+/,'').trim().normalize('NFC')
@@ -37,6 +38,9 @@ export function matchNote(entry:Entry,text:string,words:string[]) {
       quote=text.slice(index,index+word.length)
     }
   }
+  return {id:entry.id,rank,quote,excerpt:excerpt(text,start)}
+}
+export function excerpt(text:string,start=-1) {
   const offset=Math.max(0,start-24)
-  return {id:entry.id,rank,quote,excerpt:(offset?'…':'')+text.slice(offset,offset+126).replace(/\s+/g,' ')+(offset+126<text.length?'…':'')}
+  return (offset?'…':'')+text.slice(offset,offset+126).replace(/\s+/g,' ')+(offset+126<text.length?'…':'')
 }

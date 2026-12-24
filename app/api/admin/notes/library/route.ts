@@ -1,9 +1,9 @@
 import { noteOwner } from '@/lib/db/note-space'
 import { listNotes } from '@/lib/db/study-notes'
-import { importNotes,exportNotes,changeNotes,searchNotes } from '@/lib/db/note-library'
+import { importNotes,exportNotes,changeNotes,searchNotes,previewNotes } from '@/lib/db/note-library'
 import { withWriteGuard } from '@/lib/security/write-guard'
 import { readMarkdown } from '@/lib/note-markdown'
-import { validTags,type Patch } from '@/features/notes/collection-model'
+import { previewBatchSize,validTags,type Patch } from '@/features/notes/collection-model'
 import { isRecord,validId } from '@/features/questions/model'
 import { textOK } from '@/features/notes/model'
 import { allowAuthAttempt } from '@/lib/auth-rate-limit'
@@ -35,6 +35,10 @@ export const POST=withWriteGuard(async request=>{
   } else {
     if(!Array.isArray(rows) || !rows.length || rows.length>1000 || !rows.every(validRow) ||
       new Set(rows.map(r=>r.id.toLowerCase())).size!==rows.length) return invalid()
+    if(type==='previews') {
+      if(rows.length>previewBatchSize) return invalid()
+      return reply(await previewNotes(owner,rows))
+    }
     if(type==='export') {
       const result=await exportNotes(owner,rows)
       return result.length===rows.length?reply(result):stale()

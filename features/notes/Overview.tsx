@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowRight, CalendarDays, Check, ChevronRight, Circle, LoaderCircle, RefreshCw } from 'lucide-react'
 import type { Entry } from './model'
-import { imageUrl, message, request } from './client'
+import { thumbnailUrl, message, request } from './client'
 import { grades } from './learning'
 import type { Overview as Data, Step } from './insights'
 import s from './notes.module.css'
@@ -9,12 +9,12 @@ import o from './overview.module.css'
 
 const views=['知识总结','薄弱点','学习路径'] as const
 type View=typeof views[number]
-type Props = { firstOverview:React.RefObject<Data|undefined>; entries:Entry[]; browse:()=>void; view:View; setView:(value:View)=>void; shortcuts:React.ReactNode; owner:number; ai:boolean; version:string; busy:boolean; count:number; review:()=>void
+type Props = { previousRef:React.RefObject<{entries:Entry[];version:string;data:Data}|undefined>; firstOverview:React.RefObject<Data|undefined>; entries:Entry[]; browse:()=>void; view:View; setView:(value:View)=>void; shortcuts:React.ReactNode; owner:number; ai:boolean; version:string; busy:boolean; count:number; review:()=>void
   jump:(id:string,quote?:string)=>void; create:()=>void; upload:()=>void }
 const today = new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',weekday:'long',timeZone:'Asia/Shanghai'})
 const generatedTime=new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Shanghai'})
 
-export default function Overview({firstOverview,entries,browse,view,setView,shortcuts,owner,ai,version,busy,count,review,jump,create,upload}:Props) {
+export default function Overview({previousRef,firstOverview,entries,browse,view,setView,shortcuts,owner,ai,version,busy,count,review,jump,create,upload}:Props) {
   const [data,set]=useState<Data>()
   const [error,warn]=useState('')
   const [generating,work]=useState(false)
@@ -23,17 +23,21 @@ export default function Overview({firstOverview,entries,browse,view,setView,shor
   const [auto,toggle]=useState(()=>{
     try {return ai && localStorage.getItem(key)==='on'} catch {return false}
   })
+  const paused=auto && busy
   const active=useRef<AbortController|null>(null)
   const load=useCallback(async (type:'read'|'generate'|'refresh',signal:AbortSignal)=>{
     work(type!=='read')
     warn('')
     try {
       const result=await request<Data>('/insights',{owner,type},signal)
-      if(!signal.aborted) set(result)
+      if(!signal.aborted) {
+        previousRef.current={entries,version,data:result}
+        set(result)
+      }
       return result
     } catch(err) { if(!signal.aborted) warn(message(err)) }
     finally { if(!signal.aborted) work(false) }
-  },[owner])
+  },[owner,entries,version,previousRef])
   useEffect(()=>{
     const controller=new AbortController()
     active.current=controller
@@ -41,19 +45,25 @@ export default function Overview({firstOverview,entries,browse,view,setView,shor
     void Promise.resolve().then(()=>{
       if(signal.aborted) return
       const first=firstOverview.current
-      if(!first) return load('read',signal)
+      if(!first) {
+        const last=previousRef.current
+        if(last?.entries===entries && last.version===version)set(last.data)
+        return load('read',signal)
+      }
+      previousRef.current={entries,version,data:first}
       firstOverview.current=undefined
       set(first)
       return first
     }).then(result=>{
-      if (result?.covered && !result.generated && auto && !busy && !signal.aborted) void load('generate',signal)
+      if (result?.covered && !result.generated && auto && !paused && !signal.aborted) void load('generate',signal)
     })
     return ()=>controller.abort()
-  },[load,auto,version,busy,firstOverview])
+  },[load,auto,version,paused,entries,previousRef,firstOverview])
   async function mark(step:Step) {
     save(true)
     try {
       await request('/insights',{type:'step',owner,id:step.id,revision:step.revision,done:!step.done})
+      previousRef.current=undefined
       set(prev=>prev && {...prev,path:prev.path.map(n=>n.id===step.id?{...n,done:!n.done}:n)})
     } catch(err) {warn(message(err))}
     finally {save(false)}
@@ -100,7 +110,7 @@ export default function Overview({firstOverview,entries,browse,view,setView,shor
           <div><b>{p.title}</b><p>{p.point}</p></div>
           {cover &&
             /* eslint-disable-next-line @next/next/no-img-element -- private note thumbnail */
-            <img className={o.cover} src={imageUrl(p.id,cover)} alt="" loading="lazy"/>}
+            <img className={o.cover} src={thumbnailUrl(p.id,cover)} alt="" loading="lazy"/>}
           <ChevronRight/>
         </button>})}
         {!!data.covered && <p className={o.note}>{data.generated?'AI 总结 · '+generatedTime.format(new Date(data.generated)):'原文摘录'}</p>}

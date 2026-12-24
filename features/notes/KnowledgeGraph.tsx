@@ -49,26 +49,31 @@ export default function Graph({owner,entries,active,jump,close,toggleLeft,toggle
   const [zoom,scale]=useState(1)
   const [offset,pan]=useState(zero)
   const [anchor,pin]=useState(active || entries[0]?.id || '')
-  const folders=Array.from(new Set(entries.map(n=>n.folder)))
+  const folders=useMemo(()=>Array.from(new Set(entries.map(n=>n.folder))),[entries])
   const filtered=useMemo(()=>{
     const ids=new Set([anchor,...neighbours(edges,anchor)])
     return entries.filter(n=>(filter==='*' || '='+n.folder===filter) && (!local || ids.has(n.id)))
   },[entries,anchor,local,filter,edges])
   const compact=area.width<620
+  const base=useMemo(()=>layout(filtered,compact),[filtered,compact])
   const map=useMemo(()=>{
-    const result=layout(filtered,compact)
+    if(!shifts.size)return base
+    const nodes=new Map(base.nodes)
     for(const [id,delta] of shifts) {
-      const node=result.nodes.get(id)
-      if(node){node.x+=delta.x;node.y+=delta.y}
+      const node=base.nodes.get(id)
+      if(node)nodes.set(id,{...node,x:node.x+delta.x,y:node.y+delta.y})
     }
-    return result
-  },[filtered,compact,shifts])
+    return {...base,nodes}
+  },[base,shifts])
   const fit=Math.min(1.25,area.width/map.width,area.height/map.height)
   const k=fit*zoom
-  const current=entries.find(n=>n.id===focus)
-  const visible=edges.filter(e=>map.nodes.has(e.a)&&map.nodes.has(e.b))
-  const linked=neighbours(edges,focus)
-  const matches=entries.filter(n=>(n.title+' '+n.folder).toLowerCase().includes(query.trim().toLowerCase()))
+  const current=useMemo(()=>entries.find(n=>n.id===focus),[entries,focus])
+  const visible=useMemo(()=>edges.filter(e=>base.nodes.has(e.a)&&base.nodes.has(e.b)),[edges,base])
+  const linked=useMemo(()=>new Set(neighbours(edges,focus)),[edges,focus])
+  const matches=useMemo(()=>{
+    const term=query.trim().toLowerCase()
+    return term?entries.filter(n=>(n.title+' '+n.folder).toLowerCase().includes(term)):entries
+  },[entries,query])
   useEffect(()=>{
     region.current?.focus({preventScroll:true})
     const observer=new ResizeObserver(([entry])=>resize({width:entry.contentRect.width,height:entry.contentRect.height}))
@@ -190,7 +195,7 @@ export default function Graph({owner,entries,active,jump,close,toggleLeft,toggle
             <svg aria-hidden="true" width="1" height="1">{map.stems.map((e,i)=>line(e,i,true))}{visible.map((e,i)=>line(e,i,false))}</svg>
             {Array.from(map.nodes.values()).map(n=><button type="button" key={n.key} data-node={n.key}
               className={n.group?g.hub:g.dot} style={{left:n.x,top:n.y}} aria-pressed={n.key===focus}
-              title={n.name} data-near={linked.includes(n.key)} onClick={()=>{
+              title={n.name} data-near={linked.has(n.key)} onClick={()=>{
                 if (n.group) subset('='+n.key.slice(7))
                 else if (k<.65) choose(n.key)
                 else select(n.key)
@@ -211,13 +216,13 @@ export default function Graph({owner,entries,active,jump,close,toggleLeft,toggle
         {current && <>
           <small><Folder/>{current.folder || '未分类'}</small><h2>{current.title||'未命名笔记'}</h2>
           <button className={s.primary} onClick={()=>jump(focus)}>打开笔记<ArrowUpRight/></button>
-          <h3>双向关联 <small>{linked.length}</small></h3>
-          {entries.filter(t=>linked.includes(t.id)).map(n=><div key={n.id}>
+          <h3>双向关联 <small>{linked.size}</small></h3>
+          {entries.filter(t=>linked.has(t.id)).map(n=><div key={n.id}>
             <button onClick={()=>choose(n.id)}><FileText/><span>{n.title||'未命名笔记'}</span></button>
             <button title="取消关联" disabled={working} onClick={()=>void connect(n.id,false)}><Link2Off/></button></div>)}
           <label><Link2/>添加关联<select aria-label="图谱添加关联" disabled={working} value="" onChange={e=>void connect(e.target.value,true)}>
             <option disabled value="">选择笔记</option>
-            {entries.filter(n=>n.id!==focus && !linked.includes(n.id)).map(n=><option key={n.id} value={n.id}>{n.title||'未命名笔记'}</option>)}
+            {entries.filter(n=>n.id!==focus && !linked.has(n.id)).map(n=><option key={n.id} value={n.id}>{n.title||'未命名笔记'}</option>)}
           </select></label>
         </>}
         {status && <p role="alert">{status}</p>}

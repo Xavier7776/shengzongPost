@@ -71,7 +71,8 @@
 .open b { font-size:17px; font-weight:600; line-height:1.65; display:block }
 .open b svg { display:inline-block; vertical-align:middle; margin-left:6px; color:#858991; opacity:0 }
 .open:hover b svg,.open:focus-visible b svg,.row[data-current=true] .open b svg { opacity:1; color:var(--accent) }
-.open p { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; margin-top:6px; color:#4d5b54; line-height:var(--reading-leading); font-size:15px; font-weight:400 }
+.placeholder { height:2lh }
+.open p,.placeholder { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; margin-top:6px; color:#4d5b54; line-height:var(--reading-leading); font-size:15px; font-weight:400 }
 .library mark { background:#fff0bb; color:inherit }
 .tags { margin-top:6px; gap:7px }
 .tags small { margin-right:6px }
@@ -100,7 +101,7 @@
   .heading button svg { display:none }
   .commands button { min-width:32px }
   .open b { font-size:15px }
-  .open p { font-size:13px }
+  .open p,.placeholder { font-size:13px }
   .tags { gap:4px }
   .tags .date::before { margin-right:5px }
 }

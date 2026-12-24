@@ -1,44 +1,88 @@
-import { useEffect,useRef,useState } from 'react'
+import { useEffect,useMemo,useRef,useState } from 'react'
 import { ArrowRight,Download,Folder,FolderInput,Plus,Search,Tag,Trash2,Upload,X } from 'lucide-react'
 import { studyFolders } from './categories'
-import { imageUrl,message,request } from './client'
+import { thumbnailUrl,message,request } from './client'
 import type { Entry } from './model'
 import type { useLibrary } from './useLibrary'
-import { keywords,type Hit } from './collection-model'
+import { keywords,matchNote,previewBatchSize,type Hit } from './collection-model'
 import c from './library.module.css'
 
 export type LibraryState=ReturnType<typeof useLibrary>
 type Props={currentId:string;showCreate:boolean;browse:(folder:string)=>void;lib:LibraryState;entries:Entry[];owner:number;folder:string;busy:boolean;open:(id:string,quote?:string)=>void
   create:()=>void;reset:()=>void;drop:()=>void}
 
-function highlight(value:string,query:string) {
-  const words=keywords(query)
-  if(!words.length) return value
-  const pattern=new RegExp('('+words.map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','gi')
+const date=new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'short',day:'numeric'})
+function highlight(value:string,pattern:RegExp|null) {
+  if(!pattern) return value
   return value.split(pattern).map((s,i)=>i%2?<mark key={i}>{s}</mark>:s)
 }
 
 export function Library({currentId,showCreate,browse,lib,entries,owner,folder,busy,open,create,reset,drop}:Props) {
   const {query,search,selected,select,tag,filterTag,searchBox,feedback,say}=lib
-  const [results,set]=useState<{query:string;entries:Entry[];hits:Hit[]}>()
+  const {results,setResults,previews,setPreviews}=lib
+  const words=useMemo(()=>keywords(query),[query])
+  const pattern=useMemo(()=>words.length?new RegExp('('+words.map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','gi'):null,[words])
+  const complete=results?.query===query && results.entries===entries?results.hits:undefined
+  const ready=!words.length || !!complete
   const [error,warn]=useState('')
   const picker=useRef<HTMLInputElement>(null)
   const pendingOpen=useRef<string|null>(null)
   useEffect(()=>{
+    if(ready)return
     const controller=new AbortController()
     const timer=setTimeout(()=>{
       void request<Hit[]>('/library',{owner,type:'search',query},controller.signal)
-        .then(hits=>{if(!controller.signal.aborted){set({query,entries,hits});warn('')}})
+        .then(hits=>{if(!controller.signal.aborted){setResults({query,entries,hits});warn('')}})
         .catch(err=>{if(!controller.signal.aborted)warn(message(err))})
-    },query?180:0)
+    },150)
     return ()=>{controller.abort();clearTimeout(timer)}
-  },[owner,entries,query])
-  const ready=results?.query===query && results.entries===entries
-  const byId=new Map(entries.map(n=>[n.id,n]))
-  const hits=ready?results.hits.flatMap(hit=>{
-    const item=byId.get(hit.id)
-    return item && (!folder || item.folder===folder) && (!tag || item.tags?.some(t=>t.toLowerCase()===tag.toLowerCase()))?[{item,hit}]:[]
-  }):[]
+  },[owner,entries,query,ready,setResults])
+  const hits=useMemo<{item:Entry;hit:Hit}[]>(()=>{
+    const eligible=(item:Entry)=>(!folder || item.folder===folder) && (!tag || item.tags?.some(t=>t.toLowerCase()===tag.toLowerCase()))
+    if(!words.length)return entries.filter(eligible).map(item=>({item,hit:{id:item.id,excerpt:''}}))
+    if(!complete)return entries.flatMap(item=>{
+      const hit=eligible(item) && matchNote(item,'',words)
+      return hit?[{item,hit}]:[]
+    }).sort((a,b)=>b.hit.rank-a.hit.rank)
+    const byId=new Map(entries.map(n=>[n.id,n]))
+    return complete.flatMap(hit=>{
+      const item=byId.get(hit.id)
+      return item && eligible(item)?[{item,hit}]:[]
+    })
+  },[entries,complete,folder,tag,words])
+
+  const scope=JSON.stringify([query,folder,tag])
+  const [page,setPage]=useState(()=>({scope,count:Math.max(previewBatchSize,hits.findIndex(h=>h.item.id===currentId)+1)}))
+  const count=page.scope===scope?page.count:previewBatchSize
+  const more=useRef<HTMLButtonElement>(null)
+  useEffect(()=>{
+    const button=more.current
+    if(!button || !window.IntersectionObserver)return
+    const observer=new IntersectionObserver(records=>{
+      if(records.some(record=>record.isIntersecting))setPage({scope,count:count+previewBatchSize})
+    },{rootMargin:'500px'})
+    observer.observe(button)
+    return ()=>observer.disconnect()
+  },[scope,count,hits.length])
+  const visible=useMemo(()=>hits.slice(0,count),[hits,count])
+  const text=previews?.entries===entries?previews.text:undefined
+  useEffect(()=>{
+    if(words.length)return
+    const rows=visible.filter(({item})=>item.revision && !text?.has(item.id))
+      .slice(0,previewBatchSize).map(({item:{id,revision}})=>({id,revision}))
+    if(!rows.length)return
+    const controller=new AbortController()
+    const {signal}=controller
+    void request<Hit[]>('/library',{owner,type:'previews',rows},signal).then(batch=>{
+      if(signal.aborted)return
+      const next=new Map(text)
+      for(const {id} of rows)next.set(id,'')
+      for(const {id,excerpt} of batch)next.set(id,excerpt)
+      setPreviews({entries,text:next})
+      warn('')
+    }).catch(err=>{if(!signal.aborted)warn(message(err))})
+    return ()=>controller.abort()
+  },[visible,entries,words,owner,text,setPreviews])
   const first=hits[0]?.hit
   useEffect(()=>{
     if(!ready || pendingOpen.current!==query) return
@@ -53,7 +97,7 @@ export function Library({currentId,showCreate,browse,lib,entries,owner,folder,bu
     if(document.activeElement!==searchBox.current)currentRow.current?.scrollIntoView({block:'nearest'})
   },[ready,searchBox])
   const selection=new Set(selected)
-  const chosen=hits.filter(({item})=>selection.has(item.id)).map(h=>h.item)
+  const chosen=ready?hits.filter(({item})=>selection.has(item.id)).map(h=>h.item):[]
   const all=hits.length>0 && chosen.length===hits.length
   function chooseTag(value:string) {filterTag(value===tag?'':value);select([]);say('')}
   const toggle=(id:string)=>select(selection.has(id)?selected.filter(t=>t!==id):[...selected,id])
@@ -65,7 +109,7 @@ export function Library({currentId,showCreate,browse,lib,entries,owner,folder,bu
         <input hidden type="file" multiple accept=".md,.markdown" ref={picker} aria-label="选择 Markdown 文件"
           onChange={e=>{void lib.importFiles(Array.from(e.target.files??[]),reset);e.target.value=''}}/>
         <button disabled={busy} onClick={()=>picker.current?.click()}><Upload/>导入 Markdown</button>
-        <button title="导出正文、目录、标签和自测题，不含原图" disabled={busy || !hits.length} onClick={()=>void lib.exportFiles(chosen.length?chosen:hits.map(h=>h.item))}>
+        <button title="导出正文、目录、标签和自测题，不含原图" disabled={busy || !ready || !hits.length} onClick={()=>void lib.exportFiles(chosen.length?chosen:hits.map(h=>h.item))}>
           <Download/>{chosen.length?'导出所选':'导出 Markdown'}</button>
         {showCreate && <button disabled={busy} className={c.primary} onClick={create}><Plus/>新建笔记</button>}
       </div>
@@ -76,10 +120,10 @@ export function Library({currentId,showCreate,browse,lib,entries,owner,folder,bu
     </div>}
     <label className={c.search}><Search/>
       <input type="search" ref={searchBox} maxLength={160} placeholder="搜索标题、正文、标签、代码和自测题" aria-label="全文搜索"
-        value={query} onChange={e=>{pendingOpen.current=null;search(e.target.value);select([]);say('');warn('')}}
+        value={query} onChange={e=>{pendingOpen.current=null;search(e.target.value);setResults(undefined);select([]);say('');warn('')}}
         onKeyDown={e=>{
           if(e.key!=='Enter' || busy || e.nativeEvent.isComposing) return
-          if(first)open(first.id,first.quote)
+          if(ready && first)open(first.id,first.quote)
           else if(!ready)pendingOpen.current=query
         }}/>
     </label>
@@ -95,7 +139,7 @@ export function Library({currentId,showCreate,browse,lib,entries,owner,folder,bu
     {feedback && <Feedback lib={lib}/>}
     {error && <p role="alert">{error}</p>}
     <div className={c.batch}>
-      <label><input type="checkbox" checked={all} disabled={!hits.length || busy} onChange={()=>select(all?[]:hits.map(h=>h.item.id))}/>
+      <label><input type="checkbox" checked={all} disabled={!ready || !hits.length || busy} onChange={()=>select(all?[]:hits.map(h=>h.item.id))}/>
         {chosen.length?'已选 '+chosen.length:'全选'}</label>
       {chosen.length?<div>
         <button disabled={busy} onClick={()=>void lib.move(chosen)}><FolderInput/>移动</button>
@@ -103,32 +147,37 @@ export function Library({currentId,showCreate,browse,lib,entries,owner,folder,bu
         <button disabled={busy} onClick={()=>void lib.labels(chosen,'remove')}>移除标签</button>
         <button disabled={busy} className={c.danger} onClick={()=>void lib.remove(chosen)}><Trash2/>删除所选</button>
         <button onClick={()=>select([])}>取消选择</button>
-      </div>:<small>{ready?'共 '+hits.length+' 篇':error?'':'搜索中…'}</small>}
+      </div>:<small>{ready?'共 '+hits.length+' 篇':error?'':'搜索正文中…'}</small>}
     </div>
     {ready && !hits.length && <div className={c.empty}>{query || tag?'没有匹配的笔记':'还没有笔记，可以新建或导入 Markdown。'}
       {(query || tag) && <button onClick={()=>lib.clear()}>清除筛选</button>}</div>}
-    {hits.map(({item,hit})=><div key={item.id} className={c.row} data-checked={selection.has(item.id)}
-      ref={currentId===item.id?currentRow:undefined} data-current={currentId===item.id}>
-      <label><input type="checkbox" checked={selection.has(item.id)} aria-label={'选择 '+(item.title||'未命名笔记')} disabled={busy} onChange={()=>toggle(item.id)}/></label>
-      <div className={c.body}>
-        <button className={c.open} aria-current={currentId===item.id?'page':undefined} disabled={busy} onClick={()=>open(item.id,hit.quote)}>
-          {item.cover &&
-            /* eslint-disable-next-line @next/next/no-img-element -- authenticated private thumbnail */
-            <img className={c.cover} src={imageUrl(item.id,item.cover)} alt="" loading="lazy"/>}
-          <b>{highlight(item.title||'未命名笔记',query)}<ArrowRight/></b>
-          {hit.excerpt && <p title={hit.excerpt}>{highlight(hit.excerpt,query)}</p>}
-        </button>
-        <div className={c.tags}>
-          {item.folder ? <button className={c.location} title={'查看目录 '+item.folder} onClick={()=>browse(item.folder)}><Folder/>{item.folder}</button> : <small>未分类</small>}
-          <small className={c.date}>{new Date(item.updated).toLocaleDateString('zh-CN',{year:'numeric',month:'short',day:'numeric'})}</small>
-          {item.tags?.map(t=><button key={t} onClick={()=>chooseTag(t)}>#{t}</button>)}
+    {visible.map(({item,hit})=>{
+      const excerpt=words.length?hit.excerpt:text?.get(item.id)
+      return <div key={item.id} className={c.row} data-checked={selection.has(item.id)}
+        ref={currentId===item.id?currentRow:undefined} data-current={currentId===item.id}>
+        <label><input type="checkbox" checked={selection.has(item.id)} aria-label={'选择 '+(item.title||'未命名笔记')} disabled={busy || !ready} onChange={()=>toggle(item.id)}/></label>
+        <div className={c.body}>
+          <button className={c.open} aria-current={currentId===item.id?'page':undefined} disabled={busy} onClick={()=>open(item.id,hit.quote)}>
+            {item.cover &&
+              /* eslint-disable-next-line @next/next/no-img-element -- authenticated private thumbnail */
+              <img className={c.cover} src={thumbnailUrl(item.id,item.cover)} alt="" loading="lazy"/>}
+            <b>{highlight(item.title||'未命名笔记',pattern)}<ArrowRight/></b>
+            {excerpt && <p title={excerpt}>{highlight(excerpt,pattern)}</p>}
+            {excerpt===undefined && !error && <span aria-hidden className={c.placeholder}/>}
+          </button>
+          <div className={c.tags}>
+            {item.folder ? <button className={c.location} title={'查看目录 '+item.folder} onClick={()=>browse(item.folder)}><Folder/>{item.folder}</button> : <small>未分类</small>}
+            <small className={c.date}>{date.format(new Date(item.updated))}</small>
+            {item.tags?.map(t=><button key={t} onClick={()=>chooseTag(t)}>#{t}</button>)}
+          </div>
+        </div>
+        <div className={c.commands}>
+          <button aria-label="添加标签" title="添加标签" disabled={busy} onClick={()=>void lib.labels([item],'add')}><Tag/><span>标签</span></button>
+          <button aria-label="删除笔记" title="删除笔记" className={c.danger} disabled={busy} onClick={()=>void lib.remove([item])}><Trash2/><span>删除</span></button>
         </div>
       </div>
-      <div className={c.commands}>
-        <button aria-label="添加标签" title="添加标签" disabled={busy} onClick={()=>void lib.labels([item],'add')}><Tag/><span>标签</span></button>
-        <button aria-label="删除笔记" title="删除笔记" className={c.danger} disabled={busy} onClick={()=>void lib.remove([item])}><Trash2/><span>删除</span></button>
-      </div>
-    </div>)}
+    })}
+    {count<hits.length && <button ref={more} onClick={()=>setPage({scope,count:count+previewBatchSize})}>加载更多</button>}
   </div>
 }
 

@@ -4,6 +4,7 @@ import { maxImageChars } from '@/features/questions/model'
 
 export const api = '/api/admin/notes'
 export const imageUrl = (id: string, imageId: string) => api + '?id=' + id + '&imageId=' + imageId
+export const thumbnailUrl = (id:string,imageId:string) => imageUrl(id,imageId)+'&thumbnail=1'
 export const message = (err: unknown) => err instanceof Error ? err.message : '网络异常，请重试。'
 
 export async function request<T>(path: string, data?: object, signal?: AbortSignal): Promise<T> {

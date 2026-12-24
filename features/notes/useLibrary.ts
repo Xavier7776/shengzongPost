@@ -1,7 +1,7 @@
-import { useRef,useState } from 'react'
+import { useMemo,useRef,useState } from 'react'
 import { request,message,type useNotebook } from './client'
 import type { Entry } from './model'
-import { tagsOf,validTags,type MarkdownFile,type Patch } from './collection-model'
+import { tagsOf,validTags,type Hit,type MarkdownFile,type Patch } from './collection-model'
 import { useDecision } from './WorkspaceDialogs'
 
 type Book=ReturnType<typeof useNotebook>
@@ -38,8 +38,10 @@ export function useLibrary(owner:number,book:Book,folders:string[],startLibrary:
     try{return sessionStorage.getItem('study.restored.'+owner)??''}catch{return ''}
   })
   const searchBox=useRef<HTMLInputElement>(null)
-  const tags=tagsOf(book.items.flatMap(item=>item.tags??[])).sort((a,b)=>a.localeCompare(b,'zh-CN'))
-  function clear() {select([]);search('');filterTag('');say('')}
+  const tags=useMemo(()=>tagsOf(book.items.flatMap(item=>item.tags??[])).sort((a,b)=>a.localeCompare(b,'zh-CN')),[book.items])
+  const [results,setResults]=useState<{query:string;entries:Entry[];hits:Hit[]}>()
+  const [previews,setPreviews]=useState<{entries:Entry[];text:Map<string,string>}>()
+  function clear() {select([]);search('');setResults(undefined);filterTag('');say('')}
   async function run(operation:()=>Promise<string>) {
     if(working || book.processing.current) return false
     work(true)
@@ -121,7 +123,7 @@ export function useLibrary(owner:number,book:Book,folders:string[],startLibrary:
       return '成功导入 '+files.length+' 篇笔记'
     })
   }
-  return {active,show,tag,filterTag,query,search,selected,select,working,feedback,say,searchBox,tags,clear,
+  return {results,setResults,previews,setPreviews,active,show,tag,filterTag,query,search,selected,select,working,feedback,say,searchBox,tags,clear,
     remove,move,labels,exportFiles,importFiles,
     removeFolder:async(folder:string,list:Entry[])=>{
       if(!await decide({title:'移除目录「'+folder+'」？',detail:list.length+' 篇笔记将移至未分类，正文和标签都会保留。',action:'移除目录'}))return
