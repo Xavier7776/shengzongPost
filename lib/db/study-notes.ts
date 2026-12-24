@@ -2,11 +2,27 @@ import { sql } from './_core'
 import type { Draft, Entry, Saved } from '@/features/notes/model'
 
 export async function listNotes(owner: number): Promise<Entry[]> {
+  return (await noteIndex(owner, false)).entries
+}
+
+// Keep the current note and directory in one snapshot. Only the first row needs a body.
+export async function noteIndex(owner: number, includeLatest: boolean) {
   const rows = await sql`SELECT id, title, folder, tags, revision, updated_at AS updated,
+    CASE WHEN ${includeLatest}::boolean AND n.id=(
+      SELECT id FROM study_live_notes WHERE user_id=${owner} ORDER BY updated_at DESC,id LIMIT 1
+    ) THEN jsonb_build_object('body',n.body,'quiz',n.quiz,'images',ARRAY(
+      SELECT i.id FROM study_note_images i WHERE i.user_id=n.user_id AND i.note_id=n.id
+      AND i.removed_at IS NULL ORDER BY created_at,i.id
+    )) END AS latest,
     (SELECT i.id FROM study_note_images i WHERE i.user_id=n.user_id AND i.note_id=n.id
       AND i.removed_at IS NULL ORDER BY created_at,i.id LIMIT 1) AS cover FROM study_live_notes n
-    WHERE user_id = ${owner} ORDER BY updated_at DESC`
-  return rows.map(row => ({ id: row.id, cover:row.cover??undefined, title: row.title, folder: row.folder, tags:row.tags,revision:row.revision, updated: new Date(row.updated).toISOString() }))
+    WHERE user_id = ${owner} ORDER BY updated_at DESC,id`
+  const entries: Entry[] = rows.map(row => ({ id: row.id, cover:row.cover??undefined, title: row.title, folder: row.folder, tags:row.tags,revision:row.revision, updated: new Date(row.updated).toISOString() }))
+  const first = rows[0]
+  const initial: Saved | null = first?.latest ? {
+    id:first.id, revision:first.revision, title:first.title, folder:first.folder, ...first.latest,
+  } : null
+  return { entries, initial }
 }
 
 export async function loadNote(owner: number, id: string): Promise<Saved | null> {

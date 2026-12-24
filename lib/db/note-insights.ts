@@ -4,11 +4,19 @@ import { plain } from '@/features/notes/organize'
 import { diagnose, recommend, type Digest, type Topic, type Attempt, type Overview } from '@/features/notes/insights'
 import { cardKey, deck } from './note-learning'
 import { edges } from './note-workspace'
-import type { Quiz } from '@/features/notes/model'
+import type { Quiz, Saved } from '@/features/notes/model'
+
+const limit=10
+function excerpt(body:Saved['body']) {
+  const text=plain(body).trim()
+  return text.length>1400?text.slice(0,700)+'\n…\n'+text.slice(-700):text
+}
 
 export async function insights(owner:number) {
   const [rows,history,links,plan,cache] = await Promise.all([
-    sql`SELECT n.id,n.title,n.folder,n.body,n.quiz,n.revision,p.revision AS finished
+    sql`SELECT n.id,n.title,n.folder,n.quiz,n.revision,p.revision AS finished,
+      CASE WHEN n.id IN (SELECT id FROM study_live_notes WHERE user_id=${owner}
+        ORDER BY updated_at DESC,id LIMIT ${limit}) THEN n.body END AS body
       FROM study_live_notes n LEFT JOIN study_path_progress p ON p.user_id=n.user_id AND p.note_id=n.id
       WHERE n.user_id=${owner} ORDER BY n.updated_at DESC,n.id`,
     sql`SELECT note_id AS id,card_key AS key,rating,reviewed_at AS at FROM study_review_log
@@ -18,9 +26,8 @@ export async function insights(owner:number) {
   const questions=new Map<string,string>()
   const notes:Topic[]=rows.map(row=>{
     for(const q of row.quiz as Quiz[]) questions.set(row.id+cardKey(q),q.question)
-    const text=plain(row.body).trim()
     return {id:row.id,title:row.title||'未命名笔记',folder:row.folder,revision:row.revision,quizzes:row.quiz.length,practice:row.quiz[0]?.question,
-      done:row.finished===row.revision,text:text.length>1400?text.slice(0,700)+'\n…\n'+text.slice(-700):text}
+      done:row.finished===row.revision,text:row.body ? excerpt(row.body) : ''}
   })
   const attempts:Attempt[]=history.flatMap(a=>{
     const question=questions.get(a.id+a.key)
@@ -30,7 +37,24 @@ export async function insights(owner:number) {
   const ranked=recommend(notes,weak,links,plan.settings.focus)
   const order=new Set([...ranked.map(n=>n.id),...notes.map(n=>n.id)])
   const byId=new Map(notes.map(n=>[n.id,n]))
-  const selected=Array.from(order,id=>byId.get(id)!).filter(n=>n.text).slice(0,10)
+  // Recent bodies usually suffice. Fetch older recommendations or replacements
+  // for empty notes in batches, without mixing new text with an old revision.
+  const recent=new Set(notes.slice(0,limit).map(n=>n.id))
+  const candidates=Array.from(order,id=>byId.get(id)!).filter(n=>n.text || !recent.has(n.id))
+  const selected:Topic[]=[]
+  for(let i=0;i<candidates.length && selected.length<limit;i+=limit) {
+    const batch=candidates.slice(i,i+limit)
+    const missing=batch.filter(n=>!recent.has(n.id)).map(n=>n.id)
+    if(missing.length) {
+      const extra=await sql`SELECT id,body,revision FROM study_live_notes WHERE user_id=${owner}
+        AND id IN (SELECT value::uuid FROM jsonb_array_elements_text(${JSON.stringify(missing)}::jsonb))`
+      for(const row of extra) {
+        const note=byId.get(row.id)
+        if(note && note.revision===row.revision) note.text=excerpt(row.body)
+      }
+    }
+    selected.push(...batch.filter(n=>n.text).slice(0,limit-selected.length))
+  }
   const input=selected.map((n,i)=>({index:i+1,title:n.title,folder:n.folder,body:n.text,
     focus:!!n.folder && n.folder===plan.settings.focus,weak:weak.filter(w=>w.id===n.id).slice(0,2).map(w=>w.question),
     related:selected.flatMap((b,j)=>links.some(e=>(e.a===n.id && e.b===b.id)||(e.b===n.id && e.a===b.id))?[j+1]:[])}))

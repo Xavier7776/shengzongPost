@@ -4,38 +4,35 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { EditorContent, useEditor } from '@tiptap/react'
-import StarterKit from '@tiptap/starter-kit'
-import Placeholder from '@tiptap/extension-placeholder'
+import type { Editor } from '@tiptap/react'
 import { Pencil, Mountain, ClipboardPenLine, ArrowLeft, Check, ChevronDown, ChevronsLeft, Clock3, Cloud, Download, FileText, Folder, MessageSquare, BookOpen, PanelRight, ArrowUpRight,
   Image as ImageIcon, ImagePlus, Maximize, Minimize, LoaderCircle, Network, Notebook, PanelLeft, Plus, ScanText, Search, Sparkles, Tag, Trash2, X } from 'lucide-react'
 import { defense, defenseFolders, shortFolder, studyFolders, pendingFolder } from './categories'
-import { TextFormat } from './TextFormat'
 import { formattedDraft, questionOffset, type arrange, type Layout } from './text-layout'
 import { NoteDialog } from './NoteDialog'
 import { useDecision } from './WorkspaceDialogs'
-import { Recovery,type RecoveryView } from './RecoveryDialog'
+import type { RecoveryView } from './RecoveryDialog'
 import { useLibrary } from './useLibrary'
 import { Library,Feedback } from './NoteLibrary'
 import Overview from './Overview'
-import Graph from './KnowledgeGraph'
-import { Ask } from './Ask'
-import { Related, Review } from './LearningPanel'
 import { CapturePanel, Versions } from './CapturePanel'
 import type { Pending, Version } from './organize'
-import { CodeBlock } from './CodeBlock'
 import { useMediaQuery } from '@/shared/browser-state'
 import { blank, styles, type Entry, type Saved } from './model'
 import { imageUrl, message, request, useNotebook } from './client'
 import { useCapture } from './useCapture'
-import { EditorTools } from './EditorTools'
 import s from './notes.module.css'
 
 const NoteReader=dynamic(()=>import('./NoteReader'),{loading:()=> <p role="status">正在排版…</p>})
 
-const extensions = [StarterKit.configure({ link: false, codeBlock: false, heading: { levels: [2,3] } }),
-  CodeBlock,
-  Placeholder.configure({ placeholder: '写下你的理解，或粘贴一张学习截图…' })]
+const NoteEditor=dynamic(()=>import('./NoteEditor'),{loading:()=> <p role="status">正在加载编辑器…</p>})
+const Graph=dynamic(()=>import('./KnowledgeGraph'))
+const Ask=dynamic(()=>import('./Ask').then(m=>m.Ask))
+const Related=dynamic(()=>import('./LearningPanel').then(m=>m.Related))
+const Review=dynamic(()=>import('./LearningPanel').then(m=>m.Review))
+const TextFormat=dynamic(()=>import('./TextFormat').then(m=>m.TextFormat))
+const Recovery=dynamic(()=>import('./RecoveryDialog').then(m=>m.Recovery))
+
 const date = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric', month: 'long', day: 'numeric' })
 
 export default function Notes({ owner, entries, initial, aiAvailable, pending, startHome=false }: {
@@ -97,6 +94,11 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, s
   }
   const [linkVersion,refreshLinks] = useState(0)
   const [mode, setMode] = useState<'截图' | '关联' | '问答' | '复习'>('截图')
+  const [asked,setAsked] = useState(false)
+  function selectMode(tab:typeof mode) {
+    if(tab==='问答') setAsked(true)
+    setMode(tab)
+  }
   const [source, locate] = useState<{ id:string; quote:string } | null>(null)
   const [panel, setPanel] = useState<'left' | 'right' | null>(null)
   const [foldLeft, setFoldLeft] = useState(false)
@@ -118,11 +120,14 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, s
   const picker = useRef<HTMLInputElement>(null)
   const title = useRef<HTMLTextAreaElement>(null)
   const appendedAt=useRef<number | null>(null)
-  const editor = useEditor({
-    extensions, immediatelyRender: false, content: note.body,
-    editorProps: { attributes: { 'aria-label': '笔记正文', role: 'textbox', 'aria-multiline': 'true' } },
-    onUpdate: ({ editor: e }) => update({ body: e.getJSON() }),
-  }, [session])
+  const [editor,setEditor] = useState<Editor | null>(null)
+  const enterBody=useRef(false)
+  useEffect(()=>{
+    if(editor && enterBody.current) {
+      enterBody.current=false
+      if(document.activeElement===title.current) editor.commands.focus('start')
+    }
+  },[editor])
   useEffect(() => {
     if (reading || !source || !editor || editor.isDestroyed || note.id !== source.id) return
     const frame = requestAnimationFrame(() => {
@@ -141,6 +146,8 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, s
     return () => cancelAnimationFrame(frame)
   },[editor,source,note.id,reading])
   function show(next: Saved) {
+    setEditor(null)
+    enterBody.current=false
     setReading(!!next.id && defenseFolders.includes(next.folder))
     open(next)
     setSession(i => i + 1)
@@ -286,7 +293,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, s
     catch (err) {warn(message(err))}
   }
   function assistant(tab:'问答'|'复习'|'截图') {
-    setMode(tab)
+    selectMode(tab)
     setFoldRight(false)
     if (small) setPanel('right')
   }
@@ -338,7 +345,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, s
     dialog.current?.close()
     void enqueue([{ imageId: preview, mode }])
   }
-  function pick() { if (!locked && editor) picker.current?.click() }
+  function pick() { if (!locked) picker.current?.click() }
   async function folderDialog(move=false) {
     const folder=await decide({ title:move?'新建目录并移动笔记':'新建目录', folders,
       current:move?note.folder:undefined, action:move?'创建并移动':'创建目录' })
@@ -478,7 +485,10 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, s
         <div className={s.content} hidden={reading}>
           {error && <p className={s.error} role="alert">{error} <button onClick={saveClick}>重试保存</button></p>}
           <textarea rows={1} ref={title} className={s.title} value={note.title} onChange={e => update({ title: e.target.value.replace(/[\r\n]+/g, ' ') })} maxLength={120}
-            placeholder="未命名笔记" aria-label="笔记标题" onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); editor?.commands.focus('start') } }} />
+            placeholder="未命名笔记" aria-label="笔记标题" onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault()
+              if(editor) editor.commands.focus('start')
+              else enterBody.current=true
+            } }} />
 
           {!!entry?.tags?.length && <div className={s.noteTags}>
             {entry.tags.map(t=><div key={t}>
@@ -498,11 +508,13 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, s
               <button className={s.delete} disabled={busy} onClick={()=>void browse(filter)}><X/>取消新建</button>}
           </div>
           {lib.feedback && <Feedback lib={lib}/>}
-          {editor && <EditorTools editor={editor} pick={small ? () => { setMode('截图'); toggleRight() } : pick} />}
-          {!right && notice}
-          {!right && !busy && (capture.receipts.length > 0 || capture.pending.length > 0) &&
-            <button className={s.hint} onClick={() => {setMode('截图'); toggleRight()}}>查看整理结果{capture.pending.length > 0 && ' · ' + capture.pending.length + ' 张待确认'}</button>}
-          <EditorContent className={s.body} editor={editor} />
+          {/* Keep undo history and in-flight image analysis alive until the note changes. */}
+          {((!home && !reading) || preview || editor) && <NoteEditor body={note.body} update={update} ready={setEditor}
+            pick={small ? () => { setMode('截图'); toggleRight() } : pick}>
+            {!right && notice}
+            {!right && !busy && (capture.receipts.length > 0 || capture.pending.length > 0) &&
+              <button className={s.hint} onClick={() => {setMode('截图'); toggleRight()}}>查看整理结果{capture.pending.length > 0 && ' · ' + capture.pending.length + ' 张待确认'}</button>}
+          </NoteEditor>}
           {note.quiz.length > 0 && <details className={s.quiz}>
             <summary><BookOpen/>自测<small>{note.quiz.length} 题</small><ChevronDown/></summary>
             {note.quiz.map((q, i) => <details key={i}><summary>{i + 1}. {q.question}</summary><p>{q.answer}</p></details>)}
@@ -516,17 +528,17 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, s
       <header><strong>AI 助手</strong><button title="收起 AI 助手" onClick={toggleRight}><X /></button></header>
       <nav className={s.tabs} aria-label="笔记助手功能">
         {(['截图','关联','问答','复习'] as const).map(tab =>
-          <button key={tab} aria-pressed={mode === tab} onClick={() => setMode(tab)}>{tab}
+          <button key={tab} aria-pressed={mode === tab} onClick={() => selectMode(tab)}>{tab}
             {tab === '截图' && (capture.waiting > 0 || capture.pending.length > 0) && <i/>}
           </button>)}
       </nav>
       <div className={s.inside}>
         {right && mode !== '截图' && notice}
-        <div className={s.learning} hidden={mode !== '问答'}><Ask {...learning}/></div>
+        {asked && <div className={s.learning} hidden={mode !== '问答'}><Ask {...learning}/></div>}
         {mode === '关联' && <div className={s.learning}><Related key={note.id+linkVersion} {...learning}/></div>}
         {mode === '复习' && <div className={s.learning}><Review key={note.id} {...learning}/></div>}
         {mode === '截图' && <>
-        <button className={s.drop} aria-label="上传截图" onClick={pick} disabled={locked || !editor}>
+        <button className={s.drop} aria-label="上传截图" onClick={pick} disabled={locked}>
           <ImagePlus aria-hidden="true" className={s.photos} />{small ? '点击上传截图' : drag ? '松开添加截图' : '粘贴或拖入截图'}
           {!small && <span><kbd>Ctrl</kbd> + <kbd>V</kbd></span>}
         </button>
@@ -577,8 +589,8 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, s
         <footer>
           <button disabled={busy} onClick={() => void detach()}><Trash2 />移除</button>
           <a href={imageUrl(note.id, preview)} download><Download />下载原图</a>
-          <button disabled={busy} onClick={() => analyze('ocr')}><ScanText />本地提取文字</button>
-          {aiAvailable && <button className={s.primary} disabled={busy} onClick={() => analyze('ai')}><Sparkles />AI 分析并追加</button>}
+          <button disabled={busy || !editor} onClick={() => analyze('ocr')}><ScanText />本地提取文字</button>
+          {aiAvailable && <button className={s.primary} disabled={busy || !editor} onClick={() => analyze('ai')}><Sparkles />AI 分析并追加</button>}
         </footer>
       </>}
     </NoteDialog>
