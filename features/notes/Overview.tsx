@@ -9,12 +9,12 @@ import o from './overview.module.css'
 
 const views=['知识总结','薄弱点','学习路径'] as const
 type View=typeof views[number]
-type Props = { entries:Entry[]; browse:()=>void; view:View; setView:(value:View)=>void; shortcuts:React.ReactNode; owner:number; ai:boolean; version:string; busy:boolean; count:number; review:()=>void
+type Props = { firstOverview:React.RefObject<Data|undefined>; entries:Entry[]; browse:()=>void; view:View; setView:(value:View)=>void; shortcuts:React.ReactNode; owner:number; ai:boolean; version:string; busy:boolean; count:number; review:()=>void
   jump:(id:string,quote?:string)=>void; create:()=>void; upload:()=>void }
 const today = new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',weekday:'long',timeZone:'Asia/Shanghai'})
 const generatedTime=new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Shanghai'})
 
-export default function Overview({entries,browse,view,setView,shortcuts,owner,ai,version,busy,count,review,jump,create,upload}:Props) {
+export default function Overview({firstOverview,entries,browse,view,setView,shortcuts,owner,ai,version,busy,count,review,jump,create,upload}:Props) {
   const [data,set]=useState<Data>()
   const [error,warn]=useState('')
   const [generating,work]=useState(false)
@@ -38,11 +38,18 @@ export default function Overview({entries,browse,view,setView,shortcuts,owner,ai
     const controller=new AbortController()
     active.current=controller
     const {signal}=controller
-    void Promise.resolve().then(()=>signal.aborted ? undefined : load('read',signal)).then(result=>{
+    void Promise.resolve().then(()=>{
+      if(signal.aborted) return
+      const first=firstOverview.current
+      if(!first) return load('read',signal)
+      firstOverview.current=undefined
+      set(first)
+      return first
+    }).then(result=>{
       if (result?.covered && !result.generated && auto && !busy && !signal.aborted) void load('generate',signal)
     })
     return ()=>controller.abort()
-  },[load,auto,version,busy])
+  },[load,auto,version,busy,firstOverview])
   async function mark(step:Step) {
     save(true)
     try {

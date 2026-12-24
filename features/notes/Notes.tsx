@@ -15,6 +15,7 @@ import type { RecoveryView } from './RecoveryDialog'
 import { useLibrary } from './useLibrary'
 import { Library,Feedback } from './NoteLibrary'
 import Overview from './Overview'
+import type { Overview as Summary } from './insights'
 import { CapturePanel, Versions } from './CapturePanel'
 import type { Pending, Version } from './organize'
 import { useMediaQuery } from '@/shared/browser-state'
@@ -35,8 +36,9 @@ const Recovery=dynamic(()=>import('./RecoveryDialog').then(m=>m.Recovery))
 
 const date = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric', month: 'long', day: 'numeric' })
 
-export default function Notes({ owner, entries, initial, aiAvailable, pending, startHome=false }: {
+export default function Notes({ owner, entries, initial, aiAvailable, pending, overview:initialSummary, startHome=false }: {
   startHome?: boolean
+  overview?: Summary
   pending: Pending[]
   owner: number; entries: Entry[]; initial: Saved | null; aiAvailable: boolean
 }) {
@@ -58,6 +60,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, s
   const { note, items, current, setItems, processing, error, status, flush, update, open } = book
   const [startLibrary]=useState(()=>new URLSearchParams(window.location.search).get('view')==='library')
   const [home,setHome] = useState(startHome || startLibrary)
+  const firstOverview=useRef(startHome && !startLibrary ? initialSummary : undefined)
   const [activity,refreshHome] = useState(0)
   const [session, setSession] = useState(0)
   const [locked, setLocked] = useState(false)
@@ -415,7 +418,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, s
         <button disabled={busy} onClick={()=>void openRecovery('回收站')}><Trash2/>回收站</button>
         <button disabled={busy} onClick={()=>void openRecovery('完整备份')}><Download/>完整备份</button>
       </div>
-      <Link className={s.back} href="/" onClick={event => {
+      <Link className={s.back} href="/" prefetch={false} onClick={event => {
         if (processing.current) { event.preventDefault(); warn('请等待截图处理完成再离开。') }
         else if (status === '未保存' || status === '待保存' || status === '保存中…') {
           event.preventDefault()
@@ -465,7 +468,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, s
       {home && !lib.active && <div className={s.scroll}>
         {lib.feedback && <Feedback lib={lib}/>}
         {!right && notice}
-        <Overview entries={items} browse={()=>void browse()} view={view} setView={setView} owner={owner} ai={aiAvailable} count={items.length} version={[activity,linkVersion,items[0]?.updated,items.length].join('/')}
+        <Overview firstOverview={firstOverview} entries={items} browse={()=>void browse()} view={view} setView={setView} owner={owner} ai={aiAvailable} count={items.length} version={[activity,linkVersion,items[0]?.updated,items.length].join('/')}
           busy={busy} jump={jump} review={()=>assistant('复习')} create={()=>void change()} upload={pick}
           shortcuts={small && <>
             <button onClick={()=>void browse()}><Notebook/>全部笔记</button>

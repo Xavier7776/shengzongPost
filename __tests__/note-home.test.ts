@@ -19,6 +19,7 @@ import { POST as session } from '@/app/api/admin/notes/session/route'
 import { POST as overview } from '@/app/api/admin/notes/insights/route'
 import { noteOwner } from '@/lib/db/note-space'
 import { insights, markStep, saveDigest } from '@/lib/db/note-insights'
+import * as summaries from '@/lib/db/note-insights'
 import { loadNote, writeNote } from '@/lib/db/study-notes'
 import { cardKey, gradeCard } from '@/lib/db/note-learning'
 import { blank, type Saved } from '@/features/notes/model'
@@ -33,6 +34,10 @@ const existing=randomUUID()
 function request(cookie='',payload:object={}) {
   const origin='https://example.org'
   return new NextRequest(origin+'/api/admin/notes/',{method:'POST',headers:{origin,cookie},body:JSON.stringify(payload)})
+}
+function homeRequest(cookie='') {
+  const origin='https://example.org'
+  return new NextRequest(origin+'/api/admin/notes/session?home=1',{method:'POST',headers:{origin,cookie},body:'{}'})
 }
 async function guest() {
   const response=await session(request())
@@ -72,6 +77,28 @@ it('preserves legacy notes, prefers authenticated sessions and cascades user del
   await db.exec('DELETE FROM users WHERE id=3')
   expect(await loadNote(3,existing)).toBeNull()
   expect(await noteOwner(request(a.cookie))).toBe(a.owner)
+})
+it('includes the authenticated overview only when starting on the home screen',async()=>{
+  const {owner,cookie}=await guest()
+  const result=await session(homeRequest(cookie))
+  expect(result.headers.get('cache-control')).toBe('private, no-store')
+  expect((await result.json()).overview).toEqual((await insights(owner)).overview)
+  expect(await (await session(request(cookie))).json()).not.toHaveProperty('overview')
+  const fresh=await (await session(homeRequest())).json()
+  expect(fresh.owner).not.toBe(owner)
+  expect(fresh.overview).toEqual((await insights(fresh.owner)).overview)
+})
+it('keeps the directory available if overview generation fails or stalls',async()=>{
+  const {cookie,initial}=await guest()
+  const calculate=vi.spyOn(summaries,'insights')
+  try {
+    calculate.mockRejectedValueOnce(new Error('unavailable')).mockImplementationOnce(()=>new Promise(()=>{}))
+    for(let i=0;i<2;i++) {
+      const result=await (await session(homeRequest(cookie))).json()
+      expect(result.initial).toEqual(initial)
+      expect(result).not.toHaveProperty('overview')
+    }
+  } finally { calculate.mockRestore() }
 })
 it('loads the latest live note and its image IDs together with the directory',async()=>{
   const {cookie,owner,initial}=await guest()
