@@ -56,7 +56,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
   const [startLibrary]=useState(()=>new URLSearchParams(window.location.search).get('view')==='library')
   const [home,setHome] = useState(startHome || startLibrary)
   const previousRef=useRef<{entries:Entry[];version:string;data:Summary} | undefined>(undefined)
-  const firstOverview=useRef(startHome && !startLibrary ? initialSummary : undefined)
+  const [firstOverview,setFirstOverview]=useState(startHome && !startLibrary ? initialSummary : undefined)
   const [activity,refreshHome] = useState(0)
   const [session, setSession] = useState(0)
   const [locked, setLocked] = useState(false)
@@ -475,7 +475,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
       {home && !lib.active && <div className={s.scroll}>
         {lib.feedback && <Feedback lib={lib}/>}
         {!right && notice}
-        <Overview previousRef={previousRef} firstOverview={firstOverview} entries={items} browse={()=>void browse()} view={view} setView={setView} owner={owner} ai={aiAvailable} count={items.length} version={[activity,linkVersion,items[0]?.updated,items.length].join('/')}
+        <Overview previousRef={previousRef} initial={firstOverview} consume={setFirstOverview} entries={items} browse={()=>void browse()} view={view} setView={setView} owner={owner} ai={aiAvailable} count={items.length} version={[activity,linkVersion,items[0]?.updated,items.length].join('/')}
           busy={busy} jump={jump} review={()=>assistant('复习')} create={()=>void change()} upload={pick}
           shortcuts={small && <>
             <button onClick={()=>void browse()}><Notebook/>全部笔记</button>

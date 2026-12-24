@@ -9,13 +9,15 @@ import o from './overview.module.css'
 
 const views=['知识总结','薄弱点','学习路径'] as const
 type View=typeof views[number]
-type Props = { previousRef:React.RefObject<{entries:Entry[];version:string;data:Data}|undefined>; firstOverview:React.RefObject<Data|undefined>; entries:Entry[]; browse:()=>void; view:View; setView:(value:View)=>void; shortcuts:React.ReactNode; owner:number; ai:boolean; version:string; busy:boolean; count:number; review:()=>void
+type Props = { previousRef:React.RefObject<{entries:Entry[];version:string;data:Data}|undefined>; initial?:Data; consume:(value:undefined)=>void; entries:Entry[]; browse:()=>void; view:View; setView:(value:View)=>void; shortcuts:React.ReactNode; owner:number; ai:boolean; version:string; busy:boolean; count:number; review:()=>void
   jump:(id:string,quote?:string)=>void; create:()=>void; upload:()=>void }
 const today = new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',weekday:'long',timeZone:'Asia/Shanghai'})
 const generatedTime=new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Shanghai'})
 
-export default function Overview({previousRef,firstOverview,entries,browse,view,setView,shortcuts,owner,ai,version,busy,count,review,jump,create,upload}:Props) {
-  const [data,set]=useState<Data>()
+export default function Overview({previousRef,initial,consume,entries,browse,view,setView,shortcuts,owner,ai,version,busy,count,review,jump,create,upload}:Props) {
+  // The overview supplied by the session is ready for the very first paint.
+  const firstOverview=useRef(initial)
+  const [data,set]=useState<Data|undefined>(initial)
   const [error,warn]=useState('')
   const [generating,work]=useState(false)
   const [saving,save]=useState(false)
@@ -52,13 +54,13 @@ export default function Overview({previousRef,firstOverview,entries,browse,view,
       }
       previousRef.current={entries,version,data:first}
       firstOverview.current=undefined
-      set(first)
+      consume(undefined)
       return first
     }).then(result=>{
       if (result?.covered && !result.generated && auto && !paused && !signal.aborted) void load('generate',signal)
     })
     return ()=>controller.abort()
-  },[load,auto,version,paused,entries,previousRef,firstOverview])
+  },[load,auto,version,paused,entries,previousRef,consume])
   async function mark(step:Step) {
     save(true)
     try {

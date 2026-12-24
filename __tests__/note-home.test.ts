@@ -28,8 +28,15 @@ import { diagnose, parseDigest, recommend, type Attempt } from '@/features/notes
 
 const {sql,admin}=vi.hoisted(()=>({sql:vi.fn(),admin:vi.fn(async():Promise<number|null>=>null)}))
 vi.mock('@/lib/db/_core',()=>({sql}))
-vi.mock('@/lib/auth',()=>({getAdminAccountId:admin}))
-vi.mock('@/lib/auth-rate-limit',()=>({allowAuthAttempt:async()=>true}))
+vi.mock('@/lib/auth',()=>({getAdminAccountId:async()=>null}))
+vi.mock('@/lib/authOptions',()=>({authOptions:{}}))
+vi.mock('next-auth',()=>({getServerSession:async()=>{
+  const id=await admin()
+  return id?{user:{id,role:'admin'}}:null
+}}))
+vi.mock('@/lib/auth-rate-limit',async importOriginal=>({
+  ...await importOriginal<typeof import('@/lib/auth-rate-limit')>(),allowAuthAttempt:async()=>true,
+}))
 const db=new PGlite()
 const existing=randomUUID()
 function request(cookie='',payload:object={}) {
@@ -41,6 +48,7 @@ function homeRequest(cookie='') {
   return new NextRequest(origin+'/api/admin/notes/session?home=1',{method:'POST',headers:{origin,cookie},body:'{}'})
 }
 async function guest() {
+  await db.exec('TRUNCATE auth_rate_limits')
   const response=await session(request())
   expect(response.status).toBe(200)
   const set=response.headers.get('set-cookie')!
@@ -54,8 +62,10 @@ async function guest() {
   return {owner,initial,cookie}
 }
 beforeAll(async()=>{
-  await db.exec('CREATE TABLE users(id int PRIMARY KEY); INSERT INTO users VALUES (3),(4);')
+  vi.stubEnv('AUTH_RATE_LIMIT_SECRET','isolated-note-test')
+  await db.exec("CREATE TABLE users(id int PRIMARY KEY,role text DEFAULT 'admin'); INSERT INTO users(id) VALUES (3),(4);")
   const migrate=(name:string)=>db.exec(readFileSync('supabase/migrations/'+name+'.sql','utf8'))
+  await migrate('055_auth_rate_limits')
   for(const file of ['064_study_notes','065_study_captures','066_study_learning','067_study_workspace']) await migrate(file)
   sql.mockImplementation(async(parts:TemplateStringsArray,...params:unknown[])=>{
     const q=parts.reduce((out,part,i)=>out+(i?'$'+i:'')+part,'')
@@ -67,7 +77,45 @@ beforeAll(async()=>{
   await migrate('069_study_tags')
   await migrate('070_study_recovery')
 },30000)
-afterAll(async()=>{await db.close()})
+afterAll(async()=>{vi.unstubAllEnvs();await db.close()})
+
+it('enforces both guest quotas before allocation in one statement and resets expired windows',async()=>{
+  await db.exec('TRUNCATE auth_rate_limits')
+  sql.mockClear()
+  const first=await session(homeRequest())
+  expect(first.status).toBe(200)
+  expect(sql).toHaveBeenCalledTimes(1)
+  const count=async()=>(await db.query('SELECT count(*) AS n FROM study_note_spaces')).rows[0]
+  const before=await count()
+  for(const [scope,limit] of [['note-guest.ip',12],['note-guest.account',300]] as const) {
+    await db.query('UPDATE auth_rate_limits SET hit_count=CASE WHEN scope=$1 THEN $2::int ELSE 1 END',[scope,limit])
+    const response=await session(homeRequest())
+    expect(response.status).toBe(429)
+    expect(response.headers.get('set-cookie')).toBeNull()
+    expect(await count()).toEqual(before)
+  }
+  await db.exec("UPDATE auth_rate_limits SET window_started_at=now()-interval '2 hours'")
+  expect((await session(homeRequest())).status).toBe(200)
+  expect((await db.query('SELECT hit_count FROM auth_rate_limits')).rows).toEqual([{hit_count:1},{hit_count:1}])
+})
+
+it('requires the live administrator role before registering or reading a signed account',async()=>{
+  const guestSpace=await guest()
+  await db.exec("UPDATE users SET role='user' WHERE id=4")
+  admin.mockResolvedValueOnce(4)
+  const denied=await session(homeRequest(guestSpace.cookie))
+  expect(denied.status).toBe(403)
+  expect(denied.headers.get('set-cookie')).toBeNull()
+  expect((await db.query('SELECT id FROM study_note_spaces WHERE id=4')).rows).toEqual([])
+  await db.exec("UPDATE users SET role='admin' WHERE id=4")
+  admin.mockResolvedValueOnce(4)
+  expect(await (await session(homeRequest(guestSpace.cookie))).json()).toMatchObject({owner:4,entries:[]})
+  await writeNote(4,randomUUID(),0,{...blank(),title:'仅限管理员'})
+  await db.exec("UPDATE users SET role='user' WHERE id=4")
+  admin.mockResolvedValueOnce(4)
+  expect((await session(homeRequest(guestSpace.cookie))).status).toBe(403)
+  await db.exec("UPDATE users SET role='admin' WHERE id=4")
+})
 
 it('preserves legacy notes, prefers authenticated sessions and cascades user deletion',async()=>{
   const a=await guest()
@@ -81,14 +129,37 @@ it('preserves legacy notes, prefers authenticated sessions and cascades user del
 })
 it('includes the authenticated overview only when starting on the home screen',async()=>{
   const {owner,cookie}=await guest()
+  sql.mockClear()
   const result=await session(homeRequest(cookie))
+  expect(sql).toHaveBeenCalledTimes(1)
+  expect(result.headers.get('server-timing')).toMatch(/session;dur=\d+/)
   expect(result.headers.get('cache-control')).toBe('private, no-store')
-  expect((await result.json()).overview).toEqual((await insights(owner)).overview)
+  const data=await result.json()
+  expect(data.overview).toEqual((await insights(owner)).overview)
+  expect(data).not.toHaveProperty('study')
+  for(const entry of data.entries) {
+    expect(entry).not.toHaveProperty('body')
+    expect(entry).not.toHaveProperty('quiz')
+    expect(entry).not.toHaveProperty('images')
+  }
   expect(await (await session(request(cookie))).json()).not.toHaveProperty('overview')
   const fresh=await (await session(homeRequest())).json()
   expect(fresh.owner).not.toBe(owner)
   expect(fresh.overview).toEqual((await insights(fresh.owner)).overview)
 })
+it('keeps empty libraries private and preserves custom review goals and pending captures',async()=>{
+  const a=await guest(),b=await guest()
+  await db.query('UPDATE study_notes SET deleted_at=now() WHERE user_id=$1',[a.owner])
+  await setPreferences(a.owner,{goal:21,newLimit:5,focus:'',weakFirst:true})
+  await stageImage(a.owner,randomUUID(),'private screenshot','hash')
+  const response=await session(homeRequest(a.cookie))
+  const body=await response.json()
+  expect(body).toMatchObject({owner:a.owner,entries:[],initial:null,overview:{goal:21,covered:0}})
+  expect(body.pending).toHaveLength(1)
+  expect(body.pending[0]).not.toHaveProperty('image')
+  expect((await (await session(homeRequest(b.cookie))).json()).pending).toEqual([])
+})
+
 it('keeps the directory available if overview generation fails or stalls',async()=>{
   const {cookie,initial}=await guest()
   const calculate=vi.spyOn(summaries,'insights')
@@ -112,7 +183,7 @@ it('loads the latest live note and its image IDs together with the directory',as
   const result=await session(request(cookie))
   expect(result.headers.get('cache-control')).toBe('private, no-store')
   const {entries,initial:latest}=await result.json()
-  expect(sql).toHaveBeenCalledTimes(3) // guest lookup, directory including current note, inbox
+  expect(sql).toHaveBeenCalledTimes(1) // visitor lookup, directory, latest note and inbox
   expect(entries).toHaveLength(3)
   expect(entries[0]).toMatchObject({id:initial.id,cover:image})
   expect(entries[0]).not.toHaveProperty('body')
@@ -128,7 +199,7 @@ it('keeps older priority notes and fills empty excerpts without loading every bo
   await gradeCard(owner,initial.id,cardKey(initial.quiz[0]),0,'again')
   sql.mockClear()
   const {selected}=await insights(owner)
-  const firstRead=await sql.mock.results[0].value
+  const firstRead=(await sql.mock.results[0].value)[0].notes
   expect(firstRead).toHaveLength(19)
   expect(firstRead.filter((row:{body:unknown})=>row.body)).toHaveLength(10)
   expect(selected).toHaveLength(10)
