@@ -25,13 +25,13 @@ export default async function Exam(props: Props) {
     '@context': 'https://schema.org', '@type': 'Quiz', name: item.name + '模拟练习',
     url: site + item.path, about: item.topic, inLanguage: 'zh-CN', isAccessibleForFree: true,
   }
-  return <div className={s.room}>
+  return <div className={s.room} data-practice="">
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText([trail(item), data]) }} />
     <div className={s.wrap}>
       <Link className={s.back} href="/exams"><ArrowLeft size={16} aria-hidden />考证练习室</Link>
       <header className={s.intro}>
-        <h1>{item.name}</h1>
-        <p>{item.q.length} 道免费模拟题 · {item.topic}</p>
+        <div><h1>{item.name}</h1>
+        <p>{item.q.length} 道免费模拟题 · {item.topic}</p></div>
       </header>
       <div className={s.desk}>
         <Practice key={item.id} item={item} />
