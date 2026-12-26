@@ -1,7 +1,9 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { BankBridge } from '../desk/model'
+import type { Dispatch, SetStateAction } from 'react'
+import { useEffectEvent, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Archive, ArchiveRestore, ArrowLeft, ArrowRight, ChartColumn, BookOpen, ChevronDown, Copy, Database,
   Download, Ellipsis, Eye, EyeOff, Folder, ImagePlus, List, PanelLeft, Pencil, Plus, Search, Shuffle, Check,
   Star, Trash2, Upload, X } from 'lucide-react'
@@ -37,13 +39,19 @@ function Menu({ label, icon, children }: { label: string; icon: ReactNode; child
   </details>
 }
 
-export default function QuestionBank({ owner, initial, startPractice }: {
+export default function QuestionBank({ owner, initial, startPractice, desk, update }: {
+  desk?: BankBridge
+  update?: Dispatch<SetStateAction<Question[]>>
   owner: number
   initial: Question[]
   startPractice: boolean
 }) {
-  const [items, setItems] = useState(initial)
-  const [practice, setPractice] = useState(startPractice && initial.length > 0)
+  const [localItems, setLocalItems] = useState(initial)
+  const items=update ? initial : localItems
+  const setItems=update ?? setLocalItems
+  const [started, setPractice] = useState(startPractice && initial.length > 0)
+  const practice=desk ? desk.target.view==='practice' : started
+  const active=desk?.active ?? true
   const [layout, setLayout] = useState<Layout>('split')
   const [view, setView] = useState<View>('全部')
   const [project, setProject] = useState('')
@@ -68,7 +76,7 @@ export default function QuestionBank({ owner, initial, startPractice }: {
   const reader = useRef<HTMLDivElement>(null)
   const toc = useRef<HTMLElement>(null)
   const list = layout === 'list'
-  const over = useImageInput(!practice && !form && !preview, 'q', (_, files) => {
+  const over = useImageInput(active && !practice && !form && !preview, 'q', (_, files) => {
     void run(async () => {
       const next = newForm()
       next.initial.images = await appendImages(next.initial.images, 'q', files)
@@ -126,6 +134,26 @@ export default function QuestionBank({ owner, initial, startPractice }: {
     setQuery(''); setProject(''); setCategory(''); setDate(''); setView(nextView); setLimit(50)
     select(id)
   }
+  const target=desk?.target
+  const handled=useRef<typeof target>(undefined)
+  const navigate=useEffectEvent(()=>{
+    if (!active || !target || handled.current===target) return
+    handled.current=target
+    if (target.view==='practice') { setPractice(true);return }
+    if (target.id) {
+      const archived=items.find(q=>q.id===target.id)?.archived
+      reset(archived?'已归档':target.view==='mistakes'?'错题本':'全部',target.id)
+      setLayout('split')
+    } else if (target.view==='mistakes' && view!=='错题本') reset('错题本')
+    else if (target.view==='bank' && view==='错题本') reset()
+  })
+  useEffect(()=>{
+    if(!target || !active)return
+    const frame=requestAnimationFrame(()=>navigate())
+    return ()=>cancelAnimationFrame(frame)
+  },[target,active])
+  const report=desk?.current
+  useEffect(()=>{ if(active && !practice)report?.(current?.q||'') },[active,practice,current?.q,report])
   function changeLayout(next: Layout) {
     setLayout(next)
     setDirectory(false)
@@ -146,7 +174,7 @@ export default function QuestionBank({ owner, initial, startPractice }: {
   }, [message])
   useEffect(() => {
     function keyboard(event: KeyboardEvent) {
-      if (practice || form || lightbox.current?.open || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
+      if (!active || practice || form || lightbox.current?.open || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
       if (event.target === search.current) {
         if (event.key === 'Escape') { setQuery(''); search.current?.blur() }
         if (event.key === 'Enter' && current) { select(current.id); search.current?.blur() }
@@ -180,6 +208,7 @@ export default function QuestionBank({ owner, initial, startPractice }: {
     setRevealed('')
     setOpened([])
     setPractice(true)
+    desk?.go('practice')
     setDirectory(false)
     setMessage('')
   }
@@ -225,7 +254,12 @@ export default function QuestionBank({ owner, initial, startPractice }: {
     })
   }
   function actions(t: Question) {
+    const linked=desk?.linked(t.id)
     return <>
+      {desk && <>
+        {linked && <button className={s.noteLink} onClick={()=>desk.go('notes',{id:linked.id})} title={linked.title}>查看笔记</button>}
+        <button disabled={busy} onClick={()=>desk.link(t)}>{linked?'修改关联':'关联笔记'}</button>
+      </>}
       <button disabled={busy} aria-pressed={t.fav} className={s.star} aria-label={t.fav ? '取消收藏' : '收藏题目'}
         onClick={() => mark(t, 'fav')}><Star fill={t.fav ? 'currentColor' : 'none'} /></button>
       <Menu label="更多操作" icon={<Ellipsis />}>
@@ -260,16 +294,18 @@ export default function QuestionBank({ owner, initial, startPractice }: {
   </div>
 
   return <section className={s.bank} aria-label="题屿" data-layout={practice ? 'card' : layout} data-directory={directory}>
-    {practice ? <Practice pool={items} initialProject={project} initialDate={activeDate} initialCategory={category} initialScope={view === '已归档' ? '全部' : view}
+    {(started || practice) && <div hidden={!practice}><Practice desk={desk} pool={items} initialProject={project} initialDate={activeDate} initialCategory={category} initialScope={view === '已归档' ? '全部' : view}
       record={record} zoom={zoom} leave={review => {
         setPractice(false)
-        if (startPractice) window.history.replaceState(null, '', '/study/questions')
+        if (desk) { desk.clearTask(); desk.go(review?'mistakes':'bank') }
+        else if (startPractice) window.history.replaceState(null, '', '/study/questions')
         if (review) reset('错题本')
         window.scrollTo({ top: 0, behavior: 'instant' })
-      }} /> : <>
-    <StudyHeader title="我的题库" subtitle={items.length ? `${items.length} 道题 · ${projects.length} 个项目` : '仅自己可见'}>
-      <Link href="/study" prefetch={false} className={s.back}><ArrowLeft />学习计划</Link>
-      <Link href="/study/questions/experiments" prefetch={false} className={s.back}><ChartColumn />实验结果对比</Link>
+      }} /></div>}
+    {!practice && <>
+    <StudyHeader embedded={!!desk} title="我的题库" subtitle={items.length ? `${items.length} 道题 · ${projects.length} 个项目` : '仅自己可见'}>
+      {!desk && <Link href="/study" prefetch={false} className={s.back}><ArrowLeft />学习计划</Link>}
+      {!desk && <Link href="/study/questions/experiments" prefetch={false} className={s.back}><ChartColumn />实验结果对比</Link>}
       {!!items.length && <Menu label="数据管理" icon={<Database />}>
         <button disabled={busy} onClick={() => input.current?.click()}><Upload />导入备份</button>
         <button disabled={busy || !items.length} onClick={() => run(() => download(items))}><Download />导出个人题库</button>
@@ -321,7 +357,7 @@ export default function QuestionBank({ owner, initial, startPractice }: {
     </div>
     <nav aria-label="题目筛选" className={s.tabs}>
       {(Object.keys(groups) as View[]).map(k => <button key={k} aria-pressed={view === k}
-        onClick={() => { setView(k); select() }}>{k} {groups[k].length}</button>)}
+        onClick={() => { if (k==='错题本' || view==='错题本') desk?.go(k==='错题本'?'mistakes':'bank'); setView(k); select() }}>{k} {groups[k].length}</button>)}
       {list && <button onClick={() => setOpened(expandAll ? [] : results.map(t => t.id))}>{expandAll ? '全部收起' : '全部展开'}</button>}
       {layout === 'split' && <button aria-label="题目目录" aria-expanded={directory} onClick={() => { setDirectory(!directory); setRevealed('') }}><List />目录</button>}
     </nav>

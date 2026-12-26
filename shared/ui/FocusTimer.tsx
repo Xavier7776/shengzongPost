@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { ArrowDownRight, Maximize2, Pause, Play, RotateCcw, Timer } from 'lucide-react'
 import s from './focusTimer.module.css'
 
@@ -23,7 +23,7 @@ function remaining(clock: Clock) {
   return clock.end ? Math.max(0, Math.ceil((clock.end - Date.now()) / 1000)) : clock.seconds
 }
 
-export default function FocusTimer({ compact = false }: { compact?: boolean }) {
+export default function FocusTimer({ compact = false, ref }: { compact?: boolean; ref?: Ref<{ show: () => void }> }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [clock, setClock] = useState(() => fresh())
   const [seconds, setSeconds] = useState(clock.seconds)
@@ -33,16 +33,21 @@ export default function FocusTimer({ compact = false }: { compact?: boolean }) {
   }
   function update(next: Clock) {
     display(next)
-    try { localStorage.setItem(key, JSON.stringify(next)) } catch { /* Keep counting in memory. */ }
+    try {
+      localStorage.setItem(key, JSON.stringify(next))
+      window.dispatchEvent(new Event(key))
+    } catch { /* Keep counting in memory. */ }
   }
   useEffect(() => {
     const restore = () => display(readClock())
     const sync = (event: StorageEvent) => { if (!event.key || event.key === key) restore() }
     restore()
     window.addEventListener('storage', sync)
+    window.addEventListener(key, restore)
     window.addEventListener('pageshow', restore)
     return () => {
       window.removeEventListener('storage', sync)
+      window.removeEventListener(key, restore)
       window.removeEventListener('pageshow', restore)
     }
   }, [])
@@ -61,6 +66,7 @@ export default function FocusTimer({ compact = false }: { compact?: boolean }) {
   const time = [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':')
   const label = !seconds ? '再来一轮' : seconds < clock.minutes * 60 ? '继续专注' : '开始专注'
   const show = () => dialog.current?.showModal()
+  useImperativeHandle(ref, () => ({ show }))
   function toggle() {
     const left = remaining(clock)
     update(running ? { ...clock, end: 0, seconds: left }

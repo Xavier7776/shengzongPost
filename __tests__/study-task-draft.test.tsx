@@ -5,7 +5,7 @@ import { defaultPlan } from '@/features/study-plan/model'
 
 it('keeps unfinished fields with their task and date until explicitly cancelled', () => {
   const today = '2026-11-23'
-  render(<StudyWorkspace today={today} initialPlan={{ snapshot: defaultPlan(today), revision: 0 }}
+  render(<StudyWorkspace owner={7} bank={[]} start="plan" today={today} initialPlan={{ snapshot: defaultPlan(today), revision: 0 }}
     initialRecords={[]} loadFailed={false} aiAvailable={false} embeddedGuide={null} nightlyReview={null} />)
   const tasks = () => screen.getAllByRole('button', { name: /^记录 / })
   const editor = () => within(screen.getByRole('form', { name: '新增记录' }))

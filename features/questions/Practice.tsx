@@ -1,3 +1,5 @@
+import type { BankBridge } from '../desk/model'
+import { related } from '../desk/model'
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, Check, Eye, RotateCcw, Shuffle, X } from 'lucide-react'
 import StudyHeader from '@/features/study-plan/StudyHeader'
@@ -11,6 +13,7 @@ import QuestionText from './QuestionText'
 import s from './bank.module.css'
 
 type Props = {
+  desk?: BankBridge
   pool: Question[]
   initialProject: string
   initialDate?: string
@@ -21,9 +24,9 @@ type Props = {
   zoom: (src: string) => void
 }
 type Miss = { item: Question; state: 'pending' | 'saved' | 'failed'; error?: string }
-type Round = { deck: Question[]; index: number; missed: Miss[] }
+type Round = { taskId?:string; deck: Question[]; index: number; missed: Miss[] }
 
-export default function Practice({ pool, initialProject, initialDate = '', initialCategory = '', initialScope, record, leave, zoom }: Props) {
+export default function Practice({ desk, pool, initialProject, initialDate = '', initialCategory = '', initialScope, record, leave, zoom }: Props) {
   const [project, setProject] = useState(initialProject)
   const [date, setDate] = useState(initialDate)
   const [category, setCategory] = useState(initialCategory)
@@ -40,7 +43,13 @@ export default function Practice({ pool, initialProject, initialDate = '', initi
   const available = useMemo(() => candidates(pool, project, scope).filter(t =>
     (!date || date === defenseDate(t)) && (!category || t.c === category)
   ), [pool, project, scope, date, category])
-  const current = round?.deck[round.index]
+  const task = desk?.task
+  const matches = useMemo(()=>task ? related(available,task) : available,[task,available])
+  const drawn = round?.deck[round.index]
+  const current = drawn && (pool.find(q=>q.id===drawn.id && q.revision>drawn.revision) ?? drawn)
+  const report=desk?.current
+  useEffect(()=>{ if(desk?.active && desk.target.view==='practice')report?.(current?.q || task?.title || '') },
+    [desk?.active,desk?.target.view,report,current?.q,task?.title])
   const count = round?.deck.length ?? 0
   const wrong = round?.missed.length ?? 0
 
@@ -59,7 +68,7 @@ export default function Practice({ pool, initialProject, initialDate = '', initi
   }, [unsaved])
 
   function start(retry?: Question[]) {
-    setRound({ deck: retry ? draw(retry, 0) : draw(available, limit), index: 0, missed: [] })
+    setRound({ taskId:task?.id, deck: retry ? draw(retry, 0) : draw(matches, limit), index: 0, missed: [] })
     setRevealed(false)
     window.scrollTo({ top: 0, behavior: 'instant' })
   }
@@ -88,16 +97,22 @@ export default function Practice({ pool, initialProject, initialDate = '', initi
       missed: correct ? prev.missed : [...prev.missed, { item: current, state: 'pending' }],
     })
     window.scrollTo({ top: 0, behavior: 'instant' })
+    desk?.grade(correct)
     if (!correct) void sync(current)
   }
 
   return <>
-    <StudyHeader title="刷题模式" subtitle={round ? (project || '全部项目') + ' · ' + scope + ' · ' + count + ' 道题' : '按项目随机抽题，每轮不重复，已归档题目除外。'}>
+    <StudyHeader embedded={!!desk} title="刷题模式" subtitle={round ? (project || '全部项目') + ' · ' + scope + ' · ' + count + ' 道题' : '按项目随机抽题，每轮不重复，已归档题目除外。'}>
       <button disabled={pending} onClick={() => {
         if (!unsaved || window.confirm('有错题尚未保存，仍要返回题库吗？')) leave(false)
       }}><ArrowLeft />返回题库</button>
     </StudyHeader>
     <div className="mx-auto mt-6 max-w-3xl">
+      {task && round && task.id!==round.taskId && <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-3">
+        <p>正在保留上一轮进度。要改练「{task.title}」吗？</p>
+        <button onClick={desk?.clearTask}>继续上一轮</button>
+        <button disabled={unsaved} onClick={()=>{setRound(undefined);setProject('');setCategory('');setDate('');setScope('全部')}}>结束本轮并切换任务</button>
+      </div>}
       {!round ? <div className={s.reader}>
         <div className="grid gap-5 py-6 font-semibold text-slate-700 sm:grid-cols-2">
           <label className="min-w-0 sm:col-span-2">练习项目
@@ -108,7 +123,7 @@ export default function Practice({ pool, initialProject, initialDate = '', initi
               {projects.map(name => <option key={name}>{name}</option>)}
             </select>
           </label>
-          {(showDates || category) && <>
+          {(showDates || category || (desk && categories.length > 0)) && <>
             <label>题目分类
               <select className={control + ' mt-2 font-normal'} value={category} onChange={e => setCategory(e.target.value)}>
                 <option value="">全部分类</option>
@@ -135,10 +150,12 @@ export default function Practice({ pool, initialProject, initialDate = '', initi
           </label>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 py-5">
-          <p role="status" className="text-slate-600">{available.length
-            ? '本轮随机抽取 ' + Math.min(limit || available.length, available.length) + ' 道题'
+          {task && <p className="w-full text-slate-600">{task.title} · 匹配 {matches.length} 题
+            <button onClick={desk?.clearTask}>不限任务</button></p>}
+          <p role="status" className="text-slate-600">{matches.length
+            ? '本轮随机抽取 ' + Math.min(limit || matches.length, matches.length) + ' 道题'
             : '暂无可练习题目，请调整范围或项目。'}</p>
-          <button data-primary className={primary} disabled={!available.length} onClick={() => start()}><Shuffle />开始刷题</button>
+          <button data-primary className={primary} disabled={!matches.length} onClick={() => start()}><Shuffle />开始刷题</button>
         </div>
       </div> : current ? <>
         <div className="mb-2 flex justify-between font-semibold tabular-nums text-slate-600" role="status">
@@ -155,6 +172,9 @@ export default function Practice({ pool, initialProject, initialDate = '', initi
           </div>
           <Pictures item={current} side="q" zoom={zoom} />
           {revealed ? <div className={s.answer}>
+            {desk && (desk.linked(current.id)
+              ? <button onClick={()=>desk.go('notes',{id:desk.linked(current.id)?.id})}>查看笔记</button>
+              : <button onClick={()=>desk.link(current)}>关联笔记</button>)}
             <h3 className="my-2 text-base font-bold text-slate-900">参考答案</h3>
             <AnswerBody item={current} zoom={zoom} />
             <p className="mt-5 !text-sm text-slate-500">对照答案自评，答错会自动记入错题本。</p>
