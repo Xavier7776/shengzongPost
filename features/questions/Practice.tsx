@@ -47,9 +47,6 @@ export default function Practice({ desk, pool, initialProject, initialDate = '',
   const matches = useMemo(()=>task ? related(available,task) : available,[task,available])
   const drawn = round?.deck[round.index]
   const current = drawn && (pool.find(q=>q.id===drawn.id && q.revision>drawn.revision) ?? drawn)
-  const report=desk?.current
-  useEffect(()=>{ if(desk?.active && desk.target.view==='practice')report?.(current?.q || task?.title || '') },
-    [desk?.active,desk?.target.view,report,current?.q,task?.title])
   const count = round?.deck.length ?? 0
   const wrong = round?.missed.length ?? 0
 
@@ -102,10 +99,10 @@ export default function Practice({ desk, pool, initialProject, initialDate = '',
   }
 
   return <>
-    <StudyHeader embedded={!!desk} title="刷题模式" subtitle={round ? (project || '全部项目') + ' · ' + scope + ' · ' + count + ' 道题' : '按项目随机抽题，每轮不重复，已归档题目除外。'}>
+    <StudyHeader embedded={!!desk} title="刷题模式" subtitle={desk?.summary ?? (round ? (project || '全部项目') + ' · ' + scope + ' · ' + count + ' 道题' : '按项目随机抽题，每轮不重复，已归档题目除外。')}>
       <button disabled={pending} onClick={() => {
         if (!unsaved || window.confirm('有错题尚未保存，仍要返回题库吗？')) leave(false)
-      }}><ArrowLeft />返回题库</button>
+      }}><ArrowLeft />{desk && !round?'管理题库':'返回题库'}</button>
     </StudyHeader>
     <div className="mx-auto mt-6 max-w-3xl">
       {task && round && task.id!==round.taskId && <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-3">

@@ -380,27 +380,15 @@ export default function Notes({ desk, owner, entries, initial, aiAvailable, pend
   const right = small ? panel === 'right' : !foldRight
   const closePanel = () => setPanel(null)
   const disabled = small && !!panel
-  const learning = { owner, book, available:aiAvailable, busy, jump, onActivity:()=>{refreshHome(v=>v+1);desk?.refresh()} }
+  const learning = { owner, book, available:aiAvailable, busy, jump, onActivity:()=>{refreshHome(v=>v+1)} }
   const target=desk?.target
   const report=desk?.setEntries
-  const currentId=desk?.current
   useEffect(()=>{ report?.(items) },[items,report])
-  useEffect(()=>{ currentId?.(home || graph ? '' : note.id) },[note.id,home,graph,currentId])
   const handled=useRef<typeof target>(undefined)
   const navigate=useEffectEvent(async()=>{
     if(!target || handled.current===target || busy || !active)return
     handled.current=target
-    if(target.view==='graph') { await openGraph(); return }
-    if(target.view==='path')setFoldRight(true)
-    setGraph(false)
-    if(target.view==='capture') { assistant('截图'); return }
-    if(target.view==='path' || target.action==='overview') {
-      setView(target.view==='path'?'学习路径':'知识总结')
-      await overview()
-    } else if(target.action==='library') await browse()
-    else if(target.action==='create') await change()
-    else if(target.action==='review') assistant('复习')
-    else if(target.id) jump(target.id,target.quote)
+    if(target.id)jump(target.id)
     else {
       closePanel()
       setFoldRight(true)
@@ -448,7 +436,7 @@ export default function Notes({ desk, owner, entries, initial, aiAvailable, pend
       <button className={s.primary} disabled={busy} onClick={() => void change()} title={filter?'新建到「'+filter+'」':'新建笔记'}><Plus />新建笔记</button>
       <button className={s.search} onClick={()=>void browse('',true)} disabled={busy}><Search />全文搜索<kbd>/</kbd></button>
       <div className={s.index}>
-        <button disabled={busy} aria-current={!graph && home && !lib.active} onClick={()=>void overview()}><BookOpen/>学习主页</button>
+        {!desk && <button disabled={busy} aria-current={!graph && home && !lib.active} onClick={()=>void overview()}><BookOpen/>学习主页</button>}
         {!desk && <button onClick={()=>assistant('截图')}><ImagePlus/>截图整理{capture.pending.length>0 && <small>{capture.pending.length}</small>}</button>}
         <button disabled={busy} onClick={()=>openFormat()}><ClipboardPenLine/>AI 文字排版</button>
         <button onClick={()=>assistant('问答')}><MessageSquare/>AI 问答</button>
@@ -487,8 +475,8 @@ export default function Notes({ desk, owner, entries, initial, aiAvailable, pend
         toggleLeft={toggleLeft} toggleRight={toggleRight} close={closeGraph} onLinksChanged={()=>refreshLinks(n=>n+1)}/></Suspense>}
       <div className={s.meta} data-list={lib.active}>
         <button className={s.openLeft} title="笔记目录" onClick={toggleLeft}><PanelLeft /></button>
-        {(!home || lib.active) && <button title={!home && backToLibrary.current?'返回笔记列表':'返回学习主页'} className={s.returnHome} disabled={busy}
-          onClick={()=>void (!home && backToLibrary.current?browse(filter,false,true):overview())}><ArrowLeft/></button>}
+        {(!home || (!desk && lib.active)) && <button title={!home && (desk || backToLibrary.current)?'返回笔记列表':'返回学习主页'} className={s.returnHome} disabled={busy}
+          onClick={()=>void (!home && (desk || backToLibrary.current)?browse(filter,false,true):overview())}><ArrowLeft/></button>}
         {home ? <>
           <b>{lib.active?'笔记管理':'学习主页'}</b>
           {small && lib.active && <div className={s.recoverNav}>
@@ -523,7 +511,7 @@ export default function Notes({ desk, owner, entries, initial, aiAvailable, pend
         <Library currentId={highlighted} showCreate={small || !left} browse={folder=>void browse(folder)} lib={lib} entries={items} owner={owner} folder={filter} open={jump} busy={busy}
           reset={()=>{setFilter('');lib.clear()}} create={()=>void change()} drop={()=>void drop(filter)}/>
       </div>}
-      {home && !lib.active && <div className={s.scroll} data-overview="">
+      {!desk && home && !lib.active && <div className={s.scroll} data-overview="">
         {lib.feedback && <Feedback lib={lib}/>}
         {!right && notice}
         <Overview previousRef={previousRef} initial={firstOverview} consume={setFirstOverview} entries={items} browse={()=>void browse()} view={view} setView={setView} owner={owner} ai={aiAvailable} count={items.length} version={[activity,linkVersion,items[0]?.updated,items.length].join('/')}
@@ -531,7 +519,6 @@ export default function Notes({ desk, owner, entries, initial, aiAvailable, pend
           shortcuts={small && <>
             <button onClick={()=>void browse()}><Notebook/>全部笔记</button>
             <button onClick={()=>assistant('截图')}><ImagePlus/>截图</button>
-            {desk && <button disabled={busy || !note.id} onClick={()=>void toBank()}><Notebook/>转为题目</button>}
             <button disabled={busy} onClick={()=>openFormat()}><ClipboardPenLine/>文字排版</button>
             <button disabled={busy} onClick={()=>void openGraph()}><Network/>知识图谱</button>
             <button onClick={()=>assistant('问答')}><MessageSquare/>AI 问答</button>

@@ -89,7 +89,6 @@ const nextConfig = {
   },
   async redirects() {
     return [
-      { source: '/study/questions/experiments', destination: '/study?view=experiments', permanent: false },
       { source: '/study/questions', destination: '/study?view=bank', permanent: false },
     ]
   },

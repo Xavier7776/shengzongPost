@@ -152,8 +152,6 @@ export default function QuestionBank({ owner, initial, startPractice, desk, upda
     const frame=requestAnimationFrame(()=>navigate())
     return ()=>cancelAnimationFrame(frame)
   },[target,active])
-  const report=desk?.current
-  useEffect(()=>{ if(active && !practice)report?.(current?.q||'') },[active,practice,current?.q,report])
   function changeLayout(next: Layout) {
     setLayout(next)
     setDirectory(false)
@@ -303,7 +301,7 @@ export default function QuestionBank({ owner, initial, startPractice, desk, upda
         window.scrollTo({ top: 0, behavior: 'instant' })
       }} /></div>}
     {!practice && <>
-    <StudyHeader embedded={!!desk} title="我的题库" subtitle={items.length ? `${items.length} 道题 · ${projects.length} 个项目` : '仅自己可见'}>
+    <StudyHeader embedded={!!desk} title="我的题库" subtitle={desk?.summary ?? (items.length ? `${items.length} 道题 · ${projects.length} 个项目` : '仅自己可见')}>
       {!desk && <Link href="/study" prefetch={false} className={s.back}><ArrowLeft />学习计划</Link>}
       {!desk && <Link href="/study/questions/experiments" prefetch={false} className={s.back}><ChartColumn />实验结果对比</Link>}
       {!!items.length && <Menu label="数据管理" icon={<Database />}>

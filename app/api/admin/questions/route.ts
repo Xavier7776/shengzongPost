@@ -3,7 +3,7 @@ import { getAdminAccountId } from '@/lib/auth'
 import { deleteQuestion, markQuestion, questionImage, questionImages, saveQuestion, updateMistakes } from '@/lib/db/private-questions'
 import { withWriteGuard } from '@/lib/security/write-guard'
 import { logFailure } from '@/lib/security/log'
-import { isRecord, maxImages, parseDraft, validId } from '@/features/questions/model'
+import { experimentProject, isRecord, maxImages, parseDraft, validId } from '@/features/questions/model'
 
 export const dynamic = 'force-dynamic'
 const headers = { 'Cache-Control': 'private, no-store' }
@@ -67,7 +67,10 @@ export const POST = withWriteGuard(async request => {
     for (const image of [...draft.images.q, ...draft.images.a]) {
       if (!await validImage(image)) return invalid()
     }
-    next = await saveQuestion(owner, id, revision, draft)
+    if (data.noteId !== undefined) {
+      if (revision !== 0 || !validId(data.noteId) || draft.project === experimentProject) return invalid()
+      next = await saveQuestion(owner, id, 0, draft, data.noteId)
+    } else next = await saveQuestion(owner, id, revision, draft)
   } else if (type === 'mark' && typeof fav === 'boolean' && typeof archived === 'boolean') {
     next = await markQuestion(owner, id, revision, fav, archived)
   } else if (type === 'mistake' || type === 'mastered') {

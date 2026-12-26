@@ -33,9 +33,21 @@ export async function questionImage(owner: number, id: string, revision: number,
   return row?.image ?? null
 }
 
-export async function saveQuestion(owner: number, id: string, revision: number, item: Draft) {
+export async function saveQuestion(owner: number, id: string, revision: number, item: Draft, noteId?: string) {
   const { q, a, c, project, fav, archived, mistakes, images } = item
   const json = JSON.stringify(images)
+  if (revision === 0 && noteId) {
+    const [created] = await sql`WITH added AS (
+      INSERT INTO private_questions (user_id, id, q, a, c, project, fav, archived, mistakes, images)
+      SELECT n.user_id, ${id}, ${q}, ${a}, ${c}, ${project}, ${fav}, ${archived}, ${mistakes}, ${json}::jsonb
+      FROM study_live_notes n WHERE n.user_id=${owner} AND n.id=${noteId}
+      ON CONFLICT DO NOTHING RETURNING user_id, id, revision
+    ), linked AS (
+      INSERT INTO study_question_notes(user_id,question_id,note_id)
+      SELECT user_id,id,${noteId} FROM added
+    ) SELECT revision FROM added`
+    return created?.revision
+  }
   const rows = revision === 0
     ? await sql`INSERT INTO private_questions (user_id, id, q, a, c, project, fav, archived, mistakes, images)
       VALUES (${owner}, ${id}, ${q}, ${a}, ${c}, ${project}, ${fav}, ${archived}, ${mistakes}, ${json}::jsonb)
