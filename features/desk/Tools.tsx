@@ -6,16 +6,16 @@ import { parseDraft, type Question } from '../questions/model'
 import { save } from '../questions/client'
 import s from './desk.module.css'
 
-export function Dialog({title,children,close,locked=false}:{
-  title:string; children:ReactNode; close:()=>void; locked?:boolean
+export function Dialog({title,children,close,locked=false,focusInput=true}:{
+  title:string; children:ReactNode; close:()=>void; locked?:boolean;focusInput?:boolean
 }) {
   const ref=useRef<HTMLDialogElement>(null)
   useEffect(()=>{
     const modal=ref.current!
     modal.showModal()
-    modal.querySelector<HTMLElement>('input,textarea')?.focus()
+    if(focusInput)modal.querySelector<HTMLElement>('input,textarea')?.focus()
     return ()=>modal.close()
-  },[])
+  },[focusInput])
   return <dialog className={s.dialog} ref={ref} aria-label={title}
     onCancel={e=>{e.preventDefault();if(!locked)close()}}>
     <header><h2>{title}</h2><button disabled={locked} aria-label="关闭" onClick={close}><X/></button></header>

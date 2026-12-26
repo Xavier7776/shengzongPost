@@ -178,7 +178,7 @@ export default function StudyWorkspace({ owner, bank, start, initialPlan, initia
 
   const disabled = busy || unavailable
   const preparing = recordDraft && recordDraft.planDate === date
-  return <LearningDesk owner={owner} bank={bank} start={start} today={today} tasks={practice=><>
+  return <LearningDesk records={recordList} owner={owner} bank={bank} start={start} today={today} tasks={practice=><>
     <p role="status" className={notice ? 'mt-3 text-sm font-medium text-blue-800' : 'sr-only'}>{notice}</p>
     {error && <div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2">
       <p role="alert" className="flex-1 text-sm text-red-800">{error}</p>

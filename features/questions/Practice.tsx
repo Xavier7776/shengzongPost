@@ -14,6 +14,8 @@ import s from './bank.module.css'
 
 type Props = {
   desk?: BankBridge
+  initialDeck?: Question[]
+  initialLimit?: number
   pool: Question[]
   initialProject: string
   initialDate?: string
@@ -26,7 +28,7 @@ type Props = {
 type Miss = { item: Question; state: 'pending' | 'saved' | 'failed'; error?: string }
 type Round = { taskId?:string; deck: Question[]; index: number; missed: Miss[] }
 
-export default function Practice({ desk, pool, initialProject, initialDate = '', initialCategory = '', initialScope, record, leave, zoom }: Props) {
+export default function Practice({ desk, initialDeck, initialLimit=0, pool, initialProject, initialDate = '', initialCategory = '', initialScope, record, leave, zoom }: Props) {
   const [project, setProject] = useState(initialProject)
   const [date, setDate] = useState(initialDate)
   const [category, setCategory] = useState(initialCategory)
@@ -36,8 +38,9 @@ export default function Practice({ desk, pool, initialProject, initialDate = '',
     .filter(t => !project || (t.project || '未分项目') === project)
     .map(t => t.c))), [pool, project])
   const [scope, setScope] = useState(initialScope)
-  const [limit, setLimit] = useState(0)
-  const [round, setRound] = useState<Round>()
+  const [limit, setLimit] = useState(initialLimit)
+  const [round, setRound] = useState<Round|undefined>(()=>desk && initialDeck?.length?
+    {deck:initialLimit?initialDeck.slice(0,initialLimit):initialDeck,index:0,missed:[],taskId:desk.task?.id}:undefined)
   const [revealed, setRevealed] = useState(false)
   const projects = useMemo(() => Array.from(new Set(pool.map(t => t.project || '未分项目'))), [pool])
   const available = useMemo(() => candidates(pool, project, scope).filter(t =>
@@ -45,6 +48,12 @@ export default function Practice({ desk, pool, initialProject, initialDate = '',
   ), [pool, project, scope, date, category])
   const task = desk?.task
   const matches = useMemo(()=>task ? related(available,task) : available,[task,available])
+  const embedded=!!desk
+  const nextPool=useMemo(()=>{
+    if(!embedded || !initialDeck?.length)return matches
+    const ids=new Set(initialDeck.map(q=>q.id))
+    return pool.filter(q=>ids.has(q.id) && !q.archived)
+  },[embedded,initialDeck,matches,pool])
   const drawn = round?.deck[round.index]
   const current = drawn && (pool.find(q=>q.id===drawn.id && q.revision>drawn.revision) ?? drawn)
   const count = round?.deck.length ?? 0
@@ -65,7 +74,7 @@ export default function Practice({ desk, pool, initialProject, initialDate = '',
   }, [unsaved])
 
   function start(retry?: Question[]) {
-    setRound({ taskId:task?.id, deck: retry ? draw(retry, 0) : draw(matches, limit), index: 0, missed: [] })
+    setRound({ taskId:task?.id, deck: retry ? draw(retry, 0) : draw(nextPool, limit), index: 0, missed: [] })
     setRevealed(false)
     window.scrollTo({ top: 0, behavior: 'instant' })
   }
@@ -102,13 +111,13 @@ export default function Practice({ desk, pool, initialProject, initialDate = '',
     <StudyHeader embedded={!!desk} title="刷题模式" subtitle={desk?.summary ?? (round ? (project || '全部项目') + ' · ' + scope + ' · ' + count + ' 道题' : '按项目随机抽题，每轮不重复，已归档题目除外。')}>
       <button disabled={pending} onClick={() => {
         if (!unsaved || window.confirm('有错题尚未保存，仍要返回题库吗？')) leave(false)
-      }}><ArrowLeft />{desk && !round?'管理题库':'返回题库'}</button>
+      }}><ArrowLeft />{desk?'结束练习':'返回题库'}</button>
     </StudyHeader>
-    <div className="mx-auto mt-6 max-w-3xl">
+    <div className={desk?s.practiceBody:"mx-auto mt-6 max-w-3xl"}>
       {task && round && task.id!==round.taskId && <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-3">
         <p>正在保留上一轮进度。要改练「{task.title}」吗？</p>
         <button onClick={desk?.clearTask}>继续上一轮</button>
-        <button disabled={unsaved} onClick={()=>{setRound(undefined);setProject('');setCategory('');setDate('');setScope('全部')}}>结束本轮并切换任务</button>
+        <button disabled={unsaved} onClick={()=>{leave(false)}}>结束本轮并切换任务</button>
       </div>}
       {!round ? <div className={s.reader}>
         <div className="grid gap-5 py-6 font-semibold text-slate-700 sm:grid-cols-2">
@@ -188,8 +197,8 @@ export default function Practice({ desk, pool, initialProject, initialDate = '',
         {!!wrong && !unsaved && <p className="mt-2 text-slate-600">本轮答错的题目已记入错题本。</p>}
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           {!!wrong && <button disabled={unsaved} data-primary className={primary} onClick={() => start(round.missed.map(m => m.item))}><RotateCcw />重练本轮错题</button>}
-          <button disabled={unsaved} data-primary className={wrong ? button : primary} onClick={() => start()}><Shuffle />再来一轮</button>
-          <button disabled={unsaved} onClick={() => setRound(undefined)}>调整范围</button>
+          <button disabled={unsaved || !nextPool.length} data-primary className={wrong ? button : primary} onClick={() => start()}><Shuffle />再来一轮</button>
+          {!desk && <button disabled={unsaved} onClick={() => setRound(undefined)}>调整范围</button>}
           {!!wrong && <button disabled={unsaved} onClick={() => leave(true)}>查看错题本</button>}
         </div>
       </div>}

@@ -15,16 +15,31 @@ body:has(.shell)::before {display:none}
 .bar a {justify-self:end;color:var(--muted);font-size:13px}
 .bar button:hover,.bar a:hover,.bar [aria-current=page],.text {color:var(--accent)}
 .bar [aria-current=page]::after {content:'';position:absolute;inset:auto 3px -1px;height:3px;border-radius:3px;background:var(--accent)}
-.content {max-width:1250px;margin:auto;padding:28px 24px 68px}
-.content[data-view=home] {max-width:908px;padding-top:clamp(26px,6vh,72px)}
-.content[data-view=notes] {max-width:none;padding:0}
-.notesFrame {height:calc(100dvh - var(--top))}
+.content {max-width:908px;margin:auto;--offset:clamp(26px,6vh,72px);padding:var(--offset) 24px 36px}
+.content[data-view=notes] {padding-bottom:0}
+.notesFrame {height:calc(100dvh - var(--top) - var(--offset) - 20px);min-height:340px}
+.utilities {justify-self:end;display:flex;align-items:center;gap:22px}
+.bar .utilities button {font-size:13px;font-weight:400;padding:8px 0;display:flex}
+.history {overflow-wrap:anywhere}
+.history h3 {font-size:13px;font-weight:600;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between}
+.history section {padding:15px 0;border-top:1px solid var(--line)}
+.history summary {cursor:pointer;color:#166ca7;font-size:13px;padding:8px 0}
+.history section button,.log {display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 0;font-weight:550}
+.log {align-items:flex-start}
+.log svg {margin-top:3px}
+.log small {display:block;font-size:12px;color:var(--muted);font-weight:400}
+.history section button span {flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.history section button:hover,.history section svg {color:var(--accent)}
+.history section p {padding:4px 0;font-weight:400}
+.switches {display:flex;gap:6px;background:#f3f6fa;border-radius:9px;padding:4px;margin-bottom:12px}
+.switches button {flex:1;padding:6px;border-radius:6px;color:var(--muted)}
+.switches [aria-pressed=true] {background:white;box-shadow:0 1px 3px #192c4014;color:var(--accent);font-weight:600}
 .tasks>section {border-radius:16px;box-shadow:0 4px 24px #273e5705}
 .tasks>section>header {align-items:center;padding:26px 30px}
 .tasks>section>ol {padding-inline:30px}
 .tasks>section>ol>li {padding-block:20px}
 .tasks>p:not(:empty),.tasks>div {margin:0 0 15px}
-.stats {color:var(--muted);margin:0 0 14px;font-variant-numeric:tabular-nums}
+.stats {color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
 .stats strong {color:var(--ink)}
 .stats small {margin-left:12px}
 .dialog header {justify-content:space-between}
@@ -52,9 +67,15 @@ body:has(.dialog[open]) {overflow:hidden}
 @media(max-width:680px){
   .shell {--top:54px}
   .bar {padding:0 13px}
-  .brand span,.bar a span {display:none}
+  .brand span,.utilities span {display:none}
+  .utilities {gap:0}
+  .bar .utilities :is(button,a) {width:34px;min-height:40px;justify-content:center}
+  .bar {padding-right:5px}
+  .bar .utilities svg {display:block}
+  .content {--offset:16px}
+  .notesFrame {height:calc(100dvh - var(--top) - 30px)}
   .brand svg {width:28px;height:28px}
-  .bar a {padding:9px 0 9px 8px}
+  .bar a {padding:9px 0}
   .bar nav {gap:12px}
   .bar button {font-size:14px;gap:5px;padding:0 5px}
   .bar button svg {width:15px;height:15px}
@@ -65,4 +86,4 @@ body:has(.dialog[open]) {overflow:hidden}
   .tasks>section>header>div:first-child {flex-basis:100%}
   .dialog {padding:14px}
 }
-@media(max-width:370px){.bar button svg {display:none}}
+@media(max-width:400px){.bar nav button svg {display:none}.bar nav {gap:6px}}

@@ -54,3 +54,9 @@ export async function linkedQuestions(owner:number, ids:string[]):Promise<Questi
     ORDER BY q.created_at DESC`
   return rows as Question[]
 }
+
+export async function practiceHistory(owner:number){
+  const rows=await sql`SELECT study_date::text AS day, sum(attempts)::float8 AS count, sum(correct)::float8 AS correct
+    FROM study_practice_events WHERE user_id=${owner} GROUP BY study_date ORDER BY study_date DESC`
+  return rows.map(row=>({day:String(row.day),count:Number(row.count),correct:Number(row.correct)}))
+}

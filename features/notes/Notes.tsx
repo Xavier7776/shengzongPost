@@ -1,6 +1,7 @@
 'use client'
 
 import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import More from '../desk/More'
 import type { NotesBridge } from '../desk/model'
 import type { Editor } from '@tiptap/react'
 import { Pencil, Mountain, ClipboardPenLine, ArrowLeft, Check, ChevronDown, ChevronsLeft, Clock3, Cloud, Download, FileText, Folder, MessageSquare, BookOpen, PanelRight, ArrowUpRight,
@@ -63,7 +64,8 @@ export default function Notes({ desk, owner, entries, initial, aiAvailable, pend
   const [activity,refreshHome] = useState(0)
   const [session, setSession] = useState(0)
   const [locked, setLocked] = useState(false)
-  const small = useMediaQuery('(max-width: 960px)')
+  const narrow = useMediaQuery('(max-width: 960px)')
+  const small = !!desk || narrow
   const [graph,setGraph] = useState(false)
   const graphButton=useRef<HTMLButtonElement>(null)
   async function openGraph() {
@@ -429,18 +431,22 @@ export default function Notes({ desk, owner, entries, initial, aiAvailable, pend
       else if(graph) closeGraph()
       else if(!small) setFoldRight(true)
     }}>
-    {disabled && <button className={s.backdrop} aria-label="关闭侧栏" onClick={closePanel} />}
+    {disabled && <button autoFocus className={s.backdrop} aria-label="关闭侧栏" onClick={closePanel} />}
     <aside className={s.side} aria-label="笔记目录">
       <header>{desk?<strong>笔记目录</strong>:<button className={s.brand} disabled={busy} onClick={()=>void overview()} aria-label="知屿，返回学习主页"><Mountain/>知屿</button>}
         <button title="收起目录" onClick={toggleLeft}><ChevronsLeft /></button></header>
-      <button className={s.primary} disabled={busy} onClick={() => void change()} title={filter?'新建到「'+filter+'」':'新建笔记'}><Plus />新建笔记</button>
-      <button className={s.search} onClick={()=>void browse('',true)} disabled={busy}><Search />全文搜索<kbd>/</kbd></button>
+      {!desk && <>
+        <button className={s.primary} disabled={busy} onClick={() => void change()} title={filter?'新建到「'+filter+'」':'新建笔记'}><Plus />新建笔记</button>
+        <button className={s.search} onClick={()=>void browse('',true)} disabled={busy}><Search />全文搜索<kbd>/</kbd></button>
+      </>}
       <div className={s.index}>
-        {!desk && <button disabled={busy} aria-current={!graph && home && !lib.active} onClick={()=>void overview()}><BookOpen/>学习主页</button>}
-        {!desk && <button onClick={()=>assistant('截图')}><ImagePlus/>截图整理{capture.pending.length>0 && <small>{capture.pending.length}</small>}</button>}
-        <button disabled={busy} onClick={()=>openFormat()}><ClipboardPenLine/>AI 文字排版</button>
-        <button onClick={()=>assistant('问答')}><MessageSquare/>AI 问答</button>
-        {!desk && <button ref={graphButton} disabled={busy} aria-current={graph} onClick={()=>void openGraph()}><Network/>知识图谱</button>}
+        {!desk && <>
+          <button disabled={busy} aria-current={!graph && home && !lib.active} onClick={()=>void overview()}><BookOpen/>学习主页</button>
+          <button onClick={()=>assistant('截图')}><ImagePlus/>截图整理{capture.pending.length>0 && <small>{capture.pending.length}</small>}</button>
+          <button disabled={busy} onClick={()=>openFormat()}><ClipboardPenLine/>AI 文字排版</button>
+          <button onClick={()=>assistant('问答')}><MessageSquare/>AI 问答</button>
+          <button ref={graphButton} disabled={busy} aria-current={graph} onClick={()=>void openGraph()}><Network/>知识图谱</button>
+        </>}
         <h2>目录<button title="新建目录" aria-label="新建目录" disabled={busy} onClick={()=>void folderDialog()}><Plus /></button></h2>
         <button disabled={busy} aria-current={!graph && lib.active && !filter} onClick={()=>void browse()}><Notebook />全部笔记<small>{items.length}</small></button>
         {studyFolders.filter(f=>!defenseFolders.includes(f) && f!==pendingFolder).map(categoryButton)}
@@ -453,17 +459,19 @@ export default function Notes({ desk, owner, entries, initial, aiAvailable, pend
           <button disabled={busy} onClick={()=>void browse(folder)} title={folder}><Folder /><span>{folder}</span><small>{counts.get(folder)??0}</small></button>
           <button disabled={busy} className={s.delete} title={'移除目录 '+folder} onClick={()=>void drop(folder)}><Trash2/></button>
         </div>)}
-        <h2>最近编辑</h2>
-        {items.slice(0,20).map(item => <div key={item.id} className={s.navRow} data-current={!graph && !home && item.id===note.id}>
-          <button disabled={busy} aria-current={!graph && !home && item.id===note.id?'page':undefined} onClick={()=>jump(item.id)}><FileText/><span>{item.title||'未命名笔记'}</span></button>
-          <button disabled={busy} className={s.delete} title={'删除 '+(item.title||'未命名笔记')} onClick={()=>void lib.remove([item])}><Trash2/></button>
-        </div>)}
-        {!items.length && <p>还没有笔记</p>}
+        {!desk && <>
+          <h2>最近编辑</h2>
+          {items.slice(0,20).map(item => <div key={item.id} className={s.navRow} data-current={!graph && !home && item.id===note.id}>
+            <button disabled={busy} aria-current={!graph && !home && item.id===note.id?'page':undefined} onClick={()=>jump(item.id)}><FileText/><span>{item.title||'未命名笔记'}</span></button>
+            <button disabled={busy} className={s.delete} title={'删除 '+(item.title||'未命名笔记')} onClick={()=>void lib.remove([item])}><Trash2/></button>
+          </div>)}
+          {!items.length && <p>还没有笔记</p>}
+        </>}
       </div>
-      <div className={s.safety}>
+      {!desk && <div className={s.safety}>
         <button disabled={busy} onClick={()=>void openRecovery('回收站')}><Trash2/>回收站</button>
         <button disabled={busy} onClick={()=>void openRecovery('完整备份')}><Download/>完整备份</button>
-      </div>
+      </div>}
       {!desk && <div className={s.exits}>
         {owner>0 && <a className={s.back} href="/study" onClick={leave}>工作台首页<ArrowUpRight /></a>}
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- direct visits run outside the blog router */}
@@ -473,8 +481,8 @@ export default function Notes({ desk, owner, entries, initial, aiAvailable, pend
     <article className={s.paper} data-graph={graph} inert={locked || disabled || capture.writing || lib.working}>
       {graph && <Suspense fallback={null}><Graph key={items.length} activity={activity} owner={owner} entries={items} active={note.revision ? note.id : ''} jump={jump}
         toggleLeft={toggleLeft} toggleRight={toggleRight} close={closeGraph} onLinksChanged={()=>refreshLinks(n=>n+1)}/></Suspense>}
-      <div className={s.meta} data-list={lib.active}>
-        <button className={s.openLeft} title="笔记目录" onClick={toggleLeft}><PanelLeft /></button>
+      {!(desk && home) && <div className={s.meta} data-list={lib.active}>
+        {!desk && <button className={s.openLeft} title="笔记目录" onClick={toggleLeft}><PanelLeft /></button>}
         {(!home || (!desk && lib.active)) && <button title={!home && (desk || backToLibrary.current)?'返回笔记列表':'返回学习主页'} className={s.returnHome} disabled={busy}
           onClick={()=>void (!home && (desk || backToLibrary.current)?browse(filter,false,true):overview())}><ArrowLeft/></button>}
         {home ? <>
@@ -491,24 +499,37 @@ export default function Notes({ desk, owner, entries, initial, aiAvailable, pend
         </> : <>
         <button className={s.moveFolder} aria-label="移动到目录" title="移动到目录" disabled={busy} onClick={()=>void folderDialog(true)}><Folder /><span>{note.folder || '未分类'}</span><ChevronDown /></button>
 
-        {!reading && <><i>/</i><strong>{note.title || '新笔记'}</strong>
+        {!reading && <>{!desk && <><i>/</i><strong>{note.title || '新笔记'}</strong></>}
         <button className={s.state} onClick={saveClick} title="保存笔记 (Ctrl+S)" aria-live="polite">
           {status === '保存中…' ? <LoaderCircle className="animate-spin" /> : status === '已保存' ? <Check /> : <Cloud />}{status}</button></>}
         <button className={s.readToggle} disabled={busy} onClick={()=>{locate(null); setReading(!reading)}}>
           {reading?<><Pencil/>编辑</>:<><BookOpen/>阅读</>}
         </button>
-        <button className={s.focus} title={focused ? '退出专注模式' : '专注模式'} aria-pressed={focused} onClick={toggleFocus}>
+        {!desk && <button className={s.focus} title={focused ? '退出专注模式' : '专注模式'} aria-pressed={focused} onClick={toggleFocus}>
           {focused ? <Minimize /> : <Maximize />}
-        </button>
+        </button>}
         {!desk && !small && (!left || !right) && <FocusTimer compact/>}
         <Versions note={note} busy={busy} restore={restore} flush={flush}/>
 
         </>}
-        <button className={s.openRight} title={desk?"笔记助手":"AI 助手"} onClick={toggleRight}><PanelRight/>{!small && (home || reading) && (desk?"笔记助手":"AI 助手")}</button>
-      </div>
+        {desk?<More label="更多笔记操作">
+          <button onClick={toggleRight}><PanelRight/>笔记助手</button>
+          <button disabled={busy} onClick={()=>openFormat()}><ClipboardPenLine/>文字排版</button>
+          {entry && <>
+            <button disabled={busy} onClick={()=>void lib.labels([entry],'add')}><Tag/>添加标签</button>
+            <button disabled={busy} onClick={()=>void lib.exportFiles([entry])}><Download/>导出 Markdown</button>
+          </>}
+          {note.id?<button data-danger disabled={busy} onClick={()=>void (entry?lib.remove([entry]):change(undefined,true))}><Trash2/>删除笔记</button>:
+            <button disabled={busy} onClick={()=>void browse(filter)}><X/>取消新建</button>}
+        </More>:<button className={s.openRight} title="AI 助手" onClick={toggleRight}><PanelRight/>{!small && (home || reading) && "AI 助手"}</button>}
+      </div>}
       {lib.active && <div className={s.scroll}>
         {!right && notice}
-        <Library currentId={highlighted} showCreate={small || !left} browse={folder=>void browse(folder)} lib={lib} entries={items} owner={owner} folder={filter} open={jump} busy={busy}
+        <Library desk={desk?{directory:toggleLeft,extras:<>
+          <button disabled={busy} onClick={()=>void openRecovery('回收站')}><Trash2/>回收站</button>
+          <button disabled={busy} onClick={()=>void openRecovery('完整备份')}><Download/>完整备份</button>
+          <button onClick={toggleRight}><PanelRight/>笔记助手</button>
+        </>}:undefined} currentId={highlighted} showCreate={small || !left} browse={folder=>void browse(folder)} lib={lib} entries={items} owner={owner} folder={filter} open={jump} busy={busy}
           reset={()=>{setFilter('');lib.clear()}} create={()=>void change()} drop={()=>void drop(filter)}/>
       </div>}
       {!desk && home && !lib.active && <div className={s.scroll} data-overview="">
@@ -549,8 +570,8 @@ export default function Notes({ desk, owner, entries, initial, aiAvailable, pend
           </div>}
           <div className={s.noteActions}>
             <div className={s.info}><Clock3 />{updated ? date.format(new Date(updated)) : '尚未保存'}<i>·</i>{characterCount} 字</div>
+            {desk?<button disabled={busy || !note.id} onClick={()=>void toBank()}><Notebook/>转为题目</button>:<>
             <button onClick={()=>void browse()} disabled={busy} title="全部笔记" aria-label="全部笔记"><Notebook/><span>全部笔记</span></button>
-            {desk && <button disabled={busy || !note.id} onClick={()=>void toBank()}><Notebook/>转为题目</button>}
             <button disabled={busy} onClick={()=>openFormat()}><ClipboardPenLine/>文字排版</button>
             {entry && <>
               <button disabled={busy} onClick={()=>void lib.labels([entry],'add')}><Tag/>添加标签</button>
@@ -558,11 +579,12 @@ export default function Notes({ desk, owner, entries, initial, aiAvailable, pend
             </>}
             {note.id?<button className={s.delete} disabled={busy} onClick={()=>void (entry?lib.remove([entry]):change(undefined,true))}><Trash2/>删除笔记</button>:
               <button className={s.delete} disabled={busy} onClick={()=>void browse(filter)}><X/>取消新建</button>}
+            </>}
           </div>
           {lib.feedback && <Feedback lib={lib}/>}
           {/* Keep undo history and in-flight image analysis alive until the note changes. */}
           {((!home && !reading) || preview || editor) && <Suspense fallback={<p role="status">正在加载编辑器…</p>}><NoteEditor body={note.body} update={update} ready={setEditor}
-            pick={small ? () => { setMode('截图'); toggleRight() } : pick}>
+            pick={narrow ? () => { setMode('截图'); toggleRight() } : pick}>
             {!right && notice}
             {!right && !busy && (capture.receipts.length > 0 || capture.pending.length > 0) &&
               <button className={s.hint} onClick={() => {setMode('截图'); toggleRight()}}>查看整理结果{capture.pending.length > 0 && ' · ' + capture.pending.length + ' 张待确认'}</button>}
