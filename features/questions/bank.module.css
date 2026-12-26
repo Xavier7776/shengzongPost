@@ -283,3 +283,7 @@
   .bank .cover > div.prose p:first-child { font-size:1.16rem }
   .card .answer header button[aria-expanded=false]:first-child { width:100% }
 }
+
+.bank .noteLink { color:#0572b7 }
+.bank .cover header:has(.noteLink),.bank .row header:has(.noteLink) { flex-wrap:wrap }
+.bank .cover header>span { overflow-wrap:anywhere }

@@ -8,7 +8,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({}) }))
 
 it.each([
   ['notes', '登录知屿笔记', '/notes'],
-  ['study', '登录 MindStack 学习计划', '/study'],
+  ['study', '登录知屿学习工作台', '/study'],
   ['questions', '登录题屿 · 我的题库', '/study/questions'],
   ['experiments', '登录题屿 · 实验结果对比', '/study/questions/experiments'],
   [undefined, 'MindStack 管理后台', '/'],

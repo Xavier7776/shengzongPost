@@ -10,7 +10,7 @@ import { mergeDraft, type Pending, type Plan, type Receipt } from './organize'
 type Stage = { duplicate?: Entry; pending?: Pending; error?: string }
 type Job = { file?: File; imageId: string; mode: 'ai' | 'ocr' | 'save' | 'route'; staged?: Promise<Stage> }
 export function useCapture(owner: number, available: boolean, book: ReturnType<typeof useNotebook>, editor: Editor | null,
-  locked: boolean, initial: Pending[], show: (note: Saved) => void, onReceive:()=>void) {
+  locked: boolean, initial: Pending[], show: (note: Saved) => void, onReceive:()=>void, enabled=true) {
   const decide=useDecision()
   const { current, update, flush, processing: processingRef, setItems } = book
   const [style, setStyle] = useState<Style>('智能整理')
@@ -166,6 +166,7 @@ export function useCapture(owner: number, available: boolean, book: ReturnType<t
   }
   const accept = useEffectEvent((files: File[]) => receive(files))
   useEffect(() => {
+    if (!enabled) return
     function paste(e: ClipboardEvent) {
       const files = Array.from(e.clipboardData?.files ?? []).filter(file => file.type.startsWith('image/'))
       if (!files.length || document.querySelector('dialog[open]')) return
@@ -195,6 +196,6 @@ export function useCapture(owner: number, available: boolean, book: ReturnType<t
       document.removeEventListener('dragleave', leave)
       document.removeEventListener('drop', drop, true)
     }
-  }, [])
+  }, [enabled])
   return { available, pending, receipts, apply, discard, writing, waiting, pinned, setPinned, style, setStyle, auto, setAuto, progress, warning, warn, receive, enqueue, drag }
 }

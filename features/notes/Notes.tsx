@@ -1,6 +1,7 @@
 'use client'
 
 import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import type { NotesBridge } from '../desk/model'
 import type { Editor } from '@tiptap/react'
 import { Pencil, Mountain, ClipboardPenLine, ArrowLeft, Check, ChevronDown, ChevronsLeft, Clock3, Cloud, Download, FileText, Folder, MessageSquare, BookOpen, PanelRight, ArrowUpRight,
   Image as ImageIcon, ImagePlus, Maximize, Minimize, LoaderCircle, Network, Notebook, PanelLeft, Plus, ScanText, Search, Sparkles, Tag, Trash2, X } from 'lucide-react'
@@ -33,7 +34,8 @@ const Recovery=lazy(()=>import('./RecoveryDialog').then(m=>({default:m.Recovery}
 
 const date = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric', month: 'long', day: 'numeric' })
 
-export default function Notes({ owner, entries, initial, aiAvailable, pending, overview:initialSummary, startHome=false }: {
+export default function Notes({ desk, owner, entries, initial, aiAvailable, pending, overview:initialSummary, startHome=false }: {
+  desk?: NotesBridge
   startHome?: boolean
   overview?: Summary
   pending: Pending[]
@@ -54,7 +56,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
   }
   const book = useNotebook(owner, entries, initial ?? blank())
   const { note, items, current, setItems, processing, error, status, flush, update, open } = book
-  const [startLibrary]=useState(()=>new URLSearchParams(window.location.search).get('view')==='library')
+  const [startLibrary]=useState(()=>desk ? true : new URLSearchParams(window.location.search).get('view')==='library')
   const [home,setHome] = useState(startHome || startLibrary)
   const previousRef=useRef<{entries:Entry[];version:string;data:Summary} | undefined>(undefined)
   const [firstOverview,setFirstOverview]=useState(startHome && !startLibrary ? initialSummary : undefined)
@@ -101,7 +103,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
   }
   const [source, locate] = useState<{ id:string; quote:string } | null>(null)
   const [panel, setPanel] = useState<'left' | 'right' | null>(null)
-  const [foldLeft, setFoldLeft] = useState(false)
+  const [foldLeft, setFoldLeft] = useState(!!desk)
   const [foldRight, setFoldRight] = useState(true)
   const toggleLeft = () => small ? setPanel(panel === 'left' ? null : 'left') : setFoldLeft(!foldLeft)
   const toggleRight = () => small ? setPanel(panel === 'right' ? null : 'right') : setFoldRight(!foldRight)
@@ -178,7 +180,9 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
     closePanel()
     setFormatSource(text)
   }
-  const capture = useCapture(owner, aiAvailable, book, editor, locked || lib.working || formatSource!==undefined, pending, show, ()=>assistant('截图'))
+  const embedded = !!desk
+  const active = desk?.active ?? true
+  const capture = useCapture(owner, aiAvailable, book, editor, locked || lib.working || formatSource!==undefined, pending, show, ()=>assistant('截图'), active)
   const { style, setStyle, auto, setAuto, progress, warning, warn, receive, enqueue, drag } = capture
   const busy = capture.waiting > 0 || capture.writing || locked || lib.working
   async function restore(version?: Version) {
@@ -238,10 +242,11 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
   const openSearch=useEffectEvent(()=>{void browse('',true)})
   const save = useEffectEvent(() => { void flush().catch(() => {}) })
   useEffect(() => {
+    if (!active) return
     function shortcut(event: KeyboardEvent) {
       const slash=event.key==='/' && !event.ctrlKey && !event.metaKey && !event.altKey &&
         !(event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable]'))
-      const find=(event.ctrlKey || event.metaKey) && event.key.toLowerCase()==='k'
+      const find=!embedded && (event.ctrlKey || event.metaKey) && event.key.toLowerCase()==='k'
       if ((slash || find) && !document.querySelector('dialog[open]')) {
         event.preventDefault()
         openSearch()
@@ -255,7 +260,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
       window.removeEventListener('keydown', shortcut)
       window.removeEventListener('paste',paste)
     }
-  }, [])
+  }, [active, embedded])
 
   function jump(id:string, quote?:string) {
     locate(quote ? { id,quote } : null)
@@ -375,7 +380,45 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
   const right = small ? panel === 'right' : !foldRight
   const closePanel = () => setPanel(null)
   const disabled = small && !!panel
-  const learning = { owner, book, available:aiAvailable, busy, jump, onActivity:()=>refreshHome(v=>v+1) }
+  const learning = { owner, book, available:aiAvailable, busy, jump, onActivity:()=>{refreshHome(v=>v+1);desk?.refresh()} }
+  const target=desk?.target
+  const report=desk?.setEntries
+  const currentId=desk?.current
+  useEffect(()=>{ report?.(items) },[items,report])
+  useEffect(()=>{ currentId?.(home || graph ? '' : note.id) },[note.id,home,graph,currentId])
+  const handled=useRef<typeof target>(undefined)
+  const navigate=useEffectEvent(async()=>{
+    if(!target || handled.current===target || busy || !active)return
+    handled.current=target
+    if(target.view==='graph') { await openGraph(); return }
+    if(target.view==='path')setFoldRight(true)
+    setGraph(false)
+    if(target.view==='capture') { assistant('截图'); return }
+    if(target.view==='path' || target.action==='overview') {
+      setView(target.view==='path'?'学习路径':'知识总结')
+      await overview()
+    } else if(target.action==='library') await browse()
+    else if(target.action==='create') await change()
+    else if(target.action==='review') assistant('复习')
+    else if(target.id) jump(target.id,target.quote)
+    else {
+      closePanel()
+      setFoldRight(true)
+      if(home && !lib.active)await browse()
+    }
+  })
+  useEffect(()=>{
+    if(!target || !active || busy)return
+    const frame=requestAnimationFrame(()=>void navigate())
+    return ()=>cancelAnimationFrame(frame)
+  },[target,active,busy])
+  async function toBank(index?:number) {
+    if(!desk || busy)return
+    try {
+      await flush()
+      desk.add(current.current,plain(current.current.body),index)
+    } catch(err) {warn(message(err))}
+  }
   function leave(event: React.MouseEvent<HTMLAnchorElement>) {
     if (processing.current) { event.preventDefault(); warn('请等待截图处理完成再离开。') }
     else if (status === '未保存' || status === '待保存' || status === '保存中…') {
@@ -388,7 +431,8 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
     {progress && <div role="status" className={s.progress}><LoaderCircle className="animate-spin" />{progress}{capture.waiting > 1 && ' 还剩 ' + (capture.waiting - 1) + ' 张'}</div>}
     {warning && <p role="alert" className={s.error}>{warning} <button onClick={() => warn('')}>知道了</button></p>}
   </>
-  return <main className={s.root} data-left={left} data-right={right} data-drag={drag}
+  const Root=desk?'div':'main'
+  return <Root data-embedded={embedded} className={s.root} data-left={left} data-right={right} data-drag={drag}
     onKeyDown={event => {
       if(event.key!=='Escape' || event.nativeEvent.isComposing || event.defaultPrevented || document.querySelector('dialog[open]')) return
       if(event.target instanceof HTMLSelectElement && (!CSS.supports('selector(:open)') || event.target.matches(':open'))) return
@@ -399,16 +443,16 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
     }}>
     {disabled && <button className={s.backdrop} aria-label="关闭侧栏" onClick={closePanel} />}
     <aside className={s.side} aria-label="笔记目录">
-      <header><button className={s.brand} disabled={busy} onClick={()=>void overview()} aria-label="知屿，返回学习主页"><Mountain/>知屿</button>
+      <header>{desk?<strong>笔记目录</strong>:<button className={s.brand} disabled={busy} onClick={()=>void overview()} aria-label="知屿，返回学习主页"><Mountain/>知屿</button>}
         <button title="收起目录" onClick={toggleLeft}><ChevronsLeft /></button></header>
       <button className={s.primary} disabled={busy} onClick={() => void change()} title={filter?'新建到「'+filter+'」':'新建笔记'}><Plus />新建笔记</button>
       <button className={s.search} onClick={()=>void browse('',true)} disabled={busy}><Search />全文搜索<kbd>/</kbd></button>
       <div className={s.index}>
         <button disabled={busy} aria-current={!graph && home && !lib.active} onClick={()=>void overview()}><BookOpen/>学习主页</button>
-        <button onClick={()=>assistant('截图')}><ImagePlus/>截图整理{capture.pending.length>0 && <small>{capture.pending.length}</small>}</button>
+        {!desk && <button onClick={()=>assistant('截图')}><ImagePlus/>截图整理{capture.pending.length>0 && <small>{capture.pending.length}</small>}</button>}
         <button disabled={busy} onClick={()=>openFormat()}><ClipboardPenLine/>AI 文字排版</button>
         <button onClick={()=>assistant('问答')}><MessageSquare/>AI 问答</button>
-        <button ref={graphButton} disabled={busy} aria-current={graph} onClick={()=>void openGraph()}><Network/>知识图谱</button>
+        {!desk && <button ref={graphButton} disabled={busy} aria-current={graph} onClick={()=>void openGraph()}><Network/>知识图谱</button>}
         <h2>目录<button title="新建目录" aria-label="新建目录" disabled={busy} onClick={()=>void folderDialog()}><Plus /></button></h2>
         <button disabled={busy} aria-current={!graph && lib.active && !filter} onClick={()=>void browse()}><Notebook />全部笔记<small>{items.length}</small></button>
         {studyFolders.filter(f=>!defenseFolders.includes(f) && f!==pendingFolder).map(categoryButton)}
@@ -432,11 +476,11 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
         <button disabled={busy} onClick={()=>void openRecovery('回收站')}><Trash2/>回收站</button>
         <button disabled={busy} onClick={()=>void openRecovery('完整备份')}><Download/>完整备份</button>
       </div>
-      <div className={s.exits}>
-        {owner>0 && <a className={s.back} href="/study" onClick={leave}>学习计划<ArrowUpRight /></a>}
+      {!desk && <div className={s.exits}>
+        {owner>0 && <a className={s.back} href="/study" onClick={leave}>工作台首页<ArrowUpRight /></a>}
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- direct visits run outside the blog router */}
         <a className={s.back} href="/" onClick={leave}>博客首页<ArrowUpRight /></a>
-      </div>
+      </div>}
     </aside>
     <article className={s.paper} data-graph={graph} inert={locked || disabled || capture.writing || lib.working}>
       {graph && <Suspense fallback={null}><Graph key={items.length} activity={activity} owner={owner} entries={items} active={note.revision ? note.id : ''} jump={jump}
@@ -453,7 +497,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
           </div>}
           <span className={s.identity} title={owner<0?'访客笔记保存在独立空间。清除浏览器 Cookie 后无法找回。':'私人空间'}>
             {owner<0?'访客空间 · 仅此浏览器':'私人空间'}</span>
-          {!lib.active && <FocusTimer compact/>}
+          {!desk && !lib.active && <FocusTimer compact/>}
           {!small && !lib.active && <button className={s.newMobile} disabled={busy} onClick={()=>void browse()}><Notebook/>笔记管理</button>}
           {small && !lib.active && <button className={s.newMobile} disabled={busy} onClick={()=>void change()}><Plus/>新建笔记</button>}
         </> : <>
@@ -468,11 +512,11 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
         <button className={s.focus} title={focused ? '退出专注模式' : '专注模式'} aria-pressed={focused} onClick={toggleFocus}>
           {focused ? <Minimize /> : <Maximize />}
         </button>
-        {!small && (!left || !right) && <FocusTimer compact/>}
+        {!desk && !small && (!left || !right) && <FocusTimer compact/>}
         <Versions note={note} busy={busy} restore={restore} flush={flush}/>
 
         </>}
-        <button className={s.openRight} title="AI 助手" onClick={toggleRight}><PanelRight/>{!small && (home || reading) && "AI 助手"}</button>
+        <button className={s.openRight} title={desk?"笔记助手":"AI 助手"} onClick={toggleRight}><PanelRight/>{!small && (home || reading) && (desk?"笔记助手":"AI 助手")}</button>
       </div>
       {lib.active && <div className={s.scroll}>
         {!right && notice}
@@ -487,12 +531,15 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
           shortcuts={small && <>
             <button onClick={()=>void browse()}><Notebook/>全部笔记</button>
             <button onClick={()=>assistant('截图')}><ImagePlus/>截图</button>
+            {desk && <button disabled={busy || !note.id} onClick={()=>void toBank()}><Notebook/>转为题目</button>}
             <button disabled={busy} onClick={()=>openFormat()}><ClipboardPenLine/>文字排版</button>
             <button disabled={busy} onClick={()=>void openGraph()}><Network/>知识图谱</button>
             <button onClick={()=>assistant('问答')}><MessageSquare/>AI 问答</button>
           </>}/>
       </div>}
       <div hidden={home} className={s.scroll} key={session} data-reading={!!highlighted && highlighted===note.id}>
+        {desk && !home && note.id && desk.linked(note.id).map(q=><button key={q.id} className={s.linkedQuestion}
+          onClick={()=>desk.go('bank',{id:q.id})}><Notebook/>关联题目 · <span>{q.q||'图片题'}</span><ArrowUpRight/></button>)}
         {reading && !home && <>
           {error && <p className={s.error} role="alert">{error} <button onClick={saveClick}>重试保存</button></p>}
           {!right && notice}
@@ -516,6 +563,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
           <div className={s.noteActions}>
             <div className={s.info}><Clock3 />{updated ? date.format(new Date(updated)) : '尚未保存'}<i>·</i>{characterCount} 字</div>
             <button onClick={()=>void browse()} disabled={busy} title="全部笔记" aria-label="全部笔记"><Notebook/><span>全部笔记</span></button>
+            {desk && <button disabled={busy || !note.id} onClick={()=>void toBank()}><Notebook/>转为题目</button>}
             <button disabled={busy} onClick={()=>openFormat()}><ClipboardPenLine/>文字排版</button>
             {entry && <>
               <button disabled={busy} onClick={()=>void lib.labels([entry],'add')}><Tag/>添加标签</button>
@@ -534,7 +582,11 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
           </NoteEditor></Suspense>}
           {note.quiz.length > 0 && <details className={s.quiz}>
             <summary><BookOpen/>自测<small>{note.quiz.length} 题</small><ChevronDown/></summary>
-            {note.quiz.map((q, i) => <details key={i}><summary>{i + 1}. {q.question}</summary><p>{q.answer}</p></details>)}
+            {note.quiz.map((q, i) => <details key={i}><summary>{i + 1}. {q.question}</summary><p>{q.answer}</p>
+              {desk && <button className={s.linkedQuestion} disabled={busy || !note.id} onClick={()=>void toBank(i)}>
+                <Notebook/>将第 {i+1} 题加入题库
+              </button>}
+            </details>)}
           </details>}
         </div>
       </div>
@@ -611,7 +663,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
         </footer>
       </>}
     </NoteDialog>
-  </main>
+  </Root>
 
   function categoryButton(folder:string) {
     return <button key={folder} className={defenseFolders.includes(folder)?s.child:undefined}

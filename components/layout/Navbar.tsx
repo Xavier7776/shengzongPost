@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import { useState, useEffect, useRef, useCallback, useId } from 'react'
-import Link, { useLinkStatus } from 'next/link'
+import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useSession, signOut } from 'next-auth/react'
 import { Menu, X, LogOut, User, PenLine, ChevronRight, Search, Bell, LayoutDashboard } from 'lucide-react'
@@ -10,7 +10,6 @@ import UserMenu from '@/components/layout/UserMenu'
 import RoleBadge from '@/components/ui/RoleBadge'
 import NotificationBell from '@/components/layout/NotificationBell'
 import { useHydrated } from '@/shared/browser-state'
-import { questionPath, warmQuestionBank } from '@/features/questions/navigation'
 
 const NAV_ITEMS = [
   { label: '首页',     href: '/' },
@@ -20,19 +19,9 @@ const NAV_ITEMS = [
   { label: '个人项目', href: '/work' },
   { label: '关于',     href: '/projects' },
 ]
-const ADMIN_NAV_ITEMS = [
-  ...NAV_ITEMS.slice(0, 2),
-  { label: '我的题库', href: questionPath },
-  { label: '学习', href: '/study' },
-  ...NAV_ITEMS.slice(2),
-]
-
-function QuestionLinkText() {
-  const { pending } = useLinkStatus()
-  return <span aria-live="polite">{pending ? '打开中…' : '我的题库'}</span>
-}
-
-const warmOnIntent = { onFocus: warmQuestionBank, onPointerEnter: warmQuestionBank }
+const ADMIN_NAV_ITEMS = NAV_ITEMS.map(item =>
+  item.href === '/notes' ? { label: '学习', href: '/study' } : item
+)
 
 export default function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false)
@@ -191,7 +180,6 @@ export default function Navbar() {
                 <Link
                   key={href}
                   href={href}
-                  {...(href === questionPath && warmOnIntent)}
                   prefetch={false}
                   aria-current={isActive ? 'page' : undefined}
                   className={`whitespace-nowrap capitalize text-xs font-black tracking-widest transition-all duration-300 relative py-2 ${
@@ -200,7 +188,7 @@ export default function Navbar() {
                       : isActive ? 'text-gray-900' : 'text-gray-600 hover:text-gray-900'
                   }`}
                 >
-                  {href === questionPath ? <QuestionLinkText /> : label}
+                  {label}
                   {isActive && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 rounded-full" />}
                 </Link>
               )
@@ -304,7 +292,6 @@ export default function Navbar() {
                   <Link
                     key={href}
                     href={href}
-                    {...(href === questionPath && warmOnIntent)}
                     prefetch={false}
                     onClick={handleClose}
                     aria-current={isActive ? 'page' : undefined}
@@ -312,7 +299,7 @@ export default function Navbar() {
                       isActive ? 'bg-blue-50 text-blue-600' : 'text-gray-700 hover:bg-gray-50'
                     }`}
                   >
-                    {href === questionPath ? <QuestionLinkText /> : <span className="capitalize">{label}</span>}
+                    <span className="capitalize">{label}</span>
                     {isActive
                       ? <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
                       : <ChevronRight className="w-4 h-4 text-gray-600" />

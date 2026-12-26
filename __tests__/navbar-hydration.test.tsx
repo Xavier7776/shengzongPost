@@ -42,13 +42,15 @@ it('hydrates route-dependent active links consistently and then tracks the brows
       navigation.pathname = '/study/questions'
       await act(async () => { root?.render(<Navbar />) })
       expect(host.querySelector('a[href="/learn"]')).toBeNull()
-      expect(host.querySelectorAll('a[href="/study/questions"]')).toHaveLength(role === 'admin' ? 2 : 0)
+      expect(host.querySelectorAll('a[href="/study/questions"]')).toHaveLength(0)
+      expect(host.querySelectorAll('a[href="/study"]')).toHaveLength(role === 'admin' ? 2 : 0)
+      expect(host.querySelectorAll('a[href="/notes"]')).toHaveLength(role === 'admin' ? 0 : 2)
       if (role !== 'admin') continue
       for (const selector of ['nav', 'dialog']) {
         const links = host.querySelectorAll(selector + ' [aria-current="page"]')
         expect(links).toHaveLength(1)
-        expect(links[0]).toHaveTextContent('我的题库')
-        expect(links[0]).toHaveAttribute('href', '/study/questions')
+        expect(links[0]).toHaveTextContent('学习')
+        expect(links[0]).toHaveAttribute('href', '/study')
         expect(links[0]).toHaveAttribute('data-prefetch', 'false')
       }
       navigation.pathname = '/study'

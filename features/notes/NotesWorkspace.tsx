@@ -5,7 +5,7 @@ import Notes from './Notes'
 import { startup } from './startup.mjs'
 import { message,readResponse,request } from './client'
 
-type Session=Omit<ComponentProps<typeof Notes>,'startHome'>
+export type Session=Omit<ComponentProps<typeof Notes>,'startHome'|'desk'>
 type StartupScript=HTMLScriptElement & { pendingSession?:Promise<Response | null> }
 
 export default function Workspace({startHome=false,pending}:{startHome?:boolean;pending?:Promise<Response|null>}) {

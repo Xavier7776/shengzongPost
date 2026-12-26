@@ -15,7 +15,7 @@ import s from './bank.module.css'
 
 type Form = { item?: Question; initial: Draft }
 
-export default function ExperimentResults({ owner, initial }: { owner: number; initial: Question[] }) {
+export default function ExperimentResults({ owner, initial, back }: { owner: number; initial: Question[]; back?:()=>void }) {
   const [items, setItems] = useState(initial)
   const [selected, setSelected] = useState('')
   const [directory, setDirectory] = useState(false)
@@ -54,8 +54,8 @@ export default function ExperimentResults({ owner, initial }: { owner: number; i
     finally { setBusy(false) }
   }
   return <section className={s.bank} data-layout="split" data-directory={directory} aria-label={experimentProject}>
-    <StudyHeader title={experimentProject} subtitle={`${items.length} 条记录 · ${categories.length} 个分类`}>
-      <Link href="/study/questions" prefetch={false} className={s.back}><ArrowLeft />我的题库</Link>
+    <StudyHeader embedded={!!back} title={experimentProject} subtitle={`${items.length} 条记录 · ${categories.length} 个分类`}>
+      {back ? <button onClick={back}><ArrowLeft/>我的题库</button> : <Link href="/study/questions" prefetch={false} className={s.back}><ArrowLeft />我的题库</Link>}
       <button disabled={busy} onClick={() => input.current?.click()}><Upload />导入</button>
       <input hidden ref={input} type="file" accept=".json,application/json" aria-label="导入实验备份" onChange={e => {
         const file = e.target.files?.[0]

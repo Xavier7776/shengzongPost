@@ -87,6 +87,12 @@ const nextConfig = {
       },
     ],
   },
+  async redirects() {
+    return [
+      { source: '/study/questions/experiments', destination: '/study?view=experiments', permanent: false },
+      { source: '/study/questions', destination: '/study?view=bank', permanent: false },
+    ]
+  },
   async rewrites() {
     // Only full browser navigations need the standalone document. Next's RSC
     // requests and development continue to use the shared workspace page.
