@@ -112,3 +112,28 @@
   .cover { width:84px; height:66px }
   .open .cover { margin-left:10px }
 }
+
+.library[data-simple=true] {padding:26px 30px 12px;min-height:340px}
+.library[data-simple=true] .heading {flex-wrap:nowrap;gap:10px;margin-bottom:20px}
+.library[data-simple=true] .heading>div {width:auto;gap:8px;flex-wrap:nowrap}
+.library[data-simple=true] .heading .caption {display:block;flex:1;min-width:0}
+.library[data-simple=true] h1 {font-size:24px;color:#162434;font-weight:700;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.library[data-simple=true] .caption small {display:block;font-size:13px;margin-top:6px}
+.library[data-simple=true] .heading>div>button {min-height:36px;flex:none;font-size:14px;padding:0 12px}
+.library[data-simple=true] .search {height:42px;border-radius:8px;background:#f8fafc;margin-bottom:10px}
+.library[data-simple=true] .open b {color:#182639;font-size:15px;font-weight:600;line-height:1.6}
+.library[data-simple=true] .open p,.library[data-simple=true] .placeholder {font-size:14px;-webkit-line-clamp:1;color:#596b80;line-height:1.55;margin-top:4px}
+.library[data-simple=true] .placeholder {height:1.55em}
+.library[data-simple=true] .row {padding:14px 0;border-color:#e3e9f0}
+.library[data-simple=true] .row:last-child {border-bottom:none}
+.library[data-simple=true] .tags {margin-top:0;gap:5px}
+.library[data-simple=true] .tags button {font-size:12px}
+.library[data-simple=true] .tags .date {margin-right:0}
+@media(max-width:680px){
+  .library[data-simple=true] {padding:18px 17px 10px}
+  .library[data-simple=true] .heading>div {gap:5px}
+  .library[data-simple=true] .heading>div>button {padding:0 8px;font-size:13px}
+  .library[data-simple=true] .folderButton svg {display:block}
+  .library[data-simple=true] .folderButton span {display:none}
+  .library[data-simple=true] h1 {font-size:21px}
+}

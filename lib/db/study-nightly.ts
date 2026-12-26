@@ -3,9 +3,9 @@ import { parseNightlyAnalysis, type NightlyAnalysis, type ReviewRecord } from '@
 
 export type NightlyReview = { date: string; recordCount: number; minutes: number; analysis: NightlyAnalysis | null }
 
-export async function listNightlyReviews(userId: number): Promise<NightlyReview[]> {
+export async function listNightlyReviews(userId: number, limit: number | null = 14): Promise<NightlyReview[]> {
   const rows = await sql`SELECT study_date::text AS date, record_count, minutes, analysis
-    FROM study_nightly_reviews WHERE user_id = ${userId} ORDER BY study_date DESC LIMIT 14`
+    FROM study_nightly_reviews WHERE user_id = ${userId} ORDER BY study_date DESC LIMIT ${limit}`
   return rows.map(row => ({
     date: String(row.date), recordCount: Number(row.record_count), minutes: Number(row.minutes),
     analysis: parseNightlyAnalysis(row.analysis),

@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
-import { linkedQuestions, linkQuestion, readStudySync, syncBatch } from '@/lib/db/desk-sync'
+import { practiceHistory, linkedQuestions, linkQuestion, readStudySync, syncBatch } from '@/lib/db/desk-sync'
 import { saveQuestion } from '@/lib/db/private-questions'
 import { parseDraft } from '@/features/questions/model'
 
@@ -64,5 +64,7 @@ it('adds independent device totals exactly once per event and separates accounts
   await syncBatch(2,{grades:[b],links:{}})
   expect(await readStudySync(1,day)).toMatchObject({count:7,correct:4})
   expect(await readStudySync(1,yesterday)).toMatchObject({count:1,correct:0})
+  expect(await practiceHistory(1)).toEqual([{day,count:7,correct:4},{day:yesterday,count:1,correct:0}])
+  expect(await practiceHistory(2)).toEqual([{day,count:1,correct:0}])
   expect(await readStudySync(2,day)).toMatchObject({count:1,correct:0})
 })

@@ -1,7 +1,9 @@
 'use client'
 import Link from 'next/link'
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
-import { ArrowLeft, CalendarDays, Mountain, NotebookText, PencilLine } from 'lucide-react'
+import { ArrowLeft, CalendarDays, History as HistoryIcon, Mountain, NotebookText, PencilLine } from 'lucide-react'
+import type { SavedEntry } from '../study-records/model'
+import History from './History'
 import type { PlannedTask } from '../study-plan/planner'
 import { experimentProject, type Question } from '../questions/model'
 import { WorkspaceDialogs } from '../notes/WorkspaceDialogs'
@@ -18,6 +20,7 @@ const Bank=lazy(()=>import('../questions/QuestionBank'))
 
 type Props={
   owner:number; bank:Question[]|null; start?:string; today:string
+  records?:SavedEntry[]|null
   tasks:(practice:(task:PlannedTask)=>void)=>ReactNode
 }
 const icons={home:CalendarDays,notes:NotebookText,practice:PencilLine}
@@ -40,7 +43,7 @@ function useNotes(owner:number,enabled:boolean) {
   return {session,entries,setEntries,error,retry:()=>{warn('');retry(n=>n+1)}}
 }
 
-export default function LearningDesk({owner,bank,start,today,tasks}:Props) {
+export default function LearningDesk({owner,bank,start,today,tasks,records}:Props) {
   const [target,show]=useState<Target>(()=>({view:parseView(start)}))
   const {view}=target
   const [seen,visit]=useState<View[]>([view])
@@ -48,8 +51,9 @@ export default function LearningDesk({owner,bank,start,today,tasks}:Props) {
   const [questions,update]=useState(()=>bank?.filter(q=>q.project!==experimentProject)??[])
   const [convert,draft]=useState<Conversion>()
   const [pair,link]=useState<Question>()
-  const [lastBank,remember]=useState<View>(bankViews.includes(view)?view:'practice')
-  const {session,entries,setEntries,error,retry}=useNotes(owner,seen.some(v=>v!=='home'))
+  const [lastBank,remember]=useState<View>(bankViews.includes(view)?view:'bank')
+  const [historyOpen,openHistory]=useState(false)
+  const {session,entries,setEntries,error,retry}=useNotes(owner,historyOpen||seen.some(v=>v!=='home'))
   const {links,link:associate,stats,grade,pending,failed,refresh}=useStudySync(owner,today)
   const bankActive=bankViews.includes(view)
   const notesActive=view==='notes'
@@ -69,6 +73,7 @@ export default function LearningDesk({owner,bank,start,today,tasks}:Props) {
     return ()=>c.abort()
   },[links,owner,bank,questions])
   function navigate(next:Target) {
+    openHistory(false)
     show(next)
     if(bankViews.includes(next.view))remember(next.view)
     visit(prev=>prev.includes(next.view)?prev:[...prev,next.view])
@@ -101,29 +106,34 @@ export default function LearningDesk({owner,bank,start,today,tasks}:Props) {
           const Icon=icons[key]
           const active=key==='practice'?bankActive:key===view
           return <button key={key} aria-current={active?'page':undefined}
-            onClick={()=>go(key==='practice' && !bankActive ? lastBank:key)}><Icon/>{labels[key]}</button>
+            onClick={()=>go(key==='practice'?lastBank:key)}><Icon/>{labels[key]}</button>
         })}
       </nav>
-      <Link href="/" aria-label="返回博客" title="返回博客" prefetch={false}><ArrowLeft/><span>返回博客</span></Link>
+      <div className={s.utilities}>
+        <button aria-label="历史记录" title="历史记录" onClick={()=>openHistory(true)}><HistoryIcon/><span>历史记录</span></button>
+        <Link href="/" aria-label="返回博客" title="返回博客" prefetch={false}><ArrowLeft/><span>返回博客</span></Link>
+      </div>
     </header>
     <main className={s.content} data-view={view}>
       {failed && <p role="alert">关联和刷题统计暂未同步，联网后将自动重试。<button onClick={()=>void refresh()}>重试</button></p>}
       {error && view!=='home' && <p role="alert">笔记读取失败 · {error} <button onClick={retry}>重试</button></p>}
-      <div className={s.tasks} hidden={view!=='home'}>{tasks(t=>{assign(t);go('practice')})}</div>
+      <div className={s.tasks} hidden={view!=='home'}>{tasks(t=>{assign(t);go('bank',{task:true})})}</div>
       <Suspense fallback={<p role="status">正在打开…</p>}>
         {seen.includes('notes') && <div className={s.notesFrame} hidden={!notesActive}>
-          {session?<WorkspaceDialogs><Notes {...session} desk={{target,active:notesActive&&!convert,go,
+          {session?<WorkspaceDialogs><Notes {...session} desk={{target,active:notesActive&&!convert&&!historyOpen,go,
             setEntries,add:(note,text,index)=>draft({note,text,index}),linked:id=>questions.filter(q=>links[q.id]===id)}}/></WorkspaceDialogs>
             :!error && <p role="status">正在打开笔记…</p>}
         </div>}
         {bank && seen.some(v=>bankViews.includes(v)) && <div hidden={!bankActive}>
           <Bank initial={questions} owner={owner} startPractice={false} update={update}
-            desk={{active:bankActive&&!pair,target,go,task,summary,clearTask:()=>assign(undefined),grade,link,
+            desk={{active:bankActive&&!pair&&!historyOpen,target,go,task,summary,clearTask:()=>assign(undefined),grade,link,
               linked:id=>links[id]?{id:links[id],title:entries?.find(n=>n.id===links[id])?.title}:undefined}}/>
         </div>}
         {!bank && bankActive && <p role="alert">题库暂时不可用。<button onClick={()=>location.reload()}>重新加载</button></p>}
       </Suspense>
     </main>
+    {historyOpen && <History owner={owner} records={records} entries={entries} questions={bank?questions:null} view={view}
+      notesError={error} close={()=>openHistory(false)} go={go}/>}
     {pair && <Dialog title="关联笔记" close={()=>link(undefined)}>
       <LinkNote entries={entries} item={pair} current={links[pair.id]} select={async id=>{
         await associate(pair.id,id)

@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, expect, it, vi } from 'vitest'
 import { pendingBatch } from '@/features/desk/useStudySync'
 import { validBatch } from '@/features/desk/sync-model'
+import { daysOfHistory } from '@/features/desk/History'
 import LearningDesk from '@/features/desk/LearningDesk'
 import { parseView, practiceKey, practiceStats, related } from '@/features/desk/model'
 import { experimentProject, type Question } from '@/features/questions/model'
@@ -37,6 +38,7 @@ it('only exposes three tabs and keeps unfinished work when switching',async()=>{
     {day:today,count:4,correct:3,links:{}} : {owner:3,entries:[{id:'x',title:'其他账号'}]})))
   render(<LearningDesk owner={2} bank={[item,{...item,q:'实验记录',id:'q2',project:experimentProject}]} today={today}
     tasks={()=><input aria-label="待保存的计划"/>}/>)
+  expect(screen.getByRole('button',{name:'历史记录'})).toBeVisible()
   const nav=within(screen.getByRole('navigation',{name:'学习导航'}))
   expect(nav.getAllByRole('button').map(b=>b.textContent)).toEqual(['今日任务','笔记','刷题'])
   fireEvent.change(screen.getByLabelText('待保存的计划'),{target:{value:'章节草稿'}})
@@ -62,4 +64,15 @@ it('keeps local history until acknowledged and reuses import keys for retries',(
   acknowledge()
   expect(pendingBatch(2,new Map()).batch).toEqual({grades:[],links:{}})
   expect(practiceStats(practiceKey(3,today)).count).toBe(9)
+})
+
+it('groups past activity by China date and keeps archived questions distinct from practice counts',()=>{
+  const note={id:'x',title:'旧笔记',folder:'',updated:'2026-11-22T17:02:00.000Z'}
+  const archived={...item,archived:true,createdDay:'2026-11-21'}
+  const stats={day:'2026-11-22',count:12,correct:8}
+  const days=daysOfHistory([],[note],[archived],{reviews:[],practice:[stats]})
+  expect(days.map(([date])=>date)).toEqual([today,stats.day,archived.createdDay])
+  expect(days[0][1].notes).toEqual([note])
+  expect(days[1][1]).toMatchObject({stats,questions:[]})
+  expect(days[2][1].questions).toEqual([archived])
 })

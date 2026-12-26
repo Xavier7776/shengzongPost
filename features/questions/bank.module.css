@@ -287,3 +287,40 @@
 .bank .noteLink { color:#0572b7 }
 .bank .cover header:has(.noteLink),.bank .row header:has(.noteLink) { flex-wrap:wrap }
 .bank .cover header>span { overflow-wrap:anywhere }
+
+.bank[data-simple=true] {
+  --accent:#0876c8;--line:#e3e9f0;min-width:0;padding:26px 30px 14px;border-radius:16px;
+  background:white;border:1px solid #e0e7ef;box-shadow:0 4px 24px #273e5705
+}
+.deskHeader,.deskHeader>div:last-child {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.deskHeader h1 {font-size:24px;line-height:1.4;font-weight:700;color:#162434;margin-bottom:6px}
+.deskHeader .create,.deskHeader .begin {min-height:36px;padding:0 12px;border:1px solid var(--line)}
+.bank .deskHeader .begin {background:var(--accent);color:white;border-color:transparent}
+.bank .deskHeader .begin:enabled:hover {background:#0464ae;color:white}
+.bank[data-simple=true] .filters {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:20px}
+.bank[data-simple=true] .selects {grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px}
+.bank[data-simple=true] .search {min-height:42px;background:#f8fafc;border-color:#dce4ed}
+.bank[data-simple=true] .search:focus-within {border-color:var(--accent)}
+.bank .refine {border:1px solid var(--line);padding:0 12px}
+.bank .refine[aria-expanded=true] {color:var(--accent);background:#eff7ff}
+.bank[data-simple=true] .tabs {margin:8px 0 0;overflow-x:auto;white-space:nowrap}
+.bank[data-simple=true] .tabs button {margin:0}
+.bank[data-simple=true] .reader {padding:0;border:none;max-width:none}
+.bank[data-simple=true] .row {scroll-margin-top:80px;padding:5px 0}
+.bank[data-simple=true] .row header>button:first-child {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 14px}
+.bank[data-simple=true] .row header span {font-size:15px;line-height:1.6;grid-column:2;color:#182639}
+.bank[data-simple=true] .row[data-open=false] header span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bank[data-simple=true] .row header small {display:block;grid-column:2;max-width:none;color:#64748b}
+.bank[data-simple=true] .row header>button:first-child svg {grid-area:1/3/3}
+.practiceBody {margin-top:20px}
+.task {display:flex;align-items:center;justify-content:space-between;gap:10px;overflow-wrap:anywhere;margin-top:12px;color:#43586e}
+.task button {flex:none;color:var(--accent)}
+@media(max-width:680px) {
+  .bank[data-simple=true] {padding:18px 17px 12px}
+  .deskHeader h1 {font-size:21px}
+  .deskHeader>div:last-child {gap:5px}
+  .deskHeader .create,.deskHeader .begin {padding:0 8px;font-size:13px}
+  .bank[data-simple=true] .tabs {gap:12px;justify-content:space-between}
+  .bank[data-simple=true] .row header {flex-wrap:wrap;justify-content:flex-end}
+  .bank[data-simple=true] .row header>button:first-child {flex-basis:100%;gap:4px 8px}
+}

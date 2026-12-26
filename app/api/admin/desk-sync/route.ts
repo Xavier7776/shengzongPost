@@ -1,7 +1,8 @@
 import { getAdminAccountId } from '@/lib/auth'
 import { withWriteGuard } from '@/lib/security/write-guard'
 import { chinaDate } from '@/lib/learn/document'
-import { linkedQuestions, linkQuestion, readStudySync, syncBatch } from '@/lib/db/desk-sync'
+import { listNightlyReviews } from '@/lib/db/study-nightly'
+import { practiceHistory, linkedQuestions, linkQuestion, readStudySync, syncBatch } from '@/lib/db/desk-sync'
 import { isRecord, validId } from '@/features/questions/model'
 import { validBatch } from '@/features/desk/sync-model'
 
@@ -11,6 +12,10 @@ export const POST=withWriteGuard(async request=>{
   const owner=await getAdminAccountId()
   const input:unknown=await request.json()
   if(!owner || !isRecord(input) || input.owner!==owner)return reply({error:'请重新登录当前账号。'},401)
+  if(input.type==='history'){
+    const [practice,reviews]=await Promise.all([practiceHistory(owner),listNightlyReviews(owner,null)])
+    return reply({practice,reviews})
+  }
   if(input.type==='questions'){
     if(!Array.isArray(input.ids) || input.ids.length>50 || !input.ids.every(validId))return invalid()
     return reply({items:await linkedQuestions(owner,input.ids)})

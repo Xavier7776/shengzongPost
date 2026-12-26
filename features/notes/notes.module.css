@@ -421,13 +421,24 @@ body:has(.root)::before { display:none }
   .meta .newMobile svg { display:none }
 }
 
-.root[data-embedded=true] { height:100%; border-radius:12px; border:1px solid var(--line) }
-.root[data-embedded=true] .side { width:208px }
-.root[data-embedded=true] .side header { padding-inline:15px }
-.root[data-embedded=true] .brand { font-size:17px }
-.root[data-embedded=true] .meta { height:50px; padding-inline:12px }
-.root[data-embedded=true] .linkedQuestion { color:var(--accent); margin:8px auto; max-width:95%; padding:4px 10px; font-size:13px; white-space:nowrap }
-@media(max-width:960px) {
-  .root[data-embedded=true] { border:none; border-radius:0 }
-  .root[data-embedded=true] .side { width:min(340px,88vw) }
+.root[data-embedded=true] .side header {padding-inline:15px}
+.root[data-embedded=true] .index h2:first-of-type {margin-top:0;border-top:none;padding-top:0}
+.root[data-embedded=true] .linkedQuestion {color:var(--accent);margin:8px auto;max-width:95%;padding:4px 10px;font-size:13px;white-space:nowrap}
+.root[data-embedded=true] {height:100%;border:1px solid #e0e7ef;border-radius:16px;box-shadow:0 4px 24px #273e5705;isolation:auto;--line:#e0e7ef;--accent:#0876c8}
+.root[data-embedded=true] .content {padding:28px 30px 70px}
+.root[data-embedded=true] .title {font-size:24px}
+.root[data-embedded=true] .meta {height:60px;padding:0 22px;gap:8px}
+.root[data-embedded=true] .meta .readToggle {margin-left:0}
+.root[data-embedded=true] .meta .moveFolder {margin-right:auto}
+.root[data-embedded=true] .noteActions {justify-content:space-between;margin-top:6px}
+.root[data-embedded=true] .noteActions>button {color:var(--accent)}
+.root[data-embedded=true] .side,.root[data-embedded=true] .assistant {position:fixed;inset-block:0;width:min(340px,88vw);z-index:42}
+.root[data-embedded=true] .side {left:0}
+.root[data-embedded=true] .assistant {right:0}
+.root[data-embedded=true] .backdrop {position:fixed;inset:0;z-index:41;background:#14263c52!important;border-radius:0}
+@media(max-width:680px) {
+  .root[data-embedded=true] .meta {padding:0 8px;height:52px;gap:3px}
+  .root[data-embedded=true] .content {padding:18px 16px 50px}
+  .root[data-embedded=true] .meta .moveFolder {max-width:25%}
+  .root[data-embedded=true] .meta .state {padding:0 2px}
 }

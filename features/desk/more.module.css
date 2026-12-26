@@ -1,0 +1,16 @@
+.more {position:relative;flex:none;z-index:2}
+.more[open] {z-index:9}
+.more.more>summary {display:flex;align-items:center;justify-content:center;cursor:pointer;list-style:none;border-radius:8px;height:36px;min-width:34px;padding:0 6px;color:#495d74}
+.more>summary::-webkit-details-marker {display:none}
+.more[open]>summary,.more>summary:hover {background:#eef5fc;color:#076fbb}
+.more>div {
+  position:absolute;top:calc(100% + 4px);right:0;background:white;border-radius:11px;padding:5px;
+  box-shadow:0 6px 25px #192d431c;border:1px solid #e0e7ef;min-width:168px;max-height:min(52dvh,380px);overflow:auto
+}
+.more.more>div button {
+  display:flex;align-items:center;justify-content:flex-start;gap:9px;padding:7px 11px;width:100%;min-height:36px;
+  border:0;font-size:13px;background:none;color:#42536a;white-space:nowrap;font-weight:450;flex:none;margin:0
+}
+.more.more>div button:hover:enabled {background:#f0f6fc;color:#086bb3}
+.more.more>div button svg {width:16px;height:16px}
+.more.more>div button[data-danger] {color:#b63838}
