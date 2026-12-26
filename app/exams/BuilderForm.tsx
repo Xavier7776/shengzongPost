@@ -16,6 +16,7 @@ export default function BuilderForm({ extras }: { extras?: (rows: Question[], ti
   const limit = extras ? 500 : 5
   const q = rows[pos]
   const answer = answers[pos]
+  const count = Object.keys(answers).length
   function change(text: string) {
     seq.current++
     setRaw(text)
@@ -72,20 +73,25 @@ export default function BuilderForm({ extras }: { extras?: (rows: Question[], ti
       <button type="submit" className="ms-main">校验并生成练习　→</button>
     </form>
     {q && <section ref={result} tabIndex={-1} className="ms-result" aria-label="试做练习">
-      <h2>{title}</h2><p>已生成 {rows.length} 题 · 第 {pos + 1} 题 · 答对 {rows.filter((t, i) => answers[i] === t.answer).length} 题</p>
+      <div className="ms-preview">
+        <div><h2>{title}</h2><p>已生成 {rows.length} 题 · 答对 {rows.filter((t, i) => answers[i] === t.answer).length} 题</p></div>
+        <strong>{pos + 1} / {rows.length}</strong>
+      </div>
+      <progress aria-label="已答题数" max={rows.length} value={count} />
       {extras?.(rows, title)}
       <h3>{q.stem}</h3>
       {q.options.map((o, i) => {
         const k = 'ABCD'[i]
         return <button key={k} className="ms-choice" disabled={!!answer}
           data-status={answer && (k === q.answer ? 'correct' : k === answer ? 'miss' : undefined)}
-          onClick={() => setAnswers({ ...answers, [pos]: k })}>{k}　{o}</button>
+          onClick={() => setAnswers({ ...answers, [pos]: k })}><b>{k}</b><span>{o}</span>{answer && (k === q.answer || k === answer) && <i aria-hidden>{k === q.answer ? '✓' : '×'}</i>}</button>
       })}
-      <div role="status">{answer && <article><strong>{answer === q.answer ? '答对了' : '你选了 ' + answer} · 正确答案 {q.answer}</strong><p>{q.why}</p></article>}</div>
-      <div className="ms-row">
+      <div role="status">{answer && <article data-good={answer === q.answer}><strong>{answer === q.answer ? '答对了' : '你选了 ' + answer} · 正确答案 {q.answer}</strong><p>{q.why}</p></article>}</div>
+      <div className="ms-row ms-turn">
         <button className="ms-lite" disabled={!pos} onClick={() => { setPos(pos - 1); focus() }}>上一题</button>
         {pos < rows.length - 1 ? <button className="ms-main" onClick={() => { setPos(pos + 1); focus() }}>下一题 →</button>
-          : <button className="ms-main" onClick={() => { setPos(0); setAnswers({}); focus() }}>重新练习</button>}
+          : count < rows.length ? <button className="ms-main" onClick={() => { setPos(rows.findIndex((_, i) => !answers[i])); focus() }}>继续未答题</button>
+            : <button className="ms-main" onClick={() => { setPos(0); setAnswers({}); focus() }}>重新练习</button>}
       </div>
     </section>}
   </>

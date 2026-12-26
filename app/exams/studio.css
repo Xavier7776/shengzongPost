@@ -70,4 +70,26 @@
 .ms-lab .ms-compare{background:var(--pale);border-radius:14px;padding:16px;margin-top:18px}
 @media(max-width:870px){.ms-layout{grid-template-columns:100%;gap:18px}.ms-lab{padding:84px 4% 44px}.ms-head svg{width:120px}}
 @media(max-width:570px){.ms-head{margin:14px 0 18px;position:relative}.ms-head svg{width:76px;position:absolute;right:0;top:0}.ms-head h1{font-size:clamp(23px,6.7vw,32px)}.ms-head p{font-size:14px;margin-top:12px}.ms-lab :is(.ms-editor,.ms-result,.ms-info,.ms-sale){padding:16px;border-radius:17px}.ms-lab h2{font-size:18px}.ms-lab .ms-row{gap:6px}.ms-lab .ms-lite{font-size:14px}.ms-lab .ms-over{letter-spacing:1px;font-size:11px}}
+.ms-preview{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.ms-preview strong{flex-shrink:0;color:var(--brand);font:700 19px/1.2 Arial,sans-serif;font-variant-numeric:tabular-nums}
+.ms-preview p{margin-top:4px}
+.ms-preview+progress{display:block;width:100%;height:6px;border:0;border-radius:4px;overflow:hidden;appearance:none;background:#e8edf6;accent-color:var(--brand);margin:18px 0 22px}
+.ms-preview+progress::-webkit-progress-bar{background:#e8edf6}
+.ms-preview+progress::-webkit-progress-value{background:var(--brand)}
+.ms-lab .ms-choice{display:flex;gap:13px;padding:13px 15px;justify-content:start;font-size:16px;transition:background-color .16s,border-color .16s}
+.ms-choice b{flex:0 0 32px;display:grid;place-items:center;height:32px;border-radius:9px;background:#edf2fc;color:#2e5191;font:600 15px Arial}
+.ms-choice span{min-width:0}
+.ms-choice i{margin-left:auto;font:700 20px Arial}
+.ms-choice[data-status=correct] b{background:#116751;color:white}
+.ms-choice[data-status=miss] b{background:#af422c;color:white}
+.ms-lab .ms-choice[data-status=correct]{background:#e7f8f0;color:#075540}
+.ms-lab .ms-choice[data-status=miss]{background:#fff0ea;color:#912e18}
+.ms-lab .ms-choice:enabled:hover{border-color:var(--brand)}
+.ms-result .ms-turn{margin-top:20px;border-top:1px solid var(--edge);padding-top:16px}
+.ms-result [data-good=true]{background:#edf9f3}
+.ms-result [data-good=false]{background:#fff3ed}
+.ms-result [data-good=true] strong{color:#075540}
+.ms-result [data-good=false] strong{color:#912e18}
+.ms-result [data-good] p{font-size:16px;color:var(--ink);margin-top:5px}
+.ms-lab .ms-turn :disabled{opacity:.45}
 @media print{.ms-lab{padding:0!important;background:white}.ms-layout{display:block}.ms-lab :is(form,button,aside,.ms-note,.ms-faq){display:none}.ms-result article{break-inside:avoid}.ms-lab .ms-result{border:0;box-shadow:none;padding:0}}
