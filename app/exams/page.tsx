@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { ArrowUpRight, ArrowRight, BriefcaseBusiness, Layers, Cloud, Network, CodeXml, Terminal, GraduationCap, GanttChart } from 'lucide-react'
 import { jsonLdText } from '@/lib/seo'
 import { meta, root, site, subjects, total, trail } from './subjects'
+import { studio } from './studio'
 import s from './room.module.css'
 
 const icons = [GanttChart, Network, Layers, CodeXml, Terminal, GraduationCap, BriefcaseBusiness, Cloud]
@@ -14,7 +15,7 @@ export default function Exams() {
     name: root.name, url: site + root.path, description, inLanguage: 'zh-CN',
     mainEntity: {
       '@type': 'ItemList',
-      itemListElement: subjects.map((item, i) => ({
+      itemListElement: [...Object.values(studio), ...subjects].map((item, i) => ({
         '@type': 'ListItem', position: i + 1, name: item.name, url: site + item.path,
       })),
     },
@@ -31,6 +32,14 @@ export default function Exams() {
         </div>
         <div className={s.art} aria-hidden="true" />
       </header>
+      <nav aria-label="备考工具" className={s.serviceLinks}>
+        {Object.values(studio).map(tool => <Link href={tool.path} key={tool.path}>
+          <div><strong>{tool.name}</strong>
+            <span>{tool === studio.essay ? '找出项目草稿缺少的环节' : '把 Excel 表格变成单选练习'}</span>
+          </div>
+          <ArrowRight size={20} aria-hidden />
+        </Link>)}
+      </nav>
       <div className={s.heading}><h2>今天练哪一科？</h2><span>单选题 · 不限时</span></div>
       <ul className={s.grid}>
         {subjects.map((item, i) => {
