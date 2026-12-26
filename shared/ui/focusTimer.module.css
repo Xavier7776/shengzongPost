@@ -1,0 +1,30 @@
+.card { border:1px solid #e2e8f0; background:white; padding:17px 20px 20px; border-radius:14px; text-align:center }
+.card h2,.card button,.window button,button.compact,.controls { display:flex; align-items:center; justify-content:center; gap:7px }
+.card h2 { font-size:17px; font-weight:650; justify-content:space-between; margin-bottom:10px }
+.card h2 button { padding:6px; color:#546477; border-radius:6px }
+.card h2 button:hover { background:#eef5fc }
+.card svg,.window svg { width:16px; height:16px }
+.card .scene { width:100%; height:clamp(100px,9vw,142px); border-radius:9px; background:#d5e3ee center 62%/cover }
+.card strong { display:block; font:650 36px/1.6 var(--font-switzer,system-ui),sans-serif; font-variant-numeric:tabular-nums; letter-spacing:-.02em }
+.card .start { background:#087acf; border-radius:8px; min-height:39px; width:100%; color:white; font-size:14px; font-weight:550 }
+.card .start:hover { background:#0567b1 }
+button.compact { flex:none; font-size:13px; font-weight:550; font-variant-numeric:tabular-nums; border-radius:7px; padding:0 10px; color:#1168a8; background:#eff7fe }
+button.compact svg { width:16px; height:16px }
+body:has(.window[open]) { overflow:hidden }
+.window[open] { position:fixed; inset:0; margin:0; width:100%; height:100dvh; max-width:none; max-height:none; border:0; padding:16px; background:#31465a center/cover; color:white; display:grid; justify-items:center; align-content:space-between; gap:18px }
+.glass,.window .close { color:white; border:1px solid #ffffff50; background:#1925348c; backdrop-filter:blur(22px) saturate(125%); box-shadow:0 6px 32px #141a2529 }
+.window .close { justify-self:end; border-radius:22px; padding:0 15px; font-size:13px; height:38px }
+.glass { padding:18px 20px; border-radius:24px; text-align:center; margin-bottom:4vh; max-width:100% }
+.glass p { font-size:14px; letter-spacing:.08em }
+.glass [role=timer] { font:300 clamp(52px,8vw,76px)/1.25 system-ui,sans-serif; font-variant-numeric:tabular-nums; letter-spacing:-.035em; margin-bottom:10px }
+.controls button,.controls select { cursor:pointer; font-size:14px; height:40px; border:0; border-radius:22px; background:#ffffff21; padding:0 12px; color:white }
+.controls select:disabled { opacity:.8; cursor:default }
+.controls option { color:#192534; background:white }
+.controls button:first-of-type { background:white; color:#192534; min-width:110px }
+.window button:hover:enabled { background:#e4f2ff; color:#142940 }
+.window :is(button,select):focus-visible { outline:2px solid white; outline-offset:2px }
+@media(max-width:440px) {
+  .glass { padding:16px 10px }
+  .controls button,.controls select { padding:0 8px; font-size:13px }
+  button.compact { padding:0 6px; gap:4px }
+}

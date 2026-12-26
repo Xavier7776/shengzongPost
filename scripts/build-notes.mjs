@@ -46,5 +46,5 @@ ${preload}
 <script type="module" fetchpriority="high" src="/notes-app/${entry.fileName}" onerror="document.getElementById('status').textContent='加载失败，请刷新重试'"></script>
 <style>${css}</style>
 </head><body><div id="workspace">
-<div id="status" role="status" style="display:grid;height:100dvh;place-items:center;background:#fafbf9;color:#3e5147">正在打开知屿…</div>
+<div id="status" role="status" style="display:grid;height:100dvh;place-items:center;background:#f5f7fa;color:#435368">正在打开知屿…</div>
 </div></body></html>`)

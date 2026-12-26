@@ -28,7 +28,7 @@ export default function Workspace({startHome=false,pending}:{startHome?:boolean;
     return ()=>{active=false}
   },[startHome,pending])
   if(session) return <WorkspaceDialogs><Notes key={session.owner} {...session} startHome={startHome}/></WorkspaceDialogs>
-  return <main style={{display:'grid',height:'100dvh',placeItems:'center',background:'#fafbf9',color:'#3e5147'}}>
+  return <main style={{display:'grid',height:'100dvh',placeItems:'center',background:'#f5f7fa',color:'#435368'}}>
     {startHome && !pending && <script ref={script} dangerouslySetInnerHTML={{__html:startup}}/>}
     <div role="status">{error || '正在打开知屿…'} {error && <button onClick={()=>location.reload()}>重试</button>}</div>
   </main>

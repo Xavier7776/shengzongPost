@@ -1,16 +1,16 @@
-.library { width:min(100%,1050px); margin:auto; padding:clamp(30px,5.8vh,70px) clamp(24px,5vw,76px) 80px; container-type:inline-size; overflow-wrap:anywhere }
+.library { width:min(100%,1050px); margin:auto; padding:clamp(22px,4vh,40px) clamp(24px,4vw,54px) 80px; container-type:inline-size; overflow-wrap:anywhere }
 .heading,.heading>div,.filters,.folder,.tags,.batch,.batch>div,.commands,.row,.feedback,.open b { display:flex; align-items:center; gap:8px }
 .heading,.heading>div,.filters,.batch,.batch>div,.tags,.folder { flex-wrap:wrap }
 .heading,.batch,.feedback { justify-content:space-between }
 .heading { gap:16px; margin-bottom:28px }
-.heading h1 { font:600 clamp(29px,2.5vw,36px)/1.45 var(--notes-sans); letter-spacing:normal }
+.heading h1 { font:600 clamp(24px,2vw,29px)/1.45 var(--notes-sans); letter-spacing:normal }
 .library button,.feedback button { font-size:13px; font-weight:450; padding:4px 9px; gap:6px }
 .library svg,.feedback svg { width:16px; height:16px }
-.heading button { min-height:39px; border:1px solid var(--line); white-space:nowrap; padding:0 13px; color:#48594f; border-radius:9px }
-.library .primary { color:white; background:var(--accent); border-color:var(--accent); box-shadow:0 1px 3px #173f3417 }
+.heading button { min-height:39px; border:1px solid var(--line); white-space:nowrap; padding:0 13px; color:#435368; border-radius:9px }
+.library .primary { color:white; background:var(--accent); border-color:var(--accent); box-shadow:0 1px 3px #105b9217 }
 .library .primary:hover:enabled { color:white; background:var(--deep) }
 .search { border-radius:11px; background:var(--rail); border:1px solid var(--line); padding:0 16px; color:var(--muted); height:47px; transition:background .2s,box-shadow .2s,border-color .2s }
-.search:focus-within { background:white; border-color:#7d9e8b; box-shadow:0 0 0 3px #2157470e }
+.search:focus-within { background:white; border-color:#7d9e8b; box-shadow:0 0 0 3px #0875bf0e }
 .search input { flex:1; color:var(--ink); font-size:14px }
 .filters { gap:6px; margin-top:16px }
 .filters button,.tags button { font-size:12px; color:var(--accent); border-radius:6px; background:var(--soft); min-height:28px }
@@ -47,13 +47,13 @@
 /* Extend the note's hit area without taking clicks from the other controls. */
 .open:enabled::after { content:""; position:absolute; inset:0; cursor:pointer }
 .row>label,.row .tags button,.row .commands { position:relative; z-index:1 }
-.row[data-checked=true]::before { background:#f2f6f3 }
+.row[data-checked=true]::before { background:#f1f6fb }
 @media(hover:hover) {
-  .row:has(:where(.open:enabled:hover))::before { background:#edf5ef; box-shadow:inset 0 0 0 1px #ddebe1 }
+  .row:has(:where(.open:enabled:hover))::before { background:#ebf6ff; box-shadow:inset 0 0 0 1px #ddebe1 }
 }
-.row:has(:where(.open:focus-visible))::before { background:#edf5ef }
+.row:has(:where(.open:focus-visible))::before { background:#ebf6ff }
 .row[data-current=true]::before {
-  background:#e6f2ea; box-shadow:inset 3px 0 0 var(--accent), inset 0 0 0 1px #d7e8dc;
+  background:#eaf5ff; box-shadow:inset 3px 0 0 var(--accent), inset 0 0 0 1px #d7e8dc;
 }
 .row[data-current=true] .open b { color:var(--deep) }
 .row:has(.open:active)::before {

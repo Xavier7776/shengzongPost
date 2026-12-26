@@ -13,10 +13,10 @@
 .article h3 { margin:1.5em 0 .65em; font-size:1.14em; line-height:1.6; font-weight:650 }
 .article p { margin:.72em 0 }
 .article :is(pre,code) { font-size:.91em; white-space:pre-wrap }
-.article pre { background:#f5f7f4; padding:16px; border-radius:10px; overflow-x:auto }
+.article pre { background:#f5f7fa; padding:16px; border-radius:10px; overflow-x:auto }
 .article ul { list-style:disc; padding-left:1.4em }
 .article ol { list-style:decimal; padding-left:1.4em }
-.article blockquote,.notice { background:#eaf5ef; color:var(--deep); border-left:4px solid #287554; border-radius:4px 10px 10px 4px; padding:12px 20px }
+.article blockquote,.notice { background:#eff7ff; color:var(--deep); border-left:4px solid #087acf; border-radius:4px 10px 10px 4px; padding:12px 20px }
 .notice { font-size:15px; line-height:1.8 }
 .question { padding:20px 0 24px; border-bottom:1px solid var(--line) }
 .question:first-of-type { padding-top:0 }
@@ -39,7 +39,7 @@
 .detail { padding:8px 26px 26px }
 .detail>h3 { color:var(--deep); font-size:1.2em; border-left:3px solid var(--accent); padding-left:.65em }
 .detail>h3:first-child { margin-top:1em }
-.detail table th { background:#f2f7f4 }
+.detail table th { background:#f4f8fc }
 .detail table :is(td,th):first-child { padding-left:.75em }
 .detail table tr:nth-child(even) { background:#fafbf9 }
 .figure { margin:1.5em auto; text-align:center; font-size:14px; color:var(--muted) }
@@ -94,7 +94,7 @@
 .bar { display:grid; grid-template-columns:1fr auto; gap:3px 1em; margin-top:12px; font-variant-numeric:tabular-nums }
 .bar strong { color:var(--deep) }
 .bar>div { grid-column:1 / -1; height:12px; background:#eef3ef; position:relative; border-radius:3px }
-.bar b,.bar i { position:absolute; height:100%; background:#378463; border-radius:3px }
+.bar b,.bar i { position:absolute; height:100%; background:#0875bf; border-radius:3px }
 .bar b[data-negative=true] { background:#c47334 }
 .bar i { top:-20%; height:140%; border-left:1px solid #557062 }
 .experiments { margin:-5px 0 20px }

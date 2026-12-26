@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowRight, CalendarDays, Check, ChevronRight, Circle, LoaderCircle, RefreshCw } from 'lucide-react'
+import { ArrowRight, BookMarked, CircleCheck, Clock3, Route, CalendarDays, Check, ChevronRight, Circle, LoaderCircle, RefreshCw } from 'lucide-react'
 import type { Entry } from './model'
 import { thumbnailUrl, message, request } from './client'
 import { grades } from './learning'
@@ -82,10 +82,10 @@ export default function Overview({previousRef,initial,consume,entries,browse,vie
       <button className={s.primary} onClick={review} disabled={busy}>开始复习<ArrowRight/></button>
     </div>
     <div className={o.stats}>
-      <button onClick={browse} title="打开全部笔记">笔记总数<strong>{count}</strong></button>
-      <button onClick={review} title="查看今日计划">今日已练<strong>{data?.completed ?? '–'}<small> / {data?.goal ?? '–'}</small></strong></button>
-      <button onClick={review} title="打开复习">待复习<strong>{data?.due ?? '–'}</strong></button>
-      <button onClick={()=>setView('学习路径')} title="查看学习路径">路径进度<strong>{data?finished:'–'}<small> / {data?.path.length ?? '–'}</small></strong></button>
+      <button onClick={browse} title="打开全部笔记"><span>笔记总数<BookMarked aria-hidden="true"/></span><strong>{count}</strong></button>
+      <button onClick={review} title="查看今日计划"><span>今日已练<CircleCheck aria-hidden="true"/></span><strong>{data?.completed ?? '–'}<small> / {data?.goal ?? '–'}</small></strong></button>
+      <button onClick={review} title="打开复习"><span>待复习<Clock3 aria-hidden="true"/></span><strong>{data?.due ?? '–'}</strong></button>
+      <button onClick={()=>setView('学习路径')} title="查看学习路径"><span>路径进度<Route aria-hidden="true"/></span><strong>{data?finished:'–'}<small> / {data?.path.length ?? '–'}</small></strong></button>
     </div>
     {shortcuts && <nav aria-label="常用功能" className={o.quick}>{shortcuts}</nav>}
     {error && <p role="alert" className={s.error}>{error}<button onClick={()=>void load('read',active.current!.signal)}>重试</button></p>}

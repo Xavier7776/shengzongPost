@@ -12,6 +12,7 @@ import type { RecoveryView } from './RecoveryDialog'
 import { useLibrary } from './useLibrary'
 import { Library,Feedback } from './NoteLibrary'
 import Overview from './Overview'
+import FocusTimer from '@/shared/ui/FocusTimer'
 import type { Overview as Summary } from './insights'
 import { CapturePanel, Versions } from './CapturePanel'
 import { plain, type Pending, type Version } from './organize'
@@ -375,6 +376,14 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
   const closePanel = () => setPanel(null)
   const disabled = small && !!panel
   const learning = { owner, book, available:aiAvailable, busy, jump, onActivity:()=>refreshHome(v=>v+1) }
+  function leave(event: React.MouseEvent<HTMLAnchorElement>) {
+    if (processing.current) { event.preventDefault(); warn('请等待截图处理完成再离开。') }
+    else if (status === '未保存' || status === '待保存' || status === '保存中…') {
+      event.preventDefault()
+      const destination=event.currentTarget.href
+      void flush().then(() => window.location.assign(destination)).catch(() => {})
+    }
+  }
   const notice = <>
     {progress && <div role="status" className={s.progress}><LoaderCircle className="animate-spin" />{progress}{capture.waiting > 1 && ' 还剩 ' + (capture.waiting - 1) + ' 张'}</div>}
     {warning && <p role="alert" className={s.error}>{warning} <button onClick={() => warn('')}>知道了</button></p>}
@@ -423,15 +432,11 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
         <button disabled={busy} onClick={()=>void openRecovery('回收站')}><Trash2/>回收站</button>
         <button disabled={busy} onClick={()=>void openRecovery('完整备份')}><Download/>完整备份</button>
       </div>
-      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- direct visits run outside the blog router */}
-      <a className={s.back} href="/" onClick={event => {
-        if (processing.current) { event.preventDefault(); warn('请等待截图处理完成再离开。') }
-        else if (status === '未保存' || status === '待保存' || status === '保存中…') {
-          event.preventDefault()
-          const destination=event.currentTarget.href
-          void flush().then(() => window.location.assign(destination)).catch(() => {})
-        }
-      }}>博客首页<ArrowUpRight /></a>
+      <div className={s.exits}>
+        {owner>0 && <a className={s.back} href="/study" onClick={leave}>学习计划<ArrowUpRight /></a>}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- direct visits run outside the blog router */}
+        <a className={s.back} href="/" onClick={leave}>博客首页<ArrowUpRight /></a>
+      </div>
     </aside>
     <article className={s.paper} data-graph={graph} inert={locked || disabled || capture.writing || lib.working}>
       {graph && <Suspense fallback={null}><Graph key={items.length} activity={activity} owner={owner} entries={items} active={note.revision ? note.id : ''} jump={jump}
@@ -448,6 +453,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
           </div>}
           <span className={s.identity} title={owner<0?'访客笔记保存在独立空间。清除浏览器 Cookie 后无法找回。':'私人空间'}>
             {owner<0?'访客空间 · 仅此浏览器':'私人空间'}</span>
+          {!lib.active && <FocusTimer compact/>}
           {!small && !lib.active && <button className={s.newMobile} disabled={busy} onClick={()=>void browse()}><Notebook/>笔记管理</button>}
           {small && !lib.active && <button className={s.newMobile} disabled={busy} onClick={()=>void change()}><Plus/>新建笔记</button>}
         </> : <>
@@ -462,6 +468,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
         <button className={s.focus} title={focused ? '退出专注模式' : '专注模式'} aria-pressed={focused} onClick={toggleFocus}>
           {focused ? <Minimize /> : <Maximize />}
         </button>
+        {!small && (!left || !right) && <FocusTimer compact/>}
         <Versions note={note} busy={busy} restore={restore} flush={flush}/>
 
         </>}
@@ -472,7 +479,7 @@ export default function Notes({ owner, entries, initial, aiAvailable, pending, o
         <Library currentId={highlighted} showCreate={small || !left} browse={folder=>void browse(folder)} lib={lib} entries={items} owner={owner} folder={filter} open={jump} busy={busy}
           reset={()=>{setFilter('');lib.clear()}} create={()=>void change()} drop={()=>void drop(filter)}/>
       </div>}
-      {home && !lib.active && <div className={s.scroll}>
+      {home && !lib.active && <div className={s.scroll} data-overview="">
         {lib.feedback && <Feedback lib={lib}/>}
         {!right && notice}
         <Overview previousRef={previousRef} initial={firstOverview} consume={setFirstOverview} entries={items} browse={()=>void browse()} view={view} setView={setView} owner={owner} ai={aiAvailable} count={items.length} version={[activity,linkVersion,items[0]?.updated,items.length].join('/')}

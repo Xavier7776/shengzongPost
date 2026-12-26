@@ -1,48 +1,54 @@
-.page { width:min(100%,1040px); margin:0 auto; padding:clamp(36px,5.6vh,70px) clamp(28px,5vw,76px) 64px; line-height:1.65; overflow-wrap:anywhere; container-type:inline-size }
+.page { width:min(100%,1160px); margin:0 auto; padding:22px clamp(20px,2.4vw,42px) 64px; line-height:1.65; overflow-wrap:anywhere; container-type:inline-size }
 .intro,.quick,.page nav,.page header,.actions,.stats,.step,.empty { display:flex; align-items:center }
 .intro,.empty { justify-content:space-between; gap:15px }
-.intro h1 { font:600 clamp(31px,2.8vw,38px)/1.4 var(--notes-sans); color:var(--ink); letter-spacing:normal; margin-top:8px }
+.intro h1 { font:600 clamp(22px,2vw,26px)/1.4 var(--notes-sans); color:var(--ink); letter-spacing:normal; margin-top:3px }
 .page small,.note,.privacy { color:var(--muted); font-weight:400; font-size:13px }
-.intro button { font-size:14px; min-height:40px; padding:0 18px; margin-top:19px }
+.intro button { font-size:14px; min-height:40px; padding:0 18px; margin-top:0 }
 .intro svg { width:16px; height:16px }
-.intro small { display:flex; align-items:center; gap:8px; font-size:13px; letter-spacing:.03em; color:var(--accent) }
+.intro small { display:flex; align-items:center; gap:8px; font-size:13px; letter-spacing:.03em; color:var(--muted) }
 .intro small svg { width:15px; height:15px }
 @media(prefers-reduced-motion:no-preference) {
   .intro button svg,.point>svg,.weak>svg,.stats strong { transition:transform .2s var(--ease),color .2s }
   .intro button:hover svg,.point:hover>svg,.weak:hover>svg { transform:translateX(3px) }
   .stats>button:hover strong { color:var(--accent); transform:translateY(-2px) }
 }
-.stats { margin:30px 0 38px; background:var(--soft); padding:24px 0; border-radius:14px; color:#596b61; font-size:13px; font-variant-numeric:tabular-nums }
-.stats>button { flex:1; display:grid; justify-content:start; text-align:left; gap:9px; padding-left:4.5%; line-height:1.4; font-size:inherit; border-radius:0; font-weight:450; letter-spacing:.025em }
-.stats>button+button { border-left:1px solid #dbe4dc }
-.stats>button:hover:enabled { background:none; color:var(--accent) }
-.stats strong { color:var(--deep); font:500 32px/1.14 var(--notes-sans); font-variant-numeric:lining-nums tabular-nums; letter-spacing:-.03em }
-.stats small { font:400 16px/1.3 var(--notes-sans); color:#68786f; letter-spacing:0 }
-.quick { justify-content:space-between; padding:0; margin:-7px 0 25px }
+.intro,.page>section,.stats>button,.quick { border:1px solid var(--line); background:white; border-radius:14px }
+.intro { padding:18px 24px }
+.page>section { padding:8px 24px 24px }
+.stats { margin:16px 0; gap:14px; font-size:13px; color:#526478 }
+.stats>button { flex:1; min-width:0; display:grid; justify-content:stretch; text-align:left; gap:7px; padding:16px 20px; line-height:1.4; font-size:inherit }
+.stats span { display:flex; align-items:center; justify-content:space-between }
+.stats svg { color:#0087da }
+.stats button:nth-child(2) svg { color:#00a883 }
+.stats button:nth-child(3) svg { color:#ec8a26 }
+.stats button:nth-child(4) svg { color:#8b68df }
+.stats strong { color:var(--ink); font:650 29px/1.2 var(--notes-sans); font-variant-numeric:lining-nums tabular-nums; letter-spacing:-.03em }
+.stats small { font:400 15px/1.3 var(--notes-sans); letter-spacing:0 }
+.quick { justify-content:space-between; padding:6px 12px; margin:0 0 16px }
 .page .quick button { padding:6px 5px; gap:7px; font-size:13px; color:var(--accent); white-space:nowrap }
 .page .quick svg { width:16px; height:16px }
 .page header { gap:12px; justify-content:space-between; flex-wrap:wrap; border-bottom:1px solid var(--line) }
 .page header nav { gap:30px }
 .page header nav button { font-size:16px; height:51px; color:var(--muted); font-weight:500; position:relative; border-radius:0; margin:0; gap:6px }
 .page header nav button:hover:enabled { color:var(--ink); background:none }
-.page header nav button[aria-pressed=true] { color:var(--deep); font-weight:650 }
+.page header nav button[aria-pressed=true] { color:var(--accent); font-weight:650 }
 .page header nav button[aria-pressed=true]::after { content:""; position:absolute; bottom:-1px; height:2px; width:100%; background:var(--accent); border-radius:3px }
 .page header nav small { font-size:12px; font-variant-numeric:tabular-nums }
 .actions { gap:12px }
 .page .actions button { min-height:30px; gap:7px; font-size:12px; padding:0 4px; color:var(--muted); margin:0 }
-.page .actions button:last-child { border:1px solid #dbe5de; padding:0 11px; border-radius:8px; color:var(--accent); font-weight:500 }
+.page .actions button:last-child { border:1px solid var(--line); padding:0 11px; border-radius:8px; color:var(--accent); font-weight:500 }
 .page .actions svg { width:14px; height:14px }
 .actions i { display:flex; width:28px; height:17px; align-items:center; background:#b6bac0; border-radius:20px; padding:3px }
 .actions i::after { content:""; width:11px; height:11px; border-radius:50%; background:white }
 .actions [aria-checked=true] i { background:var(--accent); justify-content:end }
-.page .point,.page .weak,.page .step { width:100%; text-align:left; padding:24px 0 25px; justify-content:space-between; border-bottom:1px solid var(--line); border-radius:0; gap:22px }
+.page .point,.page .weak,.page .step { width:100%; text-align:left; padding:18px 0; justify-content:space-between; border-bottom:1px solid var(--line); border-radius:0; gap:22px }
 .page .point,.page .weak { padding-inline:3px; align-items:baseline }
 .page .point:hover:enabled,.page .weak:hover:enabled { background:none; color:var(--accent) }
-.point>small { font:500 15px/1.5 var(--notes-sans); font-variant-numeric:tabular-nums; color:#5f7b69; letter-spacing:.02em; flex:none }
+.point>small { font:500 15px/1.5 var(--notes-sans); font-variant-numeric:tabular-nums; color:var(--accent); letter-spacing:.02em; flex:none }
 .point div,.weak div,.step div { flex:1; min-width:0 }
-.page b { font-size:17px; line-height:1.55; font-weight:600; letter-spacing:.005em }
-.point p,.step p,.weak p { font-size:16px; color:#46534d; line-height:var(--reading-leading); margin-top:6px; font-weight:400; text-wrap:pretty }
-.point>svg,.step button:last-child svg,.weak>svg { color:#87978c; align-self:center; width:17px }
+.page b { font-size:16px; line-height:1.55; font-weight:600; letter-spacing:.005em }
+.point p,.step p,.weak p { font-size:14px; color:#526478; line-height:1.75; margin-top:6px; font-weight:400; text-wrap:pretty }
+.point>svg,.step button:last-child svg,.weak>svg { color:#8a9aaa; align-self:center; width:17px }
 .page .weak em { color:#92582d; font-size:12px; font-style:normal; flex:none }
 .page .step { gap:12px; align-items:flex-start; padding:12px 0 }
 .page .step button:first-child { margin-top:6px; color:var(--muted) }
@@ -55,20 +61,24 @@
 .empty>div { display:flex; gap:12px }
 .note,.privacy { margin-top:23px; font-size:12px; line-height:1.75 }
 .note+.privacy { margin-top:4px }
-@media(max-width:960px) { .stats { margin:26px 0 } }
-@media(max-width:600px) { .page { padding:26px 18px 52px } }
-@container (max-width:525px) {
-  .stats>button { padding-left:0; justify-content:center; text-align:center; gap:7px }
-  .stats { font-size:12px; padding:18px 0; border-radius:12px }
-  .stats strong { font-size:25px }
+@media(max-width:600px) { .page { padding:12px 10px 52px } }
+@container (max-width:680px) {
+  .stats { gap:8px; margin:10px 0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); font-size:12px }
+  .stats>button { padding:12px 15px; gap:5px }
+  .stats strong { font-size:23px }
   .stats small { font-size:13px }
+  .intro { padding:15px }
+  .page>section { padding:5px 15px 16px }
+  .quick { padding:8px; margin-bottom:10px }
+}
+@container (max-width:525px) {
   .intro button { padding:0 12px; font-size:13px }
   .page header { gap:0; border:0 }
   .page header nav { justify-content:space-between; width:100%; border-bottom:1px solid var(--line) }
   .page header nav button { height:43px; font-size:15px }
   .point p,.weak p,.step p { font-size:14px }
   .point>small { font-size:16px }
-  .intro h1 { font-size:29px }
+  .intro h1 { font-size:22px }
   .page .actions { width:100%; margin-top:12px; justify-content:space-between }
   .page .point,.page .weak { padding:18px 0; gap:11px }
   .page b { font-size:15px }
@@ -78,7 +88,7 @@
   .page .quick button { flex-direction:column; font-size:12px }
   .intro button { padding:0 9px; gap:4px }
   .page .point>small { display:none }
-  .page .quick button { min-width:55px; gap:5px }
+  .page .quick button { min-width:0; padding:5px 2px; gap:5px }
   .stats small { font-size:12px }
   .page header nav { gap:9px }
 }
