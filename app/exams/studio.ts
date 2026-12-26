@@ -12,7 +12,7 @@ export const studio = {
       ['它用的是什么 AI？', '使用少量中文项目管理例句训练的轻量句子分类模型，结合关键词和数字规则。每句只预测一个主要作用，可能误判，尤其是长句和其他领域的文章。关键词未原样出现也不代表跑题。'],
       ['能代替阅卷、查重或润色吗？', '这是一款结构自查工具，不提供分数预测、查重、生成式润色、代写或人工批改。请依据真实项目经历修改。'],
     ],
-    price: '9.9', url: '',
+    price: '9.9', url: 'https://mbd.pub/o/bread/YZaZmZttZQ==',
   },
   builder: {
     name: '自定义题库生成器', path: '/exams/builder',
@@ -25,7 +25,7 @@ export const studio = {
       ['支持哪些文件？', '支持 UTF-8 编码的 CSV 或制表符分隔文本，每个文件不超过 1.5 MB，每格最多 3000 字符。暂不直接读取 xlsx 文件。请自备题目和解析，工具不自动出题。'],
       ['能用于正式考试吗？', '导出的 HTML 文件内含答案与解析，适合个人复习或课堂自测。请勿用于保密考试，只分发你有权使用的内容。'],
     ],
-    price: '19.9', url: '',
+    price: '19.9', url: 'https://mbd.pub/o/bread/YZaZmZttaA==',
   },
 }
 export type Kind = keyof typeof studio
