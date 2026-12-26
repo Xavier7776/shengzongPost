@@ -3,6 +3,7 @@ import { getAllPosts } from '@/lib/db'
 import { getSkills } from '@/lib/db-skills'
 import { getEnabledProjects } from '@/lib/db'
 import { getSiteUrl } from '@/lib/site-url'
+import { subjects } from './exams/subjects'
 import { unstable_cache } from 'next/cache'
 
 const BASE_URL = getSiteUrl()
@@ -11,6 +12,8 @@ export const revalidate = 0
 
 export default unstable_cache(async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticPages: MetadataRoute.Sitemap = [
+    { url: BASE_URL + '/exams', changeFrequency: 'monthly', priority: 0.9 },
+    ...subjects.map(({ path }) => ({ url: BASE_URL + path, changeFrequency: 'monthly' as const, priority: 0.8 })),
     { url: BASE_URL, changeFrequency: 'weekly', priority: 1 },
     { url: `${BASE_URL}/blog`, changeFrequency: 'weekly', priority: 0.9 },
     { url: `${BASE_URL}/skills`, changeFrequency: 'daily', priority: 0.9 },
@@ -52,4 +55,4 @@ export default unstable_cache(async function sitemap(): Promise<MetadataRoute.Si
   } catch {
     return staticPages
   }
-}, ['published-sitemap-v3'], {revalidate:300,tags:['published-content']})
+}, ['published-sitemap-v4'], {revalidate:300,tags:['published-content']})

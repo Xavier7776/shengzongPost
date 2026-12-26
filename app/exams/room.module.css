@@ -1,0 +1,135 @@
+.room {
+  --ink:#113932; --pine:#075b48; --muted:#526961; --line:#dbe4de;
+  background:#f6f7f2; color:var(--ink); min-height:100svh;
+  padding:112px 5% 70px; font-size:15px; line-height:1.7;
+  font-family:var(--font-switzer), "PingFang SC","Microsoft YaHei",sans-serif;
+  overflow-wrap:anywhere;
+}
+.wrap {max-width:1140px; margin:auto}
+.room :is(a,button,h2,[tabindex]) {scroll-margin-block:110px 24px}
+.room :focus-visible {outline:3px solid #2071cc; outline-offset:3px}
+.room h1,.room h2,.room h3 {font-weight:750; line-height:1.35}
+.room h2 {font-size:21px}
+.cover {
+  position:relative; isolation:isolate; padding:38px 5%; overflow:hidden; border-radius:26px;
+  color:white; background:linear-gradient(108deg,#0d3933,#12574a); text-wrap:pretty;
+}
+.art {position:absolute; inset:0 2% 0 auto; width:39%; background:center/contain no-repeat url('/exam-notes.svg'); z-index:-1}
+.cover>div:first-child {max-width:61%}
+.kicker {font:600 12px var(--font-mono),monospace; color:#9ce5c9; letter-spacing:.14em}
+.cover h1 {font-size:clamp(34px,4.5vw,58px); margin:6px 0}
+.cover p {color:#daeee7; font-size:16px}
+.stats {font-weight:600; color:#ffda84; font-size:14px; margin-top:24px}
+.heading,.line,.buy,.start strong,.buy b,.actions,.topic,.back,.primary,.shop a {
+  display:flex; align-items:center; gap:8px
+}
+.heading,.line,.buy {justify-content:space-between}
+.heading {margin:36px 0 18px}
+.heading span,.line>span:last-child,.start>span,.fine,.hint {font-size:14px;color:var(--muted)}
+.grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.card,.quiz,.map,.shop {background:white; border:1px solid var(--line); border-radius:20px; box-shadow:0 4px 10px #14392704}
+.card {display:flex;flex-direction:column;transition:box-shadow .2s,border-color .2s}
+.start {padding:22px;flex:1;display:flex;flex-direction:column;border-radius:19px 19px 0 0}
+.icon {display:grid;place-items:center;width:48px;height:48px;border-radius:15px;background:#daf5e9;color:#08664e}
+.card:nth-child(4n+2) .icon {background:#fef0cc;color:#91551b}
+.card:nth-child(4n+3) .icon {background:#e6efff;color:#2e5b97}
+.card:nth-child(4n+4) .icon {background:#eeeaff;color:#6451a5}
+.count {font-variant-numeric:tabular-nums}
+.card h3 {margin:18px 0 3px; font-size:22px}
+.start p {margin:12px 0 20px; font-size:14px}
+.start strong {margin-top:auto; color:var(--pine)}
+.buy {font-size:13px; padding:12px 22px; min-height:50px; border-top:1px solid #edf1ec; border-radius:0 0 19px 19px; color:var(--muted)}
+.buy b {gap:2px;font-size:15px;color:var(--ink)}
+.fine {margin-top:32px;border-top:1px solid var(--line);padding-top:24px;line-height:1.9}
+.fine h2 {color:var(--ink);font-size:17px;margin-bottom:8px}
+.fine p+p {margin-top:4px}
+.fine nav {display:flex;gap:0 22px;flex-wrap:wrap;margin-top:16px}
+.fine a,.back {padding:10px 0;color:var(--pine);width:fit-content;font-weight:600}
+.fine a:hover,.back:hover {text-decoration:underline}
+.intro {margin:15px 0 26px}
+.intro h1 {font-size:clamp(26px,3vw,38px)}
+.intro p {color:var(--muted);margin-top:5px}
+.desk {display:grid;grid-template-columns:minmax(0,1fr) 328px;gap:18px 24px;align-items:start;grid-template-rows:auto 1fr}
+.quiz {grid-row:1 / 3; padding:32px}
+.topic {font-size:14px;color:var(--muted);flex-wrap:wrap;gap:8px 14px}
+.topic b {color:var(--pine);background:#e3f5eb;border-radius:7px;padding:4px 10px}
+.quiz h2 {font-size:18px;line-height:1.85; margin:20px 0; font-weight:600}
+.answers {display:grid;gap:12px}
+.answers button,.numbers button {
+  display:flex;align-items:center;text-align:left;gap:14px;border:1px solid #cedad3;border-radius:12px;
+  padding:14px 16px;min-height:44px;color:#213b37;position:relative;line-height:1.75
+}
+.quiz h2,.answers span,.feedback p {white-space:pre-wrap}
+.answers b {display:grid;place-items:center;border-radius:50%;background:#eef2ee;font-size:14px;flex:0 0 30px;height:30px}
+.answers svg {margin-left:auto;flex-shrink:0;width:19px}
+.answers [aria-disabled=true] {cursor:default}
+.desk .right {background:#e5f7ed;border-color:#2a8b6a;color:#095540}
+.desk .wrong {background:#fff0ea;border-color:#cf7054;color:#942d1a}
+.right b {background:#09644d;color:white}
+.wrong b {background:#a53522;color:white}
+.hint {margin-top:18px}
+.feedback {background:#f6f7f2;border-radius:12px;margin-top:18px;padding:18px}
+.feedback p {margin-top:6px;line-height:1.85}
+.actions {flex-wrap:wrap;margin-top:22px;gap:12px 18px}
+.primary,.shop a {color:white;background:var(--pine);min-height:48px;justify-content:center;padding:11px 20px;border-radius:12px;font-weight:650}
+.map,.shop {padding:22px}
+.map h2,.shop h2 {font-size:18px}
+.map progress {display:block;width:100%;height:6px;border-radius:4px;overflow:hidden;appearance:none;margin:14px 0 20px;background:#eef2ee;accent-color:var(--pine)}
+.map progress::-webkit-progress-bar {background:#eef2ee}
+.map progress::-webkit-progress-value {background:var(--pine)}
+.numbers {display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:10px}
+.numbers button {padding:0;justify-content:center;border-radius:10px;font-size:14px;font-weight:600}
+.numbers svg {position:absolute;right:1px;bottom:1px}
+.numbers [aria-current] {box-shadow:0 0 0 2px white,0 0 0 4px var(--pine)}
+.shop {background:#e6f2e9;border-color:#cfe2d7}
+.shop h2 {margin:12px 0 6px}
+.shop a {margin:16px 0 12px}
+.shop small {display:block;font-size:13px;color:#405d54}
+@media (hover:hover) {
+  .card:hover {border-color:#97baaa;box-shadow:0 8px 22px #1736260e}
+  .buy:hover,.answers button[aria-disabled=false]:hover {background:#edf8f1;border-color:#5b9580}
+  .primary:hover,.shop a:hover {background:#0c4137}
+  .start:hover strong {text-decoration:underline}
+}
+@media(max-width:1100px) {
+  .grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .desk {grid-template-columns:minmax(0,1fr) 288px;gap:16px}
+  .quiz {padding:22px}
+}
+@media(max-width:840px) {
+  .room {padding:86px 4% 54px}
+  .desk {grid-template-columns:100%;grid-template-rows:auto}
+  .quiz {grid-row:auto}
+  .cover {padding:26px}
+  .grid {gap:12px}
+  .start {padding:18px}
+  .buy {padding-inline:18px}
+}
+@media(max-width:600px) {
+  .cover {padding:22px 18px; border-radius:20px}
+  .cover>div:first-child {max-width:none}
+  .cover h1 {font-size:clamp(26px,7.7vw,36px);margin:8px 0 10px}
+  .art {width:36%;right:0;top:3px;bottom:auto;height:105px}
+  .kicker {font-size:10px;letter-spacing:.07em}
+  .cover p {font-size:14px;max-width:65%}
+  .stats {font-size:13px;margin-top:18px}
+  .grid {grid-template-columns:1fr}
+  .heading {margin:26px 0 14px}
+  .heading h2 {font-size:19px}
+  .start {display:grid;grid-template-columns:50px minmax(0,1fr) auto;column-gap:12px;align-items:center}
+  .start .line {display:contents}
+  .icon {grid-column:1;grid-row:1/3}
+  .start h3 {grid-column:2;grid-row:1;font-size:19px;margin:0}
+  .start>span {grid-column:2/4;grid-row:2}
+  .count {grid-column:3;grid-row:1}
+  .start p {grid-column:1/4;margin:12px 0 8px}
+  .start strong {grid-column:1/4}
+  .intro {margin:8px 0 16px}
+  .intro p,.topic {font-size:13px}
+  .quiz,.map,.shop {padding:18px 15px}
+  .quiz h2 {font-size:16px;margin:14px 0}
+  .answers button {padding:12px;gap:10px;align-items:flex-start}
+  .answers b {flex-basis:26px;height:26px}
+  .actions .primary {width:100%}
+  .feedback {padding:14px}
+}
