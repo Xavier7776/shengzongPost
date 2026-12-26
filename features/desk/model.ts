@@ -1,29 +1,24 @@
+import type { ReactNode } from 'react'
 import type { Entry, Saved } from '../notes/model'
 import type { Question } from '../questions/model'
 import type { PlannedTask } from '../study-plan/planner'
 import { focusLabels } from '../study-plan/model'
 
-export const labels = {
-  home:'工作台首页', plan:'学习计划', records:'学习记录', nightly:'晚间复盘',
-  notes:'我的笔记', graph:'知识图谱', path:'学习路径', capture:'截图整理',
-  bank:'我的题库', practice:'刷题练习', mistakes:'错题本', exams:'模拟考试',
-  experiments:'实验结果对比', guide:'嵌入式学习指南', settings:'工作台设置',
-}
+export const labels = {home:'今日任务', notes:'笔记', practice:'刷题', bank:'题库', mistakes:'错题本'}
 export type View = keyof typeof labels
 export const parseView = (value?: string | null): View =>
   value && Object.hasOwn(labels, value) ? value as View : 'home'
-export type Target = { view: View; id?: string; action?: 'create' | 'review' | 'library' | 'overview'; quote?: string }
+export type Target = { view:View; id?:string }
 export type Go = (view:View, data?:Omit<Target,'view'>) => void
-export const notesViews: View[] = ['notes','graph','path','capture']
 export const bankViews: View[] = ['bank','practice','mistakes']
 export type NotesBridge = {
-  active: boolean; target: Target; setEntries: (rows:Entry[])=>void; current:(id:string)=>void
-  refresh:()=>void; add:(note:Saved, text:string, index?:number)=>void
+  active: boolean; target: Target; setEntries: (rows:Entry[])=>void
+  add:(note:Saved, text:string, index?:number)=>void
   go:Go; linked:(id:string)=>Question[]
 }
 export type BankBridge = {
   active:boolean; target:Target; go:Go; grade:(correct:boolean)=>void
-  link:(item:Question)=>void; linked:(id:string)=>Entry|undefined; current:(title:string)=>void
+  link:(item:Question)=>void; linked:(id:string)=>{id:string;title?:string}|undefined; summary:ReactNode
   task?: PlannedTask; clearTask:()=>void
 }
 

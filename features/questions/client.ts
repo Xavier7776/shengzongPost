@@ -22,9 +22,9 @@ export async function write(owner: number, data: object) {
   return result.revision
 }
 
-export async function save(owner: number, draft: Draft, existing?: Question): Promise<Question> {
+export async function save(owner: number, draft: Draft, existing?: Question, noteId?: string): Promise<Question> {
   const id = existing?.revision ? existing.id : crypto.randomUUID()
-  const revision = await write(owner, { type: 'save', item: draft, id, revision: existing?.revision ?? 0 })
+  const revision = await write(owner, { type: 'save', item: draft, id, noteId, revision: existing?.revision ?? 0 })
   const { images, ...entry } = draft
   const createdDay = existing?.createdDay ?? new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date())
   return { ...entry, id, revision, createdDay, qCount: images.q.length, aCount: images.a.length }

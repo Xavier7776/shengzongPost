@@ -1,8 +1,9 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { pendingBatch } from '@/features/desk/useStudySync'
+import { validBatch } from '@/features/desk/sync-model'
 import LearningDesk from '@/features/desk/LearningDesk'
 import { parseView, practiceKey, practiceStats, related } from '@/features/desk/model'
-import { defaultPlan } from '@/features/study-plan/model'
 import { experimentProject, type Question } from '@/features/questions/model'
 
 const today='2026-11-23'
@@ -31,23 +32,34 @@ it('limits practice recommendations to active related questions and scopes count
   expect(parseView('mistakes')).toBe('mistakes')
 })
 
-it('rejects a changed note owner, isolates experiments and preserves the mounted plan across views',async()=>{
-  vi.stubGlobal('fetch',vi.fn().mockResolvedValue(Response.json({owner:3,entries:[{id:'x',title:'其他账号'}]})))
-  vi.stubGlobal('scrollTo',vi.fn())
+it('only exposes three tabs and keeps unfinished work when switching',async()=>{
+  vi.stubGlobal('fetch',vi.fn(async (url:string)=>Response.json(url.endsWith('desk-sync') ?
+    {day:today,count:4,correct:3,links:{}} : {owner:3,entries:[{id:'x',title:'其他账号'}]})))
   render(<LearningDesk owner={2} bank={[item,{...item,q:'实验记录',id:'q2',project:experimentProject}]} today={today}
-    records={[]} snapshot={defaultPlan(today)} disabled={false}
-    plan={<input aria-label="待保存的计划"/>} guide={null} journal={<p>记录视图</p>} nightly={null}
-    chooseDate={vi.fn()} record={vi.fn()}/>)
+    tasks={()=><input aria-label="待保存的计划"/>}/>)
+  const nav=within(screen.getByRole('navigation',{name:'学习导航'}))
+  expect(nav.getAllByRole('button').map(b=>b.textContent)).toEqual(['今日任务','笔记','刷题'])
+  fireEvent.change(screen.getByLabelText('待保存的计划'),{target:{value:'章节草稿'}})
+  fireEvent.click(nav.getByRole('button',{name:'笔记'}))
   expect(await screen.findByRole('alert')).toHaveTextContent('登录账号已变化')
   expect(screen.queryByText('其他账号')).toBeNull()
-  expect(screen.queryByText('实验记录')).toBeNull()
-  expect(screen.getByText(item.q)).toBeInTheDocument()
-  const nav=within(screen.getByRole('navigation',{name:'学习导航'}))
-  fireEvent.click(nav.getByRole('button',{name:'学习计划'}))
-  fireEvent.change(screen.getByLabelText('待保存的计划'),{target:{value:'章节草稿'}})
-  fireEvent.click(nav.getByRole('button',{name:'学习记录'}))
-  expect(location.search).toBe('?view=records')
-  expect(screen.getByText('记录视图')).toBeVisible()
-  fireEvent.click(nav.getByRole('button',{name:'学习计划'}))
+  expect(location.search).toBe('?view=notes')
+  fireEvent.click(nav.getByRole('button',{name:'今日任务'}))
   expect(screen.getByLabelText('待保存的计划')).toHaveValue('章节草稿')
+})
+
+it('keeps local history until acknowledged and reuses import keys for retries',()=>{
+  const id='10000000-0000-4000-8000-000000000001'
+  localStorage.setItem(practiceKey(2,today),'{"count":4,"correct":2}')
+  localStorage.setItem(practiceKey(3,today),'{"count":9,"correct":8}')
+  localStorage.setItem('zhiyu.links.v1.2',JSON.stringify({[id]:id,bad:'id'}))
+  const {batch,acknowledge}=pendingBatch(2,new Map())
+  expect(validBatch(batch)).toBe(true)
+  expect(batch.grades).toMatchObject([{day:today,count:4,correct:2}])
+  expect(batch.links).toEqual({[id]:id})
+  expect(pendingBatch(2,new Map()).batch).toEqual(batch)
+  expect(validBatch({...batch,grades:[{id,day:today,count:1,correct:2}]})).toBe(false)
+  acknowledge()
+  expect(pendingBatch(2,new Map()).batch).toEqual({grades:[],links:{}})
+  expect(practiceStats(practiceKey(3,today)).count).toBe(9)
 })
