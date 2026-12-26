@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { diagnose } from '@/app/exams/analysis'
+import { studio } from '@/app/exams/studio'
 import { example, parseTable } from '@/app/exams/table'
 
 describe('study tools', () => {
+  it('pairs each offline edition with its published price and storefront', () => {
+    expect(studio.essay).toMatchObject({ price: '9.9', url: 'https://mbd.pub/o/bread/YZaZmZttZQ==' })
+    expect(studio.builder).toMatchObject({ price: '19.9', url: 'https://mbd.pub/o/bread/YZaZmZttaA==' })
+  })
   const csv = example.map(row => row.join(',')).join('\r\n')
   it('reads spreadsheet paste, UTF-8 BOM and CSV with quoted newlines', () => {
     const tsv = example.map(row => row.join('\t')).join('\n')
