@@ -120,7 +120,7 @@ export default async function HomePage() {
         <div className="mx-auto max-w-6xl px-6 pt-8">
           <Link href="/exams" className="flex items-center justify-between gap-4 rounded-2xl bg-emerald-950 px-6 py-5 text-white hover:bg-emerald-900">
             <span><strong className="mr-4 text-xl">考证练习室</strong>
-              <span className="mt-1 block text-sm text-emerald-100 sm:inline">软考、教资、Python 等 8 科免费试做 · 逐题解析</span>
+              <span className="mt-1 block text-sm text-emerald-100 sm:inline">8 科免费试做 · AI 论文诊断 · 自定义题库生成</span>
             </span>
             <ChevronRight aria-hidden className="shrink-0" />
           </Link>
