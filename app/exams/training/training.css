@@ -1,0 +1,24 @@
+.ms-lab.training .ms-head p {max-width: 42em; text-wrap: pretty}
+.training .ms-layout :is(.ms-info, .ms-result) {margin-top: 0}
+.training .ms-result .rule {padding: 15px 18px; background: #fff3d9; color: #553d16; border-radius: 12px; margin: 0; line-height: 1.75}
+.training .rule b {display: block; color: #70450a; margin-bottom: 4px; font-size: 14px}
+.training .ms-choice svg {flex: none; margin-left: auto}
+.training .ms-sale {margin-top: 18px}
+.ms-lab.training .ms-info a {display: flex; align-items: center; gap: 7px; min-height: 44px}
+.ms-lab.training aside .ms-main {width: 100%; margin-top: 16px; padding: 12px; gap: 6px}
+.ms-lab.training .ms-sale a.try {display: inline-flex; align-items: center; gap: 5px; color: #ffda8c; min-height: 44px; margin: 6px 0}
+.ms-lab.training :is(.ms-info,.ms-sale,.ms-faq) a:not(.ms-main) {text-decoration: underline; text-underline-offset: 4px}
+.training .ms-turn {justify-content: flex-end}
+.training .ms-result [data-good] {scroll-margin-top: 120px}
+.training ::selection {color: #142c48; background: #ffdda0}
+@media(max-width:570px) {
+  .ms-lab.training .ms-head h1 {font-size: 28px}
+  .ms-lab.training .ms-choice {gap: 9px; padding: 11px; font-size: 15px}
+  .training .ms-result .rule {padding: 12px; font-size: 15px}
+  .training .ms-result h3 {margin-top: 16px; font-size: 17px}
+  .training .ms-head p {margin-top: 6px}
+  .training .ms-result .ms-turn .ms-main {flex: 1}
+}
+@media(prefers-reduced-motion:reduce) {
+  .ms-lab.training .ms-choice {transition: none}
+}

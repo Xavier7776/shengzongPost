@@ -3,6 +3,7 @@ import { ArrowUpRight, ArrowRight, BriefcaseBusiness, Layers, Cloud, Network, Co
 import { jsonLdText } from '@/lib/seo'
 import { meta, root, site, subjects, total, trail } from './subjects'
 import { studio } from './studio'
+import { training } from './training-info'
 import s from './room.module.css'
 
 const icons = [GanttChart, Network, Layers, CodeXml, Terminal, GraduationCap, BriefcaseBusiness, Cloud]
@@ -15,7 +16,7 @@ export default function Exams() {
     name: root.name, url: site + root.path, description, inLanguage: 'zh-CN',
     mainEntity: {
       '@type': 'ItemList',
-      itemListElement: [...Object.values(studio), ...subjects].map((item, i) => ({
+      itemListElement: [...Object.values(studio), training, ...subjects].map((item, i) => ({
         '@type': 'ListItem', position: i + 1, name: item.name, url: site + item.path,
       })),
     },
@@ -40,6 +41,10 @@ export default function Exams() {
           <ArrowRight size={20} aria-hidden />
         </Link>)}
       </nav>
+      <Link className={s.training} href={training.path}>
+        <span>员工培训试题模板 · 试做 3 题，免费下载 Excel 和学员试卷</span>
+        <ArrowRight size={18} aria-hidden />
+      </Link>
       <div className={s.heading}><h2>今天练哪一科？</h2><span>单选题 · 不限时</span></div>
       <ul className={s.grid}>
         {subjects.map((item, i) => {

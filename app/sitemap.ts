@@ -5,6 +5,7 @@ import { getEnabledProjects } from '@/lib/db'
 import { getSiteUrl } from '@/lib/site-url'
 import { studio } from './exams/studio'
 import { subjects } from './exams/subjects'
+import { training } from './exams/training-info'
 import { unstable_cache } from 'next/cache'
 
 const BASE_URL = getSiteUrl()
@@ -14,7 +15,7 @@ export const revalidate = 0
 export default unstable_cache(async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticPages: MetadataRoute.Sitemap = [
     { url: BASE_URL + '/exams', changeFrequency: 'monthly', priority: 0.9 },
-    ...[...Object.values(studio), ...subjects].map(({ path }) => ({ url: BASE_URL + path, changeFrequency: 'monthly' as const, priority: 0.8 })),
+    ...[...Object.values(studio), training, ...subjects].map(({ path }) => ({ url: BASE_URL + path, changeFrequency: 'monthly' as const, priority: 0.8 })),
     { url: BASE_URL, changeFrequency: 'weekly', priority: 1 },
     { url: `${BASE_URL}/blog`, changeFrequency: 'weekly', priority: 0.9 },
     { url: `${BASE_URL}/skills`, changeFrequency: 'daily', priority: 0.9 },
