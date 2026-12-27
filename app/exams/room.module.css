@@ -179,6 +179,9 @@
 .serviceLinks a:hover strong {text-decoration:underline}
 .serviceLinks strong {font-size:18px}
 .serviceLinks span {display:block;font-size:14px}
+.room a.training {display:flex;align-items:center;gap:14px;color:var(--pine);min-height:44px;margin:12px 0 0;padding:6px 2px;font-weight:600;font-size:15px;line-height:1.6}
+.training svg {flex:none}
+.room a.training:hover {text-decoration:underline;text-underline-offset:4px}
 @media(max-width:620px){
   .serviceLinks{grid-template-columns:100%;gap:10px}
   .serviceLinks a{padding:12px 16px}

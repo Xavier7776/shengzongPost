@@ -4,6 +4,7 @@ import { jsonLdText } from '@/lib/seo'
 import { site, trail } from './subjects'
 import { type Kind, studio } from './studio'
 import { StudioHeader } from './StudioHeader'
+import { training } from './training-info'
 import './studio.css'
 
 export default function Studio({ kind, children }: { kind: Kind; children: ReactNode }) {
@@ -38,6 +39,7 @@ export default function Studio({ kind, children }: { kind: Kind; children: React
           <section className="ms-info">
             <h2>{builder ? '题目从哪里来？' : '先试一段，再读报告'}</h2>
             <p>{builder ? '用自己的题目和解析，或点「填入示例」先试做 3 道挣值计算题。仅支持单选。' : '点「填入示例」，看看缺少复盘的草稿会得到什么提示。轻量分类模型可能误判，不能用于评分或查重。'}</p>
+            {builder && <><Link href={training.path}>下载员工培训试题模板 →</Link><br /></>}
             <Link href={other.path}>{other.name} →</Link><br />
             <Link href="/exams/ruankao-gaoxiang">软考高项模拟练习 →</Link>
           </section>
