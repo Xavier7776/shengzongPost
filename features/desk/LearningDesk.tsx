@@ -132,7 +132,8 @@ export default function LearningDesk({owner,bank,start,today,tasks,records}:Prop
         {!bank && bankActive && <p role="alert">题库暂时不可用。<button onClick={()=>location.reload()}>重新加载</button></p>}
       </Suspense>
     </main>
-    {historyOpen && <History owner={owner} records={records} entries={entries} questions={bank?questions:null} view={view}
+    {historyOpen && <History owner={owner} sync={stats} pending={pending}
+      receive={row=>update(prev=>[row,...prev.filter(q=>q.id!==row.id)])} records={records} entries={entries} questions={bank?questions:null} view={view}
       notesError={error} close={()=>openHistory(false)} go={go}/>}
     {pair && <Dialog title="关联笔记" close={()=>link(undefined)}>
       <LinkNote entries={entries} item={pair} current={links[pair.id]} select={async id=>{

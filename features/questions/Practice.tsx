@@ -103,7 +103,7 @@ export default function Practice({ desk, initialDeck, initialLimit=0, pool, init
       missed: correct ? prev.missed : [...prev.missed, { item: current, state: 'pending' }],
     })
     window.scrollTo({ top: 0, behavior: 'instant' })
-    desk?.grade(correct)
+    desk?.grade(current,correct)
     if (!correct) void sync(current)
   }
 

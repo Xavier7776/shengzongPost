@@ -87,3 +87,16 @@ body:has(.dialog[open]) {overflow:hidden}
   .dialog {padding:14px}
 }
 @media(max-width:400px){.bar nav button svg {display:none}.bar nav {gap:6px}}
+
+.history .legacy,.attempts p {font-size:13px;color:var(--muted)}
+.attemptBar {display:flex;align-items:center;justify-content:space-between}
+.history .attemptBar button,.history .attempts p button {display:inline-flex;width:auto;font-size:13px;gap:4px;color:#166ca7;font-weight:500}
+.attemptBar button[aria-expanded=false] svg {transform:rotate(-90deg)}
+.history .attemptBar button[aria-pressed] {padding:5px 9px;border-radius:6px;background:#f3f6fa;color:#526478}
+.history .attemptBar button[aria-pressed=true] {background:#ffebe7;color:#b43223}
+.history .attempt {gap:8px;border-top:1px solid #edf1f5;font-weight:450}
+.attempt time {font-variant-numeric:tabular-nums;color:var(--muted);font-size:12px}
+.attempt b {color:#b43223;font-size:12px;flex:none}
+.attempt b[data-correct=true] {color:#087556}
+.history .attempt span {white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.history .attempt:disabled {opacity:1;cursor:default;color:var(--muted)}

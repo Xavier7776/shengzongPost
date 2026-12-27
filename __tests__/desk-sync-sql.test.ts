@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
-import { practiceHistory, linkedQuestions, linkQuestion, readStudySync, syncBatch } from '@/lib/db/desk-sync'
+import { practiceAttempts, practiceHistory, linkedQuestions, linkQuestion, readStudySync, syncBatch } from '@/lib/db/desk-sync'
 import { saveQuestion } from '@/lib/db/private-questions'
 import { parseDraft } from '@/features/questions/model'
 
@@ -30,6 +30,9 @@ beforeAll(async()=>{
   const sql=readFileSync('supabase/migrations/071_study_sync.sql','utf8')
   await db.exec(sql)
   await db.exec(sql)
+  const details=readFileSync('supabase/migrations/072_practice_details.sql','utf8')
+  await db.exec(details)
+  await db.exec(details)
 },30000)
 afterAll(()=>db.close())
 
@@ -64,7 +67,34 @@ it('adds independent device totals exactly once per event and separates accounts
   await syncBatch(2,{grades:[b],links:{}})
   expect(await readStudySync(1,day)).toMatchObject({count:7,correct:4})
   expect(await readStudySync(1,yesterday)).toMatchObject({count:1,correct:0})
-  expect(await practiceHistory(1)).toEqual([{day,count:7,correct:4},{day:yesterday,count:1,correct:0}])
-  expect(await practiceHistory(2)).toEqual([{day,count:1,correct:0}])
+  expect(await practiceHistory(1)).toEqual([{day,count:7,correct:4,detailed:0},{day:yesterday,count:1,correct:0,detailed:0}])
+  expect(await practiceHistory(2)).toEqual([{day,count:1,correct:0,detailed:0}])
   expect(await readStudySync(2,day)).toMatchObject({count:1,correct:0})
+})
+
+it('preserves repeated attempts, China dates and the original title independently of the live bank',async()=>{
+  const question='20000000-0000-4000-8000-000000000002'
+  const day='2026-12-27'
+  const id='30000000-0000-4000-8000-000000000001'
+  const retry='30000000-0000-4000-8000-000000000002'
+  const wrong={id,question,day,count:1,correct:0,title:'Java 旧题',answeredAt:Date.parse('2026-12-26T16:00:02Z')}
+  const right={...wrong,id:retry,correct:1,answeredAt:wrong.answeredAt+5000}
+  await saveQuestion(1,question,0,item)
+  await syncBatch(1,{links:{},grades:[right,wrong,{day,id:first+':'+day,count:2,correct:1}]})
+  await syncBatch(1,{links:{},grades:[{...wrong,correct:1},right]})
+  expect(await practiceHistory(1,'java')).toEqual([{day,count:4,correct:2,detailed:2}])
+  expect(await practiceHistory(1,'别的题')).toEqual([])
+  expect(await practiceAttempts(1,day)).toMatchObject([
+    {id:retry,correct:true,time:'00:00:07',question,title:'Java 旧题',revision:1},
+    {id,correct:false,time:'00:00:02',question,title:'Java 旧题',revision:1},
+  ])
+  expect(await practiceAttempts(2,day)).toEqual([])
+  expect(await practiceAttempts(1,'2026-12-26')).toEqual([])
+  expect(await linkedQuestions(2,[question],id)).toEqual([])
+  expect(await linkedQuestions(1,[question],id)).toMatchObject([{id:question}])
+  await db.query('UPDATE private_questions SET archived=true,q=$1 WHERE id=$2',['新题',question])
+  expect((await practiceAttempts(1,day))[0]).toMatchObject({archived:true,title:'Java 旧题'})
+  await db.query('DELETE FROM private_questions WHERE user_id=1 AND id=$1',[question])
+  expect((await practiceAttempts(1,day))[0]).toMatchObject({revision:null,title:'Java 旧题'})
+  expect(await readStudySync(1,day)).toMatchObject({count:4,correct:2})
 })

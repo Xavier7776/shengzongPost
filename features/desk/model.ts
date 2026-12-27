@@ -17,7 +17,7 @@ export type NotesBridge = {
   go:Go; linked:(id:string)=>Question[]
 }
 export type BankBridge = {
-  active:boolean; target:Target; go:Go; grade:(correct:boolean)=>void
+  active:boolean; target:Target; go:Go; grade:(question:Question,correct:boolean)=>void
   link:(item:Question)=>void; linked:(id:string)=>{id:string;title?:string}|undefined; summary:ReactNode
   task?: PlannedTask; clearTask:()=>void
 }
