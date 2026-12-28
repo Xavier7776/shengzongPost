@@ -1,14 +1,18 @@
 // app/skills/page.tsx
 import type { Metadata } from 'next'
+import { unstable_cache } from 'next/cache'
 import { Suspense } from 'react'
 import TrendingTabs from './TrendingTabs'
 import TrendingList from './TrendingList'
 import SkillTrendingSwitch from './SkillTrendingSwitch'
 import SkillList from './SkillList'
 import { getSkills, getSkillCategories } from '@/lib/db-skills'
+import { getTrending } from '@/lib/db-trending'
+import { logFailure } from '@/lib/security/log'
 
-// Skills 页面：Trending 视图客户端 fetch（已有模块级缓存），Skills 视图服务端查询
-// 用 ISR 60 秒缓存加速二次访问
+// Include the default ranking in the prefetched route. Match the public API's TTL.
+const dailyRanking = unstable_cache(() => getTrending('daily', 30), ['daily-ranking-v1'], { revalidate: 300 })
+
 export const revalidate = 60
 
 export const metadata: Metadata = {
@@ -25,6 +29,12 @@ export default async function SkillsPage({
   const view = viewRaw === 'skills' ? 'skills' : 'trending'
   const trendingTab = (trending_tab || 'daily') as 'daily' | 'weekly' | 'growth'
   const page = Math.max(1, parseInt(pageRaw || '1', 10))
+  const initial = view === 'trending' && trendingTab === 'daily'
+    ? await dailyRanking().catch(error => {
+        logFailure('skills/daily', error)
+        return undefined // The client can retry through the existing API.
+      })
+    : undefined
 
   // Skills 视图需要服务端查询数据
   let skillsData: {
@@ -54,7 +64,7 @@ export default async function SkillsPage({
               <TrendingTabs />
             </Suspense>
           </div>
-          <TrendingList period={trendingTab} />
+          <TrendingList period={trendingTab} initial={initial} />
         </>
       ) : skillsData ? (
         <SkillList

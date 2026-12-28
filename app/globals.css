@@ -66,6 +66,8 @@ html {
   transition-behavior: allow-discrete;
 }
 .site-drawer[open] { display: flex; flex-direction: column; }
+/* Manual dismissal animates while open. Once closed, never cover the new route. */
+.site-drawer:not([open]), .site-drawer:not([open])::backdrop { transition: none !important; }
 .site-drawer[open]:not([data-closing]) { opacity: 1; }
 .site-drawer::backdrop {
   background: rgb(0 0 0 / 0.4);

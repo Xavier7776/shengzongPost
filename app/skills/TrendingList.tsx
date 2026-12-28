@@ -33,6 +33,7 @@ interface TrendingItem {
 
 interface TrendingListProps {
   period: 'daily' | 'weekly' | 'growth'
+  initial?: { trending: TrendingItem[]; crawledAt: string | null }
 }
 
 const PERIOD_LABELS: Record<string, string> = {
@@ -48,6 +49,9 @@ const MAX_AGE = 60 * 60 * 1000     // 1 小时内可立即显示旧数据
 const cache = new Map<string, { items: TrendingItem[]; crawledAt: string | null; ts: number }>()
 
 export default function TrendingList(props: TrendingListProps) {
+  if (props.initial) {
+    return <Ranking period={props.period} items={props.initial.trending} crawledAt={props.initial.crawledAt} />
+  }
   return <TrendingPeriod key={props.period} {...props} />
 }
 
@@ -105,16 +109,6 @@ function TrendingPeriod({ period }: TrendingListProps) {
     return () => controller.abort()
   }, [period])
 
-  // 计算 maxStars 用于进度条比例
-  const maxStars = useMemo(() => {
-    if (items.length === 0) return 0
-    return Math.max(...items.map(i => i.stars))
-  }, [items])
-
-  // 拆分 Top3 和其余
-  const top3 = useMemo(() => items.filter(i => i.rank <= 3), [items])
-  const rest = useMemo(() => items.filter(i => i.rank > 3), [items])
-
   if (loading) {
     // 骨架屏：与实际布局结构对齐（统计面板 + Top3 + 列表）
     return (
@@ -171,6 +165,19 @@ function TrendingPeriod({ period }: TrendingListProps) {
     )
   }
 
+  return <Ranking period={period} items={items} crawledAt={crawledAt} refreshing={refreshing} />
+}
+
+function Ranking({ period, items, crawledAt, refreshing }: {
+  period: TrendingListProps['period']
+  items: TrendingItem[]
+  crawledAt: string | null
+  refreshing?: boolean
+}) {
+  const maxStars = useMemo(() => Math.max(0, ...items.map(i => i.stars)), [items])
+  const top3 = useMemo(() => items.filter(i => i.rank <= 3), [items])
+  const rest = useMemo(() => items.filter(i => i.rank > 3), [items])
+
   if (items.length === 0) {
     return (
       <div className="flex flex-col items-center py-20 gap-3 text-gray-400">
@@ -189,7 +196,7 @@ function TrendingPeriod({ period }: TrendingListProps) {
           {crawledAt && (
             <>
               <span className="text-gray-300">更新于</span>{' '}
-              {new Date(crawledAt).toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' })}
+              {new Date(crawledAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' })}
               <span className="text-gray-200 mx-1">·</span>
             </>
           )}
