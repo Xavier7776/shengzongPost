@@ -2,6 +2,7 @@ import type { Entry, Saved } from '@/features/notes/model'
 import type { Pending } from '@/features/notes/organize'
 import type { Attempt, Digest } from '@/features/notes/insights'
 import { day, dayStart, type Edge, type Settings } from '@/features/notes/workspace'
+import type { User } from './users'
 import { sql } from './_core'
 
 export const recentCount=10
@@ -19,7 +20,20 @@ export type Snapshot={owner:number;notes:Row[]|null;pending:Pending[]|null;study
 // A session may supply a signed positive account ID or a guest token hash.
 // Check the live role in the same statement as the private read and account
 // registration. Only internal insights calls have an already verified guest ID.
-export async function readSnapshot(owner:number|null,hash:string|null,mode:'home'|'library'|'insights') {
+type Mode = 'home' | 'library' | 'insights'
+type Account = Pick<User, 'id' | 'email' | 'password' | 'role'>
+
+export async function readSnapshot(owner:number|null,hash:string|null,mode:Mode) {
+  return (await querySnapshot(owner,hash,mode,false))?.snapshot
+}
+
+// A signed JWT still needs a live email, role and password check. This lookup
+// never creates a workspace. First-time registration happens after validation.
+export async function lookupNotebook(id:number, mode:'home'|'library') {
+  return querySnapshot(id,null,mode,true)
+}
+
+async function querySnapshot(owner:number|null,hash:string|null,mode:Mode,lookup:boolean) {
   const study=mode==='home'||mode==='insights'
   const session=mode==='home'||mode==='library'
   const directory=mode!=='insights'
@@ -33,9 +47,12 @@ export async function readSnapshot(owner:number|null,hash:string|null,mode:'home
     )
   ), registered AS (
     INSERT INTO study_note_spaces (id,account_id)
-      SELECT id,id FROM space WHERE ${session}::boolean AND id>0 ON CONFLICT DO NOTHING
+      SELECT id,id FROM space WHERE ${session && !lookup}::boolean AND id>0 ON CONFLICT DO NOTHING
   )
   SELECT s.id AS owner,
+    CASE WHEN ${lookup} THEN (SELECT json_build_object('id',id,'email',email,'role',role,'password',password)
+      FROM users WHERE id=s.id) END AS account,
+    CASE WHEN ${lookup} THEN EXISTS(SELECT 1 FROM study_note_spaces WHERE id=s.id) END AS registered,
     (SELECT json_agg(item) FROM (
       SELECT n.id,n.title,n.folder,n.revision,n.updated_at AS updated,
         CASE WHEN ${directory} THEN n.tags END AS tags,
@@ -74,7 +91,9 @@ export async function readSnapshot(owner:number|null,hash:string|null,mode:'home
         FROM study_insights WHERE user_id=s.id)
     ) END AS study
   FROM space s`
-  return result as Snapshot|undefined
+  if (!result) return
+  const { account, registered, ...snapshot } = result
+  return { account: account as Account | null, registered: Boolean(registered), snapshot: snapshot as Snapshot }
 }
 
 // Explicitly project the client directory. Quiz answers, activity, and body

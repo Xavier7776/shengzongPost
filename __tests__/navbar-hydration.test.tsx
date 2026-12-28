@@ -25,7 +25,7 @@ it('prepares public destinations without hover and keeps private data out of ful
   </>)
   expect(getByText('博客')).toHaveAttribute('data-prefetch', 'true')
   expect(getByText('热门')).toHaveAttribute('data-prefetch', 'true')
-  expect(getByText('学习')).toHaveAttribute('data-prefetch', 'null')
+  expect(getByText('学习')).toHaveAttribute('data-prefetch', 'true')
   expect(getByText('个人设置')).toHaveAttribute('data-prefetch', 'null')
 })
 
@@ -44,7 +44,7 @@ it.each([{saveData: true}, {effectiveType: '2g'}, {effectiveType: 'slow-2g'}])('
   fireEvent.pointerLeave(blog)
   expect(blog).toHaveAttribute('data-prefetch', 'false')
   fireEvent.focus(study)
-  expect(study).toHaveAttribute('data-prefetch', 'null')
+  expect(study).toHaveAttribute('data-prefetch', 'true')
   fireEvent.blur(study)
   expect(study).toHaveAttribute('data-prefetch', 'false')
 })
@@ -101,7 +101,7 @@ it('hydrates route-dependent active links consistently and then tracks the brows
         expect(links).toHaveLength(1)
         expect(links[0]).toHaveTextContent('学习')
         expect(links[0]).toHaveAttribute('href', '/study')
-        expect(links[0]).toHaveAttribute('data-prefetch', 'null')
+        expect(links[0]).toHaveAttribute('data-prefetch', 'true')
       }
       navigation.pathname = '/study'
       await act(async () => { root?.render(<Navbar />) })

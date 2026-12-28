@@ -20,7 +20,7 @@ type Props = Pick<ComponentProps<'a'>, 'children' | 'className' | 'title' | 'ari
 
 // Only public destinations may be fully prefetched. Next schedules visible links
 // and deduplicates the same destination in the header, drawer and hero.
-const publicRoutes = new Set(['/', '/blog', '/skills', '/work', '/projects', '/search', '/notes', '/login'])
+const publicRoutes = new Set(['/', '/blog', '/skills', '/work', '/projects', '/search', '/notes', '/study', '/login'])
 
 export default function IntentLink({ href, children, className, ...props }: Props) {
   const [intent, setIntent] = useState(false)
