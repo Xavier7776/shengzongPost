@@ -51,6 +51,14 @@ type Reply = Result<Value, &'static str>;
 // is synchronous. No session, connection or editor state lives in the module.
 pub fn dispatch(op: &str, data: &Value) -> Reply {
     match op {
+        #[cfg(feature = "server")]
+        "ui.admin" => ui::admin::render(data),
+        #[cfg(feature = "server")]
+        "ui.login" => ui::admin::login(data),
+        #[cfg(feature = "server")]
+        "admin.entry" => ui::admin::entry(data),
+        #[cfg(feature = "web")]
+        "admin.filter" => ui::blog::admin(data),
         #[cfg(feature = "planner")]
         "review.interval" => review::interval(data),
         #[cfg(feature = "planner")]

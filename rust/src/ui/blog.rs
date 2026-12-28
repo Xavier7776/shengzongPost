@@ -2,6 +2,52 @@ use super::{Node, block, element, slot, text, tree};
 use crate::Reply;
 use serde_json::{Value, json};
 
+// Dashboard tags are exact matches, unlike the public search. Keep the
+// browser's UTF-16 ordering even for non-BMP tags.
+pub fn admin(s: &Value) -> Reply {
+    let mut tags = vec![];
+    let mut indices = vec![];
+    let tag = s["tag"].as_str().filter(|t| !t.is_empty());
+    for (i, p) in s["posts"]
+        .as_array()
+        .ok_or("文章列表无效")?
+        .iter()
+        .enumerate()
+    {
+        let mut matches = tag.is_none();
+        for t in p["tags"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
+            matches |= Some(t) == tag;
+            tags.push(t);
+        }
+        let status = match s["status"].as_str() {
+            Some("published") => p["published"] == true,
+            Some("draft") => p["published"] != true,
+            _ => true,
+        };
+        if matches && status {
+            indices.push(i);
+        }
+    }
+    tags.sort_unstable_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
+    tags.dedup();
+    Ok(json!({"indices":indices,"tags":tags}))
+}
+
+#[cfg(test)]
+#[test]
+fn drafts_keep_the_full_filter_list() {
+    let result = admin(&json!({"tag":"Rust","status":"draft","posts":[
+        {"tags":["Rust","Rust"],"published":false},{"tags":["rust","JS"],"published":false},
+        {"tags":["Rust"],"published":true}]}))
+    .unwrap();
+    assert_eq!(result, json!({"indices":[0],"tags":["JS","Rust","rust"]}));
+}
+
 pub fn select(state: &Value) -> Reply {
     let q = state["query"]
         .as_str()

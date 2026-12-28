@@ -5,6 +5,7 @@ import { useState, useMemo, useCallback } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { PenLine, Eye, EyeOff, X, CheckSquare, Square, Trash2, Loader2 } from 'lucide-react'
+import { web } from '@/shared/rust/web'
 import AdminActions from '@/components/admin/AdminActions'
 
 interface PostMeta {
@@ -29,23 +30,17 @@ export default function AdminPostList({ posts }: { posts: PostMeta[] }) {
   const [batchLoading, setBatchLoading] = useState(false)
   const [tagsExpanded, setTagsExpanded] = useState(false)
 
-  // 聚合所有 tags
-  const allTags = useMemo(() => {
-    const set = new Set<string>()
-    posts.forEach(p => p.tags?.forEach(t => set.add(t)))
-    return Array.from(set).sort()
-  }, [posts])
+  const filters = useMemo(() => posts.map(({ tags, published }) => ({ tags, published })), [posts])
+  const { allTags, filtered } = useMemo(() => {
+    const { indices, tags } = web<{ indices: number[]; tags: string[] }>('admin.filter', {
+      posts: filters, tag: activeTag, status: activeStatus,
+    })
+    return { allTags: tags, filtered: indices.map(i => posts[i]) }
+  }, [posts, filters, activeTag, activeStatus])
 
   const VISIBLE_TAGS = 6
   const visibleTags = tagsExpanded ? allTags : allTags.slice(0, VISIBLE_TAGS)
   const hasMoreTags = allTags.length > VISIBLE_TAGS
-
-  const filtered = useMemo(() => posts.filter(p => {
-    if (activeTag && !p.tags?.includes(activeTag)) return false
-    if (activeStatus === 'published' && !p.published) return false
-    if (activeStatus === 'draft' && p.published) return false
-    return true
-  }), [posts, activeTag, activeStatus])
 
   const toggleSelect = useCallback((slug: string) => {
     setSelectedSlugs(prev => {
