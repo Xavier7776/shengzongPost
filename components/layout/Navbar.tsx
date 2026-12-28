@@ -3,6 +3,7 @@
 import Image from 'next/image'
 import { useState, useEffect, useRef, useCallback, useId } from 'react'
 import Link from 'next/link'
+import IntentLink from '@/components/ui/IntentLink'
 import { usePathname, useRouter } from 'next/navigation'
 import { useSession, signOut } from 'next-auth/react'
 import { Menu, X, LogOut, User, PenLine, ChevronRight, Search, Bell, LayoutDashboard } from 'lucide-react'
@@ -158,7 +159,7 @@ export default function Navbar() {
         <div className={`${isArticleReader ? 'reader-site-nav-inner' : pathname === '/gallery' ? 'relative px-5 sm:px-8 lg:px-12' : 'max-w-6xl mx-auto px-6'} flex items-center justify-between`}>
 
           {/* Logo */}
-          <Link href="/" prefetch={false} className="flex items-center gap-2.5">
+          <IntentLink href="/" className="flex items-center gap-2.5">
             <Image
               src="/logo.png"
               alt="MindStack"
@@ -170,36 +171,34 @@ export default function Navbar() {
               Mind<span className={isGalleryHero ? 'text-white' : 'text-blue-600'}>Stack</span>
             </span>
             {isArticleReader && <span className="reader-site-label">技术手册</span>}
-          </Link>
+          </IntentLink>
 
           {/* 桌面端导航 */}
           <div className={`hidden items-center md:flex ${isAdmin ? 'space-x-3 lg:space-x-5 xl:space-x-8' : 'space-x-5 lg:space-x-8 xl:space-x-10'} ${isArticleReader ? 'reader-desktop-links' : ''} ${pathname === '/gallery' && !isAdmin ? 'md:absolute md:left-1/2 md:-translate-x-1/2' : ''}`}>
             {navItems.map(({ label, href }) => {
               const isActive = href === activeHref
               return (
-                <Link
+                <IntentLink
                   key={href}
                   href={href}
-                  prefetch={false}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`whitespace-nowrap capitalize text-xs font-black tracking-widest transition-all duration-300 relative py-2 ${
+                  className={`nav-option whitespace-nowrap capitalize text-xs font-black tracking-widest py-2 ${
                     isGalleryHero
-                      ? isActive ? 'text-white' : 'text-white/65 hover:text-white'
+                      ? isActive ? 'nav-option-dark text-white' : 'nav-option-dark text-white/65 hover:text-white'
                       : isActive ? 'text-gray-900' : 'text-gray-600 hover:text-gray-900'
                   }`}
                 >
                   {label}
                   {isActive && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 rounded-full" />}
-                </Link>
+                </IntentLink>
               )
             })}
             {/* 通知铃铛 */}
             <NotificationBell dark={isGalleryHero} />
             {/* 搜索入口：跳转 /search（原 ⌘K 命令面板已移除） */}
-            <Link
+            <IntentLink
               href="/search"
-              prefetch={false}
-              className={`flex items-center gap-2 text-xs font-black tracking-widest transition-colors py-2 ${isGalleryHero ? 'text-white/65 hover:text-white' : 'text-gray-600 hover:text-gray-900'}`}
+              className={`nav-option flex items-center gap-2 text-xs font-black tracking-widest py-2 ${isGalleryHero ? 'nav-option-dark text-white/65 hover:text-white' : 'text-gray-600 hover:text-gray-900'}`}
               title="搜索 (Cmd/Ctrl + K)"
             >
               <Search className="w-4 h-4" />
@@ -207,7 +206,7 @@ export default function Navbar() {
               <kbd className={`hidden lg:inline-block text-[10px] font-mono rounded px-1.5 py-0.5 ${isGalleryHero ? 'border border-white/10 bg-white/10 text-white/50' : 'border border-gray-200 bg-gray-100 text-gray-600'}`}>
                 ⌘K
               </kbd>
-            </Link>
+            </IntentLink>
             <UserMenu dark={isGalleryHero} />
           </div>
 
@@ -226,9 +225,9 @@ export default function Navbar() {
                 </div>
               </Link>
             ) : (
-              <Link href="/login" prefetch={false} className={`text-xs font-black transition-colors px-3 py-1.5 rounded-xl border ${isGalleryHero ? 'border-white/20 text-white/70 hover:border-white/40 hover:text-white' : 'border-gray-200 text-gray-500 hover:text-gray-900'}`}>
+              <IntentLink href="/login" className={`text-xs font-black transition-colors px-3 py-1.5 rounded-xl border ${isGalleryHero ? 'border-white/20 text-white/70 hover:border-white/40 hover:text-white' : 'border-gray-200 text-gray-500 hover:text-gray-900'}`}>
                 登录
-              </Link>
+              </IntentLink>
             )}
             <button
               onClick={handleOpen}
@@ -267,12 +266,12 @@ export default function Navbar() {
           >
             {/* 抽屉顶部 */}
             <div className="flex items-center justify-between px-6 py-5 border-b border-gray-50">
-              <Link href="/" prefetch={false} onClick={handleClose} className="flex items-center gap-2">
+              <IntentLink href="/" onClick={handleClose} className="flex items-center gap-2">
                 <Image src="/logo.png" alt="MindStack" width={24} height={24} className="w-6 h-6 rounded-full" />
                 <span className="tracking-tighter text-lg font-black text-gray-900">
                   Mind<span className="text-blue-600">Stack</span>
                 </span>
-              </Link>
+              </IntentLink>
               <button
                 onClick={handleClose}
                 aria-label="关闭导航"
@@ -289,14 +288,13 @@ export default function Navbar() {
               {navItems.map(({ label, href }) => {
                 const isActive = href === activeHref
                 return (
-                  <Link
+                  <IntentLink
                     key={href}
                     href={href}
-                    prefetch={false}
                     onClick={handleClose}
                     aria-current={isActive ? 'page' : undefined}
                     className={`flex items-center justify-between px-3 py-3 rounded-xl text-sm font-bold transition-colors ${
-                      isActive ? 'bg-blue-50 text-blue-600' : 'text-gray-700 hover:bg-gray-50'
+                      isActive ? 'bg-blue-50 text-blue-600' : 'text-gray-700 hover:bg-blue-50 hover:text-blue-700 active:bg-blue-100'
                     }`}
                   >
                     <span className="capitalize">{label}</span>
@@ -304,16 +302,15 @@ export default function Navbar() {
                       ? <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
                       : <ChevronRight className="w-4 h-4 text-gray-600" />
                     }
-                  </Link>
+                  </IntentLink>
                 )
               })}
 
               {/* 搜索入口 */}
-              <Link
+              <IntentLink
                 href="/search"
-                prefetch={false}
                 onClick={handleClose}
-                className="flex items-center justify-between px-3 py-3 rounded-xl text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors"
+                className="flex items-center justify-between px-3 py-3 rounded-xl text-sm font-bold text-gray-700 hover:bg-blue-50 hover:text-blue-700 active:bg-blue-100 transition-colors"
               >
                 <span className="flex items-center gap-2">
                   <Search className="w-4 h-4 text-gray-600" />
@@ -322,14 +319,14 @@ export default function Navbar() {
                 <kbd className="text-[10px] font-mono text-gray-600 bg-gray-100 border border-gray-200 rounded px-1.5 py-0.5">
                   ⌘K
                 </kbd>
-              </Link>
+              </IntentLink>
 
               {/* 通知入口（仅登录用户） */}
               {session && (
                 <Link
                   href="/notifications"
                   onClick={handleClose}
-                  className="flex items-center justify-between px-3 py-3 rounded-xl text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors"
+                  className="flex items-center justify-between px-3 py-3 rounded-xl text-sm font-bold text-gray-700 hover:bg-blue-50 hover:text-blue-700 active:bg-blue-100 transition-colors"
                 >
                   <span className="flex items-center gap-2">
                     <Bell className="w-4 h-4 text-gray-600" />
@@ -363,15 +360,15 @@ export default function Navbar() {
                   </div>
 
                   <Link href={userId ? `/profile/${userId}` : '/profile'} onClick={handleClose}
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-gray-700 hover:bg-gray-50 transition-colors">
+                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 active:bg-blue-100 transition-colors">
                     <User className="w-4 h-4 text-gray-600" />个人主页
                   </Link>
                   <Link href="/profile" onClick={handleClose}
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-gray-700 hover:bg-gray-50 transition-colors">
+                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 active:bg-blue-100 transition-colors">
                     <PenLine className="w-4 h-4 text-gray-600" />编辑资料
                   </Link>
                   <Link href="/dashboard" onClick={handleClose}
-                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-gray-700 hover:bg-gray-50 transition-colors">
+                    className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 active:bg-blue-100 transition-colors">
                     <PenLine className="w-4 h-4 text-gray-600" />编辑中心
                   </Link>
                   {/* 管理后台：仅管理员可见（此前 /admin 无任何全局入口） */}
@@ -397,10 +394,10 @@ export default function Navbar() {
               </div>
             ) : (
               <div className="px-3 py-4 border-t border-gray-50">
-                <Link href="/login" prefetch={false} onClick={handleClose}
+                <IntentLink href="/login" onClick={handleClose}
                   className="w-full flex items-center justify-center py-2.5 rounded-xl text-sm font-black text-white bg-blue-600 hover:bg-blue-700 transition-colors">
                   登录 / 注册
-                </Link>
+                </IntentLink>
               </div>
             )}
           </dialog>

@@ -1,7 +1,7 @@
 'use client'
 
 // app/blog/BlogList.tsx — 混合型博客布局（左栏最新+热门，右栏分类+标签云+系列）
-import { useState, useMemo, useRef, useEffect } from 'react'
+import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -359,8 +359,8 @@ export default function BlogList({ posts, total, page, pageSize, globalTags, pop
           {/* 文章列表（紧凑左图右文式） */}
           {(showMixedLayout ? restPosts : processed).length > 0 && (
             <div className="space-y-4">
-              {(showMixedLayout ? restPosts : processed).map((post, i) => (
-                <ArticleListItem key={post.slug} post={post} index={i} highlightQuery={query} />
+              {(showMixedLayout ? restPosts : processed).map(post => (
+                <ArticleListItem key={post.slug} post={post} highlightQuery={query} />
               ))}
             </div>
           )}
@@ -470,33 +470,11 @@ function PopularPostRow({ post, rank }: { post: Omit<PostMeta, 'readingMinutes'>
 }
 
 // ── 文章列表项（左图右文，紧凑式） ────────────────────────────────
-function ArticleListItem({ post, index, highlightQuery }: { post: PostMeta; index: number; highlightQuery?: string }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [isVisible, setIsVisible] = useState(false)
+function ArticleListItem({ post, highlightQuery }: { post: PostMeta; highlightQuery?: string }) {
   const read = useReadingHistory().some(item => item.slug === post.slug)
 
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setIsVisible(true)
-          observer.unobserve(entry.target)
-        }
-      },
-      { threshold: 0.1 }
-    )
-    observer.observe(el)
-    return () => { observer.unobserve(el) }
-  }, [])
-
   return (
-    <div
-      ref={ref}
-      className={`transition-all duration-700 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}
-      style={{ transitionDelay: `${Math.min(index * 60, 400)}ms` }}
-    >
+    <div>
       <Link href={`/blog/${post.slug}`} className="group block">
         <article className="flex gap-5 bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-lg hover:border-gray-200 transition-all duration-300 p-4 md:p-5">
           {/* 左侧封面图 */}

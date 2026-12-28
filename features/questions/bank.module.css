@@ -47,7 +47,9 @@
 .modes [aria-pressed=true] { background:#19263a; color:white }
 .tabs { gap:24px; margin:14px 0 20px; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums }
 .tabs button { border-radius:0; min-height:44px; padding:0 2px; border-bottom:2px solid transparent; margin-bottom:-1px }
+.tabs button { transition:color 140ms,border-color 140ms }
 .tabs button:hover { background:none }
+.tabs button[aria-pressed=false]:is(:hover,:focus-visible) { border-color:#93c5fd; color:var(--accent) }
 .tabs [aria-pressed=true] { border-color:#2563eb; color:var(--accent) }
 .tabs button:not([aria-pressed]) { margin-left:auto }
 .tabs :is([aria-label="题目目录"],[aria-label="实验目录"]) { display:none }

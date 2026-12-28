@@ -1,5 +1,5 @@
 'use client'
-import Link from 'next/link'
+import IntentLink from '@/components/ui/IntentLink'
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { ArrowLeft, CalendarDays, History as HistoryIcon, Mountain, NotebookText, PencilLine } from 'lucide-react'
 import type { SavedEntry } from '../study-records/model'
@@ -15,8 +15,16 @@ import { Dialog, LinkNote, NewQuestion, type Conversion } from './Tools'
 import { useStudySync } from './useStudySync'
 import s from './desk.module.css'
 
-const Notes=lazy(()=>import('../notes/Notes'))
-const Bank=lazy(()=>import('../questions/QuestionBank'))
+const loadNotes=()=>import('../notes/Notes')
+const loadBank=()=>import('../questions/QuestionBank')
+const Notes=lazy(loadNotes)
+const Bank=lazy(loadBank)
+
+function prepareView(view:View) {
+  // Speculative imports can fail offline. Let React retry when the view opens.
+  if(view==='notes')void loadNotes().catch(()=>{})
+  if(bankViews.includes(view))void loadBank().catch(()=>{})
+}
 
 type Props={
   owner:number; bank:Question[]|null; start?:string; today:string
@@ -57,6 +65,8 @@ export default function LearningDesk({owner,bank,start,today,tasks,records}:Prop
   const {links,link:associate,stats,grade,pending,failed,refresh}=useStudySync(owner,today)
   const bankActive=bankViews.includes(view)
   const notesActive=view==='notes'
+  // On a direct visit, download the editor while the session request is in flight.
+  useEffect(()=>{if(notesActive)prepareView('notes')},[notesActive])
   useEffect(()=>{
     if(!bank || !Object.keys(links).length)return
     const known=new Set(questions.map(q=>q.id))
@@ -105,32 +115,37 @@ export default function LearningDesk({owner,bank,start,today,tasks,records}:Prop
         {(Object.keys(icons) as Array<keyof typeof icons>).map(key=>{
           const Icon=icons[key]
           const active=key==='practice'?bankActive:key===view
+          const destination=key==='practice'?lastBank:key
+          const prepare=()=>prepareView(destination)
           return <button key={key} aria-current={active?'page':undefined}
-            onClick={()=>go(key==='practice'?lastBank:key)}><Icon/>{labels[key]}</button>
+            onPointerEnter={prepare} onFocus={prepare}
+            onClick={()=>go(destination)}><Icon/>{labels[key]}</button>
         })}
       </nav>
       <div className={s.utilities}>
         <button aria-label="历史记录" title="历史记录" onClick={()=>openHistory(true)}><HistoryIcon/><span>历史记录</span></button>
-        <Link href="/" aria-label="返回博客" title="返回博客" prefetch={false}><ArrowLeft/><span>返回博客</span></Link>
+        <IntentLink href="/" aria-label="返回博客" title="返回博客"><ArrowLeft/><span>返回博客</span></IntentLink>
       </div>
     </header>
     <main className={s.content} data-view={view}>
       {failed && <p role="alert">关联和刷题统计暂未同步，联网后将自动重试。<button onClick={()=>void refresh()}>重试</button></p>}
       {error && view!=='home' && <p role="alert">笔记读取失败 · {error} <button onClick={retry}>重试</button></p>}
       <div className={s.tasks} hidden={view!=='home'}>{tasks(t=>{assign(t);go('bank',{task:true})})}</div>
-      <Suspense fallback={<p role="status">正在打开…</p>}>
-        {seen.includes('notes') && <div className={s.notesFrame} hidden={!notesActive}>
+      {seen.includes('notes') && <div className={s.notesFrame} hidden={!notesActive}>
+        <Suspense fallback={<p role="status">正在打开笔记…</p>}>
           {session?<WorkspaceDialogs><Notes {...session} desk={{target,active:notesActive&&!convert&&!historyOpen,go,
             setEntries,add:(note,text,index)=>draft({note,text,index}),linked:id=>questions.filter(q=>links[q.id]===id)}}/></WorkspaceDialogs>
             :!error && <p role="status">正在打开笔记…</p>}
-        </div>}
-        {bank && seen.some(v=>bankViews.includes(v)) && <div hidden={!bankActive}>
+        </Suspense>
+      </div>}
+      {bank && seen.some(v=>bankViews.includes(v)) && <div hidden={!bankActive}>
+        <Suspense fallback={<p role="status">正在打开题库…</p>}>
           <Bank initial={questions} owner={owner} startPractice={false} update={update}
             desk={{active:bankActive&&!pair&&!historyOpen,target,go,task,summary,clearTask:()=>assign(undefined),grade,link,
               linked:id=>links[id]?{id:links[id],title:entries?.find(n=>n.id===links[id])?.title}:undefined}}/>
-        </div>}
-        {!bank && bankActive && <p role="alert">题库暂时不可用。<button onClick={()=>location.reload()}>重新加载</button></p>}
-      </Suspense>
+        </Suspense>
+      </div>}
+      {!bank && bankActive && <p role="alert">题库暂时不可用。<button onClick={()=>location.reload()}>重新加载</button></p>}
     </main>
     {historyOpen && <History owner={owner} records={records} entries={entries} questions={bank?questions:null} view={view}
       notesError={error} close={()=>openHistory(false)} go={go}/>}
