@@ -1,0 +1,433 @@
+use super::*;
+use std::cell::RefCell;
+thread_local! {
+ static DRAFT:RefCell<Value>=const{RefCell::new(Value::Null)};
+ static BUSY:Cell<bool>=const{Cell::new(false)};
+ static ORDER:RefCell<Vec<usize>>=const{RefCell::new(Vec::new())};
+ static POS:Cell<usize>=const{Cell::new(0)};
+}
+fn form() -> Outcome<HtmlDialogElement> {
+    el("#question-form")?.dyn_into().map_err(Into::into)
+}
+fn item(e: &Element) -> Value {
+    serde_json::from_str(&attr(e, "data-item")).unwrap_or_default()
+}
+fn pressed(s: &str, k: &str) -> String {
+    find(s).map(|e| attr(&e, k)).unwrap_or_default()
+}
+fn group(i: &Value, key: &str) -> bool {
+    if i["archived"] == true {
+        return key == "archived";
+    }
+    match key {
+        "fav" => i["fav"] == true,
+        "mistakes" => i["mistakes"] != 0,
+        "archived" => false,
+        _ => true,
+    }
+}
+fn reveal(article: &Element, on: bool) {
+    set(article, "data-open", on);
+    if let Ok(Some(b)) = article.query_selector("header button") {
+        set(&b, "aria-expanded", on)
+    }
+    if let Ok(Some(a)) = article.query_selector(".answer") {
+        visible(&a, on)
+    }
+    caption(
+        "[data-bank=reveal]",
+        if on { "收起答案" } else { "查看答案" },
+    )
+}
+fn refresh(reset: bool) {
+    let Some(host) = find("#bank-host") else {
+        return;
+    };
+    let mode = attr(&host, "data-layout");
+    let list = mode == "list";
+    let practice = attr(&host, "data-practice") == "true";
+    let group_key = pressed("[data-group][aria-pressed=true]", "data-group");
+    let q = value("#question-search").to_lowercase();
+    let project = value("#by-project");
+    let cat = value("#by-c");
+    let articles = elements("[data-item]");
+    let records: Vec<_> = articles.iter().map(item).collect();
+    let toc = elements("[data-jump]");
+    for b in elements("[data-group]") {
+        let key = attr(&b, "data-group");
+        if let Ok(Some(s)) = b.query_selector("span") {
+            s.set_text_content(Some(
+                &records
+                    .iter()
+                    .filter(|i| group(i, &key))
+                    .count()
+                    .to_string(),
+            ))
+        }
+    }
+    if reset {
+        let mut indices: Vec<_> = records
+            .iter()
+            .enumerate()
+            .filter_map(|(idx, i)| {
+                (group(i, &group_key)
+                    && (project.is_empty() || i["project"] == project)
+                    && (cat.is_empty() || i["c"] == cat)
+                    && ["q", "a"].iter().any(|k| {
+                        i[*k]
+                            .as_str()
+                            .unwrap_or_default()
+                            .to_lowercase()
+                            .contains(&q)
+                    }))
+                .then_some(idx)
+            })
+            .collect();
+        if practice {
+            for i in (1..indices.len()).rev() {
+                indices.swap(i, (js_sys::Math::random() * (i + 1) as f64) as usize)
+            }
+        }
+        ORDER.replace(indices);
+        POS.set(0)
+    }
+    let order = ORDER.with_borrow(Clone::clone);
+    let active = order.get(POS.get()).copied();
+    let mut matched = vec![false; articles.len()];
+    for idx in &order {
+        matched[*idx] = true
+    }
+    for (idx, a) in articles.iter().enumerate() {
+        let current = Some(idx) == active;
+        visible(a, if list { matched[idx] } else { current });
+        if let Some(b) = toc.get(idx) {
+            visible(b, matched[idx]);
+            set(b, "aria-pressed", current)
+        }
+        a.set_class_name(if list { "row" } else { "card" });
+        if let Ok(Some(t)) = a.query_selector(".cover .prose") {
+            visible(&t, !list)
+        }
+        if let Ok(Some(t)) = a.query_selector("header>button") {
+            visible(&t, list)
+        }
+        reveal(a, false)
+    }
+    show(".toc", mode == "split");
+    show(".pager", !list && active.is_some());
+    show("#no-results", order.is_empty());
+    show("[data-bank=expand]", list);
+    show(".filters", !practice);
+    show(".tabs", !practice);
+    caption(
+        "[data-bank=practice]",
+        if practice {
+            "退出刷题"
+        } else {
+            "刷题模式"
+        },
+    );
+    caption("#position", &format!("{} / {}", POS.get() + 1, order.len()));
+    for b in elements("[data-mode]") {
+        set(&b, "aria-pressed", attr(&b, "data-mode") == mode)
+    }
+}
+fn thumbs() -> Outcome<()> {
+    for side in ["q", "a"] {
+        let area = el(&format!("#thumbs-{side}"))?;
+        area.set_text_content(None);
+        let images = DRAFT.with_borrow(|i| i["images"][side].clone());
+        for (idx, url) in images.as_array().into_iter().flatten().enumerate() {
+            let b = doc().create_element("button")?;
+            set(&b, "title", "移除配图");
+            set(&b, "data-remove", idx);
+            set(&b, "data-side", side);
+            let img = doc().create_element("img")?;
+            set(&img, "src", url.as_str().unwrap_or_default());
+            b.append_child(&img)?;
+            area.append_child(&b)?;
+        }
+    }
+    Ok(())
+}
+async fn edit(article: Option<Element>) -> Outcome<()> {
+    let mut i = article
+        .as_ref()
+        .map(item)
+        .unwrap_or_else(|| json!({"q":"","a":"","c":"","project":"","revision":0}));
+    let new = i["revision"] == 0;
+    if new {
+        i["id"] = json!(uuid()?)
+    }
+    i["images"] = if new || (i["qCount"] == 0 && i["aCount"] == 0) {
+        json!({"q":[],"a":[]})
+    } else {
+        let url = format!(
+            "/api/admin/questions?id={}&revision={}",
+            i["id"].as_str().unwrap_or_default(),
+            i["revision"]
+        );
+        let r = account::request(&url, "GET", &Value::Null, None).await?;
+        if !r.ok() {
+            return Err("图片已变更，请刷新后再试。".into());
+        }
+        account::data(&r).await?
+    };
+    for (s, k) in [
+        ("#q", "q"),
+        ("#a", "a"),
+        ("#category", "c"),
+        ("#project", "project"),
+    ] {
+        assign(s, i[k].as_str().unwrap_or_default())
+    }
+    DRAFT.replace(i);
+    thumbs()?;
+    notify("");
+    caption("#editor-title", if new { "添加题目" } else { "编辑题目" });
+    show("[data-bank=again]", new);
+    let f = form()?;
+    if !f.open() {
+        f.show_modal()?
+    }
+    el("#q")?.dyn_into::<web_sys::HtmlElement>()?.focus()
+}
+pub(super) async fn attach(url: String, side: String) -> Outcome<()> {
+    if !form()?.open() {
+        edit(None).await?
+    }
+    DRAFT.with_borrow_mut(|i| {
+        let side = if side == "a" { "a" } else { "q" };
+        if let Some(a) = i["images"][side].as_array_mut() {
+            a.push(json!(url))
+        }
+    });
+    thumbs()
+}
+async fn action(b: Element) -> Outcome<()> {
+    let host = el("#bank-host")?;
+    let article = b.closest("[data-item]")?;
+    if let Some(idx) = b
+        .get_attribute("data-remove")
+        .and_then(|s| s.parse::<usize>().ok())
+    {
+        DRAFT.with_borrow_mut(|i| {
+            if let Some(a) = i["images"][attr(&b, "data-side")].as_array_mut()
+                && idx < a.len()
+            {
+                a.remove(idx);
+            }
+        });
+        return thumbs();
+    }
+    if let Some(v) = b.get_attribute("data-group") {
+        for e in elements("[data-group]") {
+            set(&e, "aria-pressed", attr(&e, "data-group") == v)
+        }
+        refresh(true);
+        return Ok(());
+    }
+    if let Some(v) = b.get_attribute("data-mode") {
+        set(&host, "data-layout", v);
+        refresh(true);
+        return Ok(());
+    }
+    if let Some(idx) = b
+        .get_attribute("data-jump")
+        .and_then(|s| s.parse::<usize>().ok())
+    {
+        POS.set(
+            ORDER.with_borrow(|order| order.iter().position(|v| *v == idx).unwrap_or_default()),
+        );
+        refresh(false);
+        return Ok(());
+    }
+    let cmd = attr(&b, "data-bank");
+    match cmd.as_str() {
+        "add" | "edit" => edit(article).await?,
+        "cancel" => form()?.close(),
+        "save" | "again" => {
+            let mut i = DRAFT.with_borrow(Clone::clone);
+            i["q"] = json!(value("#q"));
+            i["a"] = json!(value("#a"));
+            i["c"] = json!(value("#category"));
+            i["project"] = if attr(&host, "data-exp") == "true" {
+                json!("实验结果对比")
+            } else {
+                json!(value("#project"))
+            };
+            post(
+                true,
+                json!({"type":"save","item":i,"revision":i["revision"],"id":i["id"]}),
+            )
+            .await?;
+            if cmd == "again" {
+                edit(None).await?;
+                set(&host, "data-stale", true)
+            } else {
+                win().location().reload()?
+            }
+        }
+        "practice" => {
+            let active = attr(&host, "data-practice") != "true";
+            set(&host, "data-practice", active);
+            set(&host, "data-layout", if active { "card" } else { "list" });
+            refresh(true)
+        }
+        "expand" => {
+            let on = find("[data-item]:not([hidden])[data-open=false]").is_some();
+            for e in elements("[data-item]:not([hidden])") {
+                reveal(&e, on)
+            }
+            b.set_text_content(Some(if on { "全部收起" } else { "全部展开" }))
+        }
+        "toggle" | "reveal" => {
+            if let Some(a) = article.or_else(|| find("[data-item]:not([hidden])")) {
+                reveal(&a, attr(&a, "data-open") != "true")
+            }
+        }
+        "next" | "prev" => {
+            let n = ORDER.with_borrow(Vec::len).max(1);
+            POS.set((POS.get() + if cmd == "next" { 1 } else { n - 1 }) % n);
+            refresh(false)
+        }
+        "fav" | "archive" | "delete" | "mistake" | "mastered" => {
+            let a = article.ok_or("请先选择题目")?;
+            let mut i = item(&a);
+            if cmd == "delete" && !win().confirm_with_message("确定删除这道题？")? {
+                return Ok(());
+            }
+            let op = match cmd.as_str() {
+                "fav" => {
+                    i["fav"] = json!(i["fav"] != true);
+                    "mark"
+                }
+                "archive" => {
+                    i["archived"] = json!(i["archived"] != true);
+                    "mark"
+                }
+                other => other,
+            };
+            let r=post(true,json!({"type":op,"id":i["id"],"revision":i["revision"],"fav":i["fav"],"archived":i["archived"]})).await?;
+            if cmd == "delete" {
+                win().location().reload()?;
+                return Ok(());
+            }
+            i["revision"] = r["revision"].clone();
+            if cmd == "mistake" {
+                i["mistakes"] = json!(i["mistakes"].as_u64().unwrap_or(0) + 1)
+            }
+            if cmd == "mastered" {
+                i["mistakes"] = json!(0)
+            }
+            set(&a, "data-item", &i);
+            if let Some(count) = a.query_selector("[data-count]")? {
+                count.set_text_content(Some(&if i["mistakes"] == 0 {
+                    String::new()
+                } else {
+                    format!(" · 错 {} 次", i["mistakes"])
+                }));
+            }
+            for image in elements(&format!(
+                "[data-index='{}'] [data-picture]",
+                attr(&a, "data-index")
+            )) {
+                set(
+                    &image,
+                    "src",
+                    format!(
+                        "/api/admin/questions?id={}&revision={}&side={}&index={}",
+                        i["id"].as_str().unwrap_or_default(),
+                        i["revision"],
+                        attr(&image, "data-side"),
+                        attr(&image, "data-picture")
+                    ),
+                );
+            }
+            if op == "mark" {
+                set(
+                    &b,
+                    "aria-pressed",
+                    &i[if cmd == "fav" { "fav" } else { "archived" }],
+                )
+            }
+            if attr(&host, "data-practice") == "true" && op != "mark" {
+                POS.set((POS.get() + 1) % ORDER.with_borrow(Vec::len).max(1))
+            }
+            refresh(
+                cmd == "archive"
+                    || pressed("[data-group][aria-pressed=true]", "data-group") != "all",
+            );
+        }
+        _ => {}
+    }
+    Ok(())
+}
+pub fn init() -> Outcome<()> {
+    let host = el("#bank-host")?;
+    if attr(&host, "data-practice") == "true" {
+        set(&host, "data-layout", "card")
+    }
+    if attr(&host, "data-mistakes") == "true" {
+        for e in elements("[data-group]") {
+            set(&e, "aria-pressed", attr(&e, "data-group") == "mistakes")
+        }
+    }
+    refresh(true);
+    listen(form()?.as_ref(), "close", move |_| {
+        if attr(&host, "data-stale") == "true" {
+            let _ = win().location().reload();
+        }
+    })?;
+    listen(&doc(), "click", |e| {
+        if let Some(t) = target(&e)
+            && let Ok(Some(b)) = t.closest("#bank-host button")
+            && !BUSY.replace(true)
+        {
+            run(async move {
+                notify("");
+                let r = action(b).await;
+                BUSY.set(false);
+                r
+            })
+        }
+    })?;
+    listen(&doc(), "input", |e| {
+        if target(&e)
+            .is_some_and(|e| matches!(e.id().as_str(), "by-project" | "by-c" | "question-search"))
+        {
+            refresh(true)
+        }
+    })?;
+    listen(&doc(), "keydown", |e| {
+        let Some(k) = e.dyn_ref::<KeyboardEvent>() else {
+            return;
+        };
+        if k.is_composing()
+            || target(&e)
+                .is_some_and(|t| matches!(t.tag_name().as_str(), "INPUT" | "TEXTAREA" | "SELECT"))
+            || find("#question-form[open]").is_some()
+        {
+            return;
+        }
+        if k.key() == "/" {
+            e.prevent_default();
+            if let Some(i) = input("#question-search") {
+                let _ = i.focus();
+            }
+            return;
+        }
+        let cmd = match k.key().as_str() {
+            "ArrowRight" => "next",
+            "ArrowLeft" => "prev",
+            " " => "reveal",
+            _ => return,
+        };
+        if find(".pager:not([hidden])").is_some()
+            && let Some(b) = find(&format!("[data-bank={cmd}]"))
+        {
+            e.prevent_default();
+            run(action(b))
+        }
+    })
+}

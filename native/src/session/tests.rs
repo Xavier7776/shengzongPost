@@ -92,6 +92,7 @@ impl Client {
 #[tokio::test]
 #[ignore = "isolated PostgreSQL fixture only"]
 async fn accounts_records_workbook_and_devices() {
+    let _guard = crate::tests::DATABASE.lock().await;
     let db = PgPool::connect(&env::var("MINDSTACK_TEST_DATABASE_URL").unwrap())
         .await
         .unwrap();
@@ -111,12 +112,23 @@ async fn accounts_records_workbook_and_devices() {
     }
     let a = client(901);
     let b = client(902);
+    library_actions(
+        &a,
+        &b,
+        &Client {
+            site: site.clone(),
+            token: String::new(),
+        },
+    )
+    .await;
     account_actions(&a, &b, &db).await;
     shop_actions(&a, &b, &db).await;
     let guest = Client {
         site: site.clone(),
         token: String::new(),
     };
+    catalog_actions(&a, &guest).await;
+    moderation_actions(&a, &guest, &db).await;
     guest.request("GET", "/study", Value::Null, 307).await;
     guest
         .request("GET", "/admin/login?from=study", Value::Null, 200)
@@ -410,4 +422,227 @@ async fn shop_actions(a: &Client, b: &Client, db: &PgPool) {
         .execute(db)
         .await
         .unwrap();
+}
+
+async fn library_actions(a: &Client, b: &Client, guest: &Client) {
+    const NOTES: &str = "/api/admin/notes";
+    const BANK: &str = "/api/admin/questions";
+    let id = "81bc1add-04e4-4a37-a913-957c2638d318";
+    let qid = "ecc7adad-da2c-4b85-aec5-aad4c9faed45";
+    let save = json!({"owner":901,"type":"save","id":id,"revision":0,"draft":{"title":"私人笔记","folder":"复习","quiz":[],"body":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"<script>attack</script>"}]}]}}});
+    guest.post(NOTES, save.clone(), 401).await;
+    b.post(NOTES, save.clone(), 401).await;
+    assert_eq!(a.post(NOTES, save.clone(), 200).await["revision"], 1);
+    let mut next = save.clone();
+    next["revision"] = json!(1);
+    assert_eq!(a.post(NOTES, next.clone(), 200).await["revision"], 2);
+    a.post(NOTES, next, 409).await;
+    b.request("GET", &format!("{NOTES}?id={id}"), Value::Null, 404)
+        .await;
+    let search = json!({"owner":901,"type":"search","query":"attack"});
+    assert_eq!(
+        a.post("/api/admin/notes/library", search, 200).await[0]["id"],
+        id
+    );
+    let html = a
+        .request("GET", &format!("/notes?id={id}"), Value::Null, 200)
+        .await;
+    assert!(
+        html.contains("私人笔记")
+            && html.contains("&lt;script&gt;")
+            && !html.contains("<script>attack")
+    );
+    let q = json!({"type":"save","owner":901,"id":qid,"revision":0,"noteId":id,"item":{"q":"个人测试题","a":"42","project":"计划"}});
+    let mut foreign = q.clone();
+    foreign["owner"] = json!(902);
+    b.post(BANK, foreign, 409).await;
+    assert_eq!(a.post(BANK, q.clone(), 200).await["revision"], 1);
+    a.post(BANK, q, 409).await;
+    let cmd = |op: &str, rev: i32| json!({"owner":901,"id":qid,"type":op,"revision":rev,"fav":true,"archived":false});
+    for (rev, op) in ["mistake", "mastered", "mark"].iter().enumerate() {
+        assert_eq!(
+            a.post(BANK, cmd(op, rev as i32 + 1), 200).await["revision"],
+            rev + 2
+        );
+    }
+    guest
+        .request("GET", "/study/questions", Value::Null, 307)
+        .await;
+    for (user, visible) in [(a, true), (b, false)] {
+        assert_eq!(
+            user.request("GET", "/study/questions", Value::Null, 200)
+                .await
+                .contains("个人测试题"),
+            visible
+        );
+    }
+    a.post(BANK, cmd("delete", 4), 200).await;
+    a.post(
+        NOTES,
+        json!({"type":"delete","id":id,"owner":901,"revision":2}),
+        200,
+    )
+    .await;
+    a.request("GET", &format!("{NOTES}?id={id}"), Value::Null, 404)
+        .await;
+    let recovery = "/api/admin/notes/recovery";
+    let trash = a
+        .post(recovery, json!({"owner":901,"type":"trash"}), 200)
+        .await;
+    assert_eq!(trash[0]["id"], id);
+    let restore = json!({"owner":901,"type":"restore","items":trash});
+    b.post(recovery, restore.clone(), 401).await;
+    let mut stale = restore.clone();
+    stale["items"][0]["revision"] = json!(10);
+    a.post(recovery, stale, 409).await;
+    let restored = a.post(recovery, restore.clone(), 200).await;
+    assert_eq!(restored["entries"][0]["id"], id);
+    a.post(recovery, restore, 409).await;
+    a.post(
+        NOTES,
+        json!({"type":"delete","id":id,"owner":901,"revision":restored["entries"][0]["revision"]}),
+        200,
+    )
+    .await;
+    let items = a
+        .post(recovery, json!({"owner":901,"type":"trash"}), 200)
+        .await;
+    let wiped = a
+        .post(
+            recovery,
+            json!({"owner":901,"type":"purge","items":items}),
+            200,
+        )
+        .await;
+    assert_eq!(wiped["trash"], json!([]));
+}
+
+async fn moderation_actions(a: &Client, guest: &Client, db: &PgPool) {
+    let path = "/api/posts/qa-editor";
+    guest.request("GET", "/admin", Value::Null, 307).await;
+    guest.post("/api/posts", json!({}), 401).await;
+    let new = json!({"slug":"qa-editor","title":"审核测试","author_id":902,"tags":["测试"],"content":"<p>draft</p><script>attack()</script>"});
+    let v = a.post("/api/posts", new.clone(), 201).await;
+    assert!(!v["content"].as_str().unwrap().contains("script"));
+    assert_eq!(v["published"], false);
+    guest.request("GET", path, Value::Null, 404).await;
+    for p in [
+        "/admin",
+        "/admin/new",
+        "/admin/edit/qa-editor",
+        "/admin/comments",
+        "/admin/reviews",
+    ] {
+        a.request("GET", p, Value::Null, 200).await;
+    }
+    a.request(
+        "PATCH",
+        path,
+        json!({"published":true,"expected":v["updated_at"]}),
+        200,
+    )
+    .await;
+    a.request(
+        "PATCH",
+        path,
+        json!({"title":"stale","expected":v["updated_at"]}),
+        409,
+    )
+    .await;
+    guest.request("GET", path, Value::Null, 200).await;
+    let comment:i32=sqlx::query_scalar("INSERT INTO comments(post_slug,user_id,user_name,content) VALUES('qa-editor',902,'fixture','test') RETURNING id").fetch_one(db).await.unwrap();
+    let url = format!("/api/comments/{comment}");
+    let action = json!({"action":"approve"});
+    guest.request("PATCH", &url, action.clone(), 401).await;
+    let before: i32 = sqlx::query_scalar("SELECT points FROM users WHERE id=902")
+        .fetch_one(db)
+        .await
+        .unwrap();
+    for _ in 0..2 {
+        a.request("PATCH", &url, action.clone(), 200).await;
+    }
+    let after: i32 = sqlx::query_scalar("SELECT points FROM users WHERE id=902")
+        .fetch_one(db)
+        .await
+        .unwrap();
+    assert_eq!(after, before + 5);
+    a.request("DELETE", &url, Value::Null, 200).await;
+    let edit:i32=sqlx::query_scalar("INSERT INTO post_edit_requests(post_slug,user_id,title,excerpt,content,tags) VALUES('qa-editor',902,'修订','','<p>new</p>',ARRAY['测试']) RETURNING id").fetch_one(db).await.unwrap();
+    let url = format!("/api/edit-requests/all/{edit}");
+    let approve = json!({"status":"approved"});
+    a.request("PATCH", &url, approve.clone(), 200).await;
+    a.request("PATCH", &url, approve, 409).await;
+    assert!(
+        a.request("GET", path, Value::Null, 200)
+            .await
+            .contains("修订")
+    );
+    let batch = "/api/posts/batch";
+    for action in ["unpublish", "delete"] {
+        let v = a
+            .post(
+                batch,
+                json!({"action":action,"slugs":["qa-editor","qa-editor"]}),
+                200,
+            )
+            .await;
+        assert_eq!(v["count"], 1);
+        guest.request("GET", path, Value::Null, 404).await;
+    }
+}
+
+async fn catalog_actions(a: &Client, guest: &Client) {
+    for path in [
+        "/admin/slides",
+        "/admin/projects",
+        "/admin/shop",
+        "/admin/shop?tab=frames",
+        "/admin/gallery",
+        "/admin/post-images",
+        "/admin/analytics",
+    ] {
+        guest.request("GET", path, Value::Null, 307).await;
+        a.request("GET", path, Value::Null, 200).await;
+    }
+    for path in [
+        "/api/projects?admin=1",
+        "/api/slides?admin=1",
+        "/api/posts/image",
+        "/api/admin/shop/cursors",
+        "/api/admin/shop/frames",
+        "/api/analytics/stats?range=all",
+    ] {
+        guest.request("GET", path, Value::Null, 401).await;
+        a.request("GET", path, Value::Null, 200).await;
+    }
+    for (path, key, b) in [
+        (
+            "/api/projects",
+            "project",
+            json!({"name":"原生项目","slug":"native-fixture","enabled":false}),
+        ),
+        (
+            "/api/slides",
+            "slide",
+            json!({"title":"幻灯","subtitle":"预览测试","img":"/logo.png"}),
+        ),
+        (
+            "/api/admin/shop/frames",
+            "frame",
+            json!({"name":"边框","key":"native-fixture","price":6,"rarity":"common","css_key":"basic"}),
+        ),
+        (
+            "/api/admin/shop/cursors",
+            "effect",
+            json!({"name":"效果","key":"native-fixture","price":6,"rarity":"common","render_type":"gif"}),
+        ),
+    ] {
+        guest.post(path, b.clone(), 401).await;
+        let v = a.post(path, b, 200).await;
+        let url = format!("{path}/{}", v[key]["id"]);
+        guest.request("DELETE", &url, Value::Null, 401).await;
+        let result = a.request("PATCH", &url, json!({"enabled":true}), 200).await;
+        assert!(result.contains("\"enabled\":true"));
+        a.request("DELETE", &url, Value::Null, 200).await;
+    }
 }

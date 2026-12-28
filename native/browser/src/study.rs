@@ -365,7 +365,9 @@ fn click(e: Event) -> Option<()> {
         }
         "home" => {}
         "notes" => go("/notes"),
-        "bank" | "practice" => go("/study/questions"),
+        "bank" => go("/study/questions"),
+        "practice" => go("/study/questions?mode=practice"),
+        "mistakes" => go("/study/questions?mode=mistakes"),
         a if a.starts_with("practice/") => go("/study/questions?mode=practice"),
         _ => {}
     }
