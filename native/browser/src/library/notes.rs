@@ -1,4 +1,5 @@
 use super::*;
+mod history;
 use web_sys::{HtmlDocument, HtmlElement, Node};
 
 thread_local! {
@@ -165,6 +166,7 @@ async fn write(host: &Element) -> Outcome<()> {
             Some(&format!("/notes?id={}", id(host))),
         )?;
         caption("#delete-note", "删除笔记");
+        show("#versions", true);
     }
     DIRTY.set(generation != GENERATION.get());
     caption(
@@ -247,6 +249,9 @@ pub(super) async fn attach(url: String) -> Outcome<()> {
 async fn action(button: Element) -> Outcome<()> {
     let host = el("#notes-host")?;
     let zoom = el("#zoom")?.dyn_into::<HtmlDialogElement>()?;
+    if button.matches("#versions,#versions-close,[data-version]")? {
+        return history::action(&button, &host).await;
+    }
     if let Some(op) = button.get_attribute("data-recycle") {
         let row = button.closest("[data-trash]")?.ok_or("已刷新")?;
         let item: Value =
@@ -378,6 +383,21 @@ pub fn init() -> Outcome<()> {
     if width < 900. {
         set(&host, "data-left", false)
     }
+    let size = win()
+        .match_media("(max-width: 899px)")?
+        .ok_or("无法判断窗口宽度")?;
+    listen(&size, "change", |_| {
+        if let Some(host) = find("#notes-host") {
+            let narrow = win()
+                .inner_width()
+                .ok()
+                .and_then(|v| v.as_f64())
+                .unwrap_or_default()
+                < 900.;
+            set(&host, "data-left", !narrow);
+            set(&host, "data-right", false);
+        }
+    })?;
     count();
     listen(&doc(), "mousedown", |e| {
         if target(&e).is_some_and(|t| t.closest("[data-format]").ok().flatten().is_some()) {
@@ -427,7 +447,14 @@ pub fn init() -> Outcome<()> {
         {
             e.prevent_default();
             run(save())
-        } else if k.key() == "Escape" && width < 900. {
+        } else if k.key() == "Escape"
+            && win()
+                .inner_width()
+                .ok()
+                .and_then(|v| v.as_f64())
+                .unwrap_or_default()
+                < 900.
+        {
             set(&host, "data-left", false);
             set(&host, "data-right", false)
         } else if k.key() == "/" && target(&e).is_some_and(|t| t.tag_name() == "BODY") {

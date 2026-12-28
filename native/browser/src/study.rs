@@ -1,4 +1,5 @@
 use super::*;
+mod archive;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{
     DomParser, FormData, Headers, HtmlFormElement, RequestInit, Response, SupportedType,
@@ -321,6 +322,14 @@ async fn refresh(
     Ok(())
 }
 fn click(e: Event) -> Option<()> {
+    if let Some(url) = target(&e)?
+        .closest("#study-history [data-entry]")
+        .ok()?
+        .and_then(|el| el.get_attribute("data-entry"))
+    {
+        go(&url);
+        return Some(());
+    }
     let b = target(&e)?.closest("[data-action]").ok()??;
     let action = b.get_attribute("data-action")?;
     if SAVING.get() {
@@ -335,7 +344,10 @@ fn click(e: Event) -> Option<()> {
                 .ok()?;
             find(".shell")?.append_child(&dialog).ok()?;
             dialog.show_modal().ok()?;
+            archive::init(&dialog, &s["owner"]);
         }
+        a if a.starts_with("archive/") => archive::switch(&a[8..]),
+        "more-history" => archive::more(),
         "close-history" => find("#study-history")?
             .dyn_into::<HtmlDialogElement>()
             .ok()?
@@ -395,29 +407,6 @@ pub fn init() -> Result<(), JsValue> {
         if !target(&e).is_some_and(|t| t.id() == "history-search") {
             return;
         }
-        let q = input("#history-search")
-            .unwrap()
-            .value()
-            .trim()
-            .to_lowercase();
-        let mut found = false;
-        for el in elements(".history section") {
-            let visible = el
-                .text_content()
-                .unwrap_or_default()
-                .to_lowercase()
-                .contains(&q);
-            found |= visible;
-            let _ = el.toggle_attribute_with_force("hidden", !visible);
-        }
-        caption(
-            "#no-results",
-            if q.is_empty() {
-                "暂无历史记录。"
-            } else {
-                "没有匹配的记录。"
-            },
-        );
-        show("#no-results", !found)
+        archive::filter()
     })
 }

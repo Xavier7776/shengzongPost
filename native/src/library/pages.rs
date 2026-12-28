@@ -168,6 +168,7 @@ pub(super) async fn notes(
  input id="folder" value=(field(&n,"folder")) maxlength="60" list="folders" placeholder="未分类" aria-label="目录";
  datalist id="folders"{@for f in &folders{option value=(f){}}}
  button.state id="save" title="保存笔记 (Ctrl+S)" aria-live="polite"{(if id.is_empty(){"尚未保存"}else{"已保存"})}
+ button.versionButton id="versions" title="历史版本" hidden[id.is_empty()]{(icon("history",""))"历史版本"}
  button.readToggle id="read-note"{(icon("book-open",""))"阅读"}
  button.focus data-panel="focus" title="专注模式"{(icon("maximize",""))}
  }@else{b{(if trash{"回收站"}else if browse{"笔记管理"}else{"学习主页"})}a.primary href="/notes?new" style="margin-left:auto"{(icon("plus",""))"新建笔记"}}
@@ -209,6 +210,10 @@ pub(super) async fn notes(
  p.hint{"仅保存原图，可手动查看"}
  div id="images"{@for i in rows(&n["images"]){button.thumb data-image=(i.as_str().unwrap_or("")){img loading="lazy" alt="笔记截图" src=(format!("/api/admin/notes?id={id}&imageId={}",i.as_str().unwrap_or("")));}}}
  }
+ }
+ dialog.modal.history id="note-versions" aria-label="历史版本"{
+ header{"历史版本" button id="versions-close" title="关闭" aria-label="关闭"{(icon("x",""))}}
+ div id="versions-list"{}
  }
  dialog.modal id="zoom"{img alt="截图原图";footer{button id="detach"{"移除截图"}button id="close-zoom"{"关闭"}}}
  }

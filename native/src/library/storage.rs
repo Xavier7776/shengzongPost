@@ -97,7 +97,12 @@ pub(super) async fn question(
  }
  "delete"=>sqlx::query_scalar("DELETE FROM private_questions WHERE user_id=$1 AND id=$2::text::uuid AND revision=$3 RETURNING revision").bind(uid).bind(id).bind(rev).fetch_optional(db).await?,
  "mark"=>sqlx::query_scalar("UPDATE private_questions SET fav=$4,archived=$5,revision=revision+1 WHERE user_id=$1 AND id=$2::text::uuid AND revision=$3 RETURNING revision").bind(uid).bind(id).bind(rev).bind(b["fav"].as_bool()).bind(b["archived"].as_bool()).fetch_optional(db).await?,
- "mistake"|"mastered"=>sqlx::query_scalar("UPDATE private_questions SET mistakes=CASE WHEN $4 THEN 0 ELSE LEAST(2147483646,mistakes)+1 END,revision=revision+1 WHERE user_id=$1 AND id=$2::text::uuid AND revision=$3 AND NOT archived RETURNING revision").bind(uid).bind(id).bind(rev).bind(op=="mastered").fetch_optional(db).await?,
+ "mistake"|"mastered"=>sqlx::query_scalar("WITH changed AS (
+ UPDATE private_questions SET mistakes=CASE WHEN $4 THEN 0 ELSE LEAST(2147483646,mistakes)+1 END,revision=revision+1 WHERE user_id=$1 AND id=$2::text::uuid AND revision=$3 AND NOT archived RETURNING revision,project
+ ), recorded AS (
+ INSERT INTO study_practice_events(user_id,event_id,study_date,attempts,correct)
+ SELECT $1,gen_random_uuid()::text,(now() AT TIME ZONE 'Asia/Shanghai')::date,1,CASE WHEN $4 THEN 1 ELSE 0 END FROM changed WHERE $5 AND project<>'实验结果对比'
+ ) SELECT revision FROM changed").bind(uid).bind(id).bind(rev).bind(op=="mastered").bind(b["recordPractice"]==true).fetch_optional(db).await?,
  _=>return Err(invalid())
  };
     Ok(json!({"revision":next.ok_or_else(conflict)?}))

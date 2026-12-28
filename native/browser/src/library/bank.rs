@@ -308,7 +308,7 @@ async fn action(b: Element) -> Outcome<()> {
                 }
                 other => other,
             };
-            let r=post(true,json!({"type":op,"id":i["id"],"revision":i["revision"],"fav":i["fav"],"archived":i["archived"]})).await?;
+            let r=post(true,json!({"type":op,"id":i["id"],"revision":i["revision"],"fav":i["fav"],"archived":i["archived"],"recordPractice":attr(&host,"data-practice")=="true"})).await?;
             if cmd == "delete" {
                 win().location().reload()?;
                 return Ok(());
@@ -374,6 +374,21 @@ pub fn init() -> Outcome<()> {
         }
     }
     refresh(true);
+    if let Ok(query) = web_sys::UrlSearchParams::new_with_str(&win().location().search()?)
+        && let Some(id) = query.get("id")
+        && let Some(a) = elements("[data-item]")
+            .into_iter()
+            .find(|a| item(a)["id"] == id)
+    {
+        if item(&a)["archived"] == true {
+            for e in elements("[data-group]") {
+                set(&e, "aria-pressed", attr(&e, "data-group") == "archived")
+            }
+            refresh(true)
+        }
+        reveal(&a, true);
+        a.scroll_into_view()
+    }
     listen(form()?.as_ref(), "close", move |_| {
         if attr(&host, "data-stale") == "true" {
             let _ = win().location().reload();
