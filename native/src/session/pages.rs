@@ -178,17 +178,19 @@ pub async fn menu(Extension(auth): Extension<Auth>, h: HeaderMap) -> Result<Resp
         }
         Err(e) => return Err(e),
     };
+    let (frame,cursor):(Option<String>,Option<Value>)=sqlx::query_as("SELECT f.css_key,to_jsonb(e) FROM users u LEFT JOIN avatar_frames f ON f.id=u.equipped_frame AND f.enabled LEFT JOIN cursor_effects e ON e.id=u.equipped_cursor_effect AND e.enabled WHERE u.id=$1")
+        .bind(actor.id).fetch_one(&c.db).await?;
     let name = field(&actor.user, "name");
     let avatar = field(&actor.user, "image");
     let profile = format!("/profile/{}", actor.id);
     let badge = html! {@if actor.admin{span class="text-blue-600 text-xs font-bold"{"管理员"}}};
     let markup = html! {
-        div class="relative" data-menu{
+        div class="relative" data-menu data-cursor=[cursor.map(|v|v.to_string())]{
             button aria-label="账号菜单" aria-expanded="false" data-toggle-menu class="flex items-center gap-2 group"{
-                div class="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 ring-2 ring-transparent group-hover:ring-blue-500 transition-all duration-200"{
+                (shop::decorated(frame.as_deref().unwrap_or_default(),html!{div class="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 ring-2 ring-transparent group-hover:ring-blue-500 transition-all duration-200"{
                     @if !avatar.is_empty(){img src=(avatar) alt=(name) width="32" height="32" class="w-full h-full object-cover";}
                     @else{div class="w-full h-full bg-blue-600 flex items-center justify-center"{span class="text-white text-xs font-black"{(name.chars().next().unwrap_or('U').to_uppercase().to_string())}}}
-                }
+                }}))
                 span class="hidden lg:flex items-center gap-1.5 transition-colors duration-200 text-gray-600"{span class="max-w-14 truncate text-xs font-bold"{(name)}(badge)}
                 (icon("chevron-down","w-3 h-3 text-gray-300"))
             }

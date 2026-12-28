@@ -4,7 +4,7 @@ use web_sys::{
     DomParser, FormData, Headers, HtmlFormElement, RequestInit, Response, SupportedType,
 };
 
-async fn request(
+pub(super) async fn request(
     url: &str,
     method: &str,
     body: &Value,
@@ -25,7 +25,7 @@ async fn request(
         .await?
         .dyn_into()
 }
-async fn data(r: &Response) -> Result<Value, JsValue> {
+pub(super) async fn data(r: &Response) -> Result<Value, JsValue> {
     let text = JsFuture::from(r.text()?).await?.as_string().ok_or("data")?;
     serde_json::from_str(&text).map_err(|_| JsValue::from_str("invalid response"))
 }
@@ -331,6 +331,7 @@ async fn menu() -> Result<(), JsValue> {
         .parse_from_string(&html, SupportedType::TextHtml)?
         .query_selector("[data-menu]")?
         .ok_or("menu")?;
+    shop::load_cursor(&menu)?;
     for a in elements("#bar a[href='/login']") {
         a.replace_with_with_node_1(&menu.clone_node_with_deep(true)?)?;
     }
