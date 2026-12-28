@@ -18,6 +18,30 @@ html {
   scroll-behavior: smooth;
 }
 
+.nav-option {
+  isolation: isolate;
+  transition: color 140ms;
+}
+.nav-option::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 -8px;
+  border-radius: 9px;
+  background: #2563eb12;
+  opacity: 0;
+  transform: scale(.94);
+  transition: opacity 140ms, transform 140ms;
+}
+.nav-option-dark::before { background: #ffffff26; }
+.nav-option:is(:focus-visible, :active)::before { opacity: 1; transform: none; }
+@media (hover: hover) {
+  .nav-option:hover::before { opacity: 1; transform: none; }
+  .nav-option:not(.nav-option-dark):hover { color: #1d4ed8; }
+}
+.nav-option:active::before { background: #2563eb30; }
+.nav-option:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+
 /* Native mobile modal: the browser owns focus containment and background inertness. */
 .site-drawer {
   position: fixed;
@@ -101,7 +125,7 @@ body::before {
 
 @layer utilities {
   .animate-in {
-    animation: slideUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation: slideUp 160ms ease-out;
   }
   .animate-footer-fade {
     animation: footerFade 0.6s ease-out 0.5s both;
@@ -109,7 +133,7 @@ body::before {
 }
 
 @keyframes slideUp {
-  from { opacity: 0; transform: translateY(20px); }
+  from { opacity: .9; transform: translateY(4px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 

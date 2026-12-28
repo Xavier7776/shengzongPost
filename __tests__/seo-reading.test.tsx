@@ -12,7 +12,6 @@ import LearnInteractive from '@/components/learn/LearnInteractive'
 import { makeEdition } from './fixtures/learn-edition'
 vi.mock('@/lib/db/_core',()=>({sql:vi.fn()}))
 vi.mock('@/components/learn/LearningPaths',()=>({default:()=>null}))
-vi.mock('next/link',()=>({default:({children,...props}:any)=><a {...props}>{children}</a>}))
 afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();vi.unstubAllEnvs()})
 describe('reading SEO and accessible controls',()=>{
  it('serializes structured data without allowing script termination and uses absolute breadcrumbs',()=>{

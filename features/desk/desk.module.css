@@ -13,7 +13,18 @@ body:has(.shell)::before {display:none}
 .bar nav {height:100%;gap:clamp(12px,3vw,42px)}
 .bar button {height:100%;padding:0 9px;font-size:15px;font-weight:550;position:relative;color:var(--muted)}
 .bar a {justify-self:end;color:var(--muted);font-size:13px}
-.bar button:hover,.bar a:hover,.bar [aria-current=page],.text {color:var(--accent)}
+.bar :is(button,a) {position:relative;isolation:isolate;transition:color 140ms}
+.bar :is(button,a)::before {content:'';position:absolute;z-index:-1;inset:50% 0 auto;height:36px;transform:translateY(-50%) scale(.94);border-radius:9px;background:#eaf4ff;opacity:0;transition:opacity 140ms,transform 140ms}
+.bar .utilities :is(button,a)::before {inset-inline:-6px}
+.bar [aria-current=page],.text,.bar :is(button,a):focus-visible {color:var(--accent)}
+.bar :is(button,a):focus-visible {outline:2px solid var(--accent);outline-offset:-2px;border-radius:8px}
+.bar :is(button,a):is(:active,:focus-visible)::before {opacity:1;transform:translateY(-50%)}
+@media(hover:hover){
+  .bar :is(button,a):hover {color:var(--accent)}
+  .bar :is(button,a):hover::before {opacity:1;transform:translateY(-50%)}
+  .history .switches button[aria-pressed=false]:hover,.actions button:enabled:not(.blue):hover,.dialog header button:enabled:hover {background:#e5effb;color:#086bb3}
+  .actions .blue:enabled:hover {background:#045fa9}
+}
 .bar [aria-current=page]::after {content:'';position:absolute;inset:auto 3px -1px;height:3px;border-radius:3px;background:var(--accent)}
 .content {max-width:908px;margin:auto;--offset:clamp(26px,6vh,72px);padding:var(--offset) 24px 36px}
 .content[data-view=notes] {padding-bottom:0}
@@ -69,6 +80,7 @@ body:has(.dialog[open]) {overflow:hidden}
   .bar {padding:0 13px}
   .brand span,.utilities span {display:none}
   .utilities {gap:0}
+  .bar .utilities :is(button,a)::before {inset-inline:0}
   .bar .utilities :is(button,a) {width:34px;min-height:40px;justify-content:center}
   .bar {padding-right:5px}
   .bar .utilities svg {display:block}

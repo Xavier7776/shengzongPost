@@ -1,8 +1,10 @@
 import React, { act } from 'react'
+import { fireEvent, render } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
 import { hydrateRoot } from 'react-dom/client'
 import { afterEach, expect, it, vi } from 'vitest'
 import Navbar from '@/components/layout/Navbar'
+import IntentLink from '@/components/ui/IntentLink'
 
 const navigation = vi.hoisted(() => ({ pathname: '/skills', role: '' }))
 vi.mock('next/navigation', () => ({ usePathname: () => navigation.pathname, useRouter: () => ({ push: vi.fn() }) }))
@@ -13,6 +15,25 @@ vi.mock('@/components/layout/UserMenu', () => ({ default: () => null }))
 vi.mock('@/components/layout/NotificationBell', () => ({ default: () => null }))
 
 afterEach(() => { navigation.role = ''; vi.unstubAllGlobals(); vi.restoreAllMocks(); document.body.innerHTML = '' })
+
+it('only warms the intended destination and keeps private study data out of full prefetches', () => {
+  const { getByText } = render(<>
+    <IntentLink href="/blog">博客</IntentLink>
+    <IntentLink href="/study">学习</IntentLink>
+  </>)
+  const blog = getByText('博客')
+  const study = getByText('学习')
+  expect(blog).toHaveAttribute('data-prefetch', 'false')
+  fireEvent.pointerEnter(blog)
+  expect(blog).toHaveAttribute('data-prefetch', 'true')
+  expect(study).toHaveAttribute('data-prefetch', 'false')
+  fireEvent.pointerLeave(blog)
+  expect(blog).toHaveAttribute('data-prefetch', 'false')
+  fireEvent.focus(study)
+  expect(study).toHaveAttribute('data-prefetch', 'null')
+  fireEvent.blur(study)
+  expect(study).toHaveAttribute('data-prefetch', 'false')
+})
 
 it('hydrates route-dependent active links consistently and then tracks the browser route', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)

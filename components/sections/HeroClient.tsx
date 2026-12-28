@@ -2,7 +2,7 @@
 
 // components/sections/HeroClient.tsx
 import { useState, useEffect, useCallback } from 'react'
-import Link from 'next/link'
+import IntentLink from '@/components/ui/IntentLink'
 import { ArrowRight, ChevronLeft, ChevronRight, NotebookPen } from 'lucide-react'
 
 function slideImageProps(src: string) {
@@ -65,23 +65,23 @@ export default function HeroClient({ slides }: { slides: Slide[] }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 sm:gap-4 mt-8 max-sm:[&>a]:px-3">
-          <Link
+          <IntentLink
             href="/work"
-            className="inline-flex items-center gap-2 bg-gray-900 text-white px-6 py-3 rounded-2xl font-bold text-sm hover:bg-blue-600 transition-all duration-300 group"
+            className="inline-flex items-center gap-2 bg-gray-900 text-white px-6 py-3 rounded-2xl font-bold text-sm hover:bg-blue-600 transition-colors active:bg-blue-800 group"
           >
             查看作品
             <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-          </Link>
-          <Link
+          </IntentLink>
+          <IntentLink
             href="/blog"
-            className="inline-flex items-center gap-2 border border-gray-200 text-gray-600 px-6 py-3 rounded-2xl font-bold text-sm hover:border-gray-400 hover:text-gray-900 transition-all duration-300"
+            className="inline-flex items-center gap-2 border border-gray-200 text-gray-600 px-6 py-3 rounded-2xl font-bold text-sm hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 transition-colors active:bg-blue-100"
           >
             技术随笔
-          </Link>
-          <Link href="/notes" prefetch={false}
-            className="inline-flex items-center gap-2 border border-gray-200 text-gray-600 px-6 py-3 rounded-2xl font-bold text-sm hover:border-gray-400 hover:text-gray-900 transition-all duration-300">
+          </IntentLink>
+          <IntentLink href="/notes"
+            className="inline-flex items-center gap-2 border border-gray-200 text-gray-600 px-6 py-3 rounded-2xl font-bold text-sm hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 transition-colors active:bg-blue-100">
             <NotebookPen aria-hidden="true" className="size-4" />笔记
-          </Link>
+          </IntentLink>
         </div>
       </div>
 
