@@ -125,6 +125,14 @@ fn tasks(owner: i32, day: &Value, saved: &Value, records: &Value) -> Result<Mark
     Ok(html! {
         p id="study-status" role="status" class="sr-only"{}
         (content)
+        details class="rounded-xl border border-slate-200 bg-white p-4 mt-4" id="study-ai"{
+        summary class="cursor-pointer font-semibold"{"AI 计划助手"}
+        label class="block mt-3"{"选择日期 " input type="date" id="proposal-date" value=(date);}
+        textarea id="proposal-question" placeholder="提问或调整接下来一周的安排" rows="2" maxlength="800" class="mt-3 w-full rounded-lg border p-3"{}
+        button data-action="proposal" class=(forms::button(false)){"生成建议"}
+        p id="proposal-info" class="text-sm whitespace-pre-wrap mt-3" aria-live="polite"{}
+        button data-action="accept-plan" hidden class=(forms::button(false)){"应用调整"}
+        }
         div id="study-support" hidden data-state=(state.to_string()){
             (forms::edit(&saved["snapshot"]["days"][date]))
             @for (i,t) in rows(&day["tasks"]).iter().enumerate(){

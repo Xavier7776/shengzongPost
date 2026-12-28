@@ -18,6 +18,9 @@ fn attach(data: &Value) -> Outcome {
     list.set_attribute("data-changed", "")
 }
 fn insert(selector: &str, url: &str) -> Outcome {
+    if selector == "#article-content" && find("#rich-mode:not([hidden])").is_some() {
+        return admin::rich::image(url);
+    }
     let area = find(selector)
         .ok_or("找不到正文")?
         .dyn_into::<HtmlTextAreaElement>()?;

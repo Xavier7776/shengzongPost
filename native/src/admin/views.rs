@@ -107,29 +107,41 @@ pub(super) async fn editor(
         &uri,
         title,
         html! {
-                div id="admin-editor" data-original=(field(&p,"slug")) data-expected=(field(&p,"updated_at")){
-                header class="admin-bar bg-white border-b border-gray-100 px-4 py-3"{
-                a href="/admin" aria-label="返回后台"{(icon("arrow-left","w-4 h-4"))}
-                h1 class="text-sm font-black text-gray-600 tracking-widest flex-1"{(title)}
-                button class=(BUTTON) data-operation="preview"{"分屏预览"}
-                button class=(BUTTON) data-operation="draft"{"存草稿"}
-                button class=(PRIMARY) data-operation="save"{"发布"}
-                }
-                div.post-panel{
-                div class="space-y-3"{input id="article-title" maxlength="300" placeholder="文章标题" value=(field(&p,"title"));(media::control("article","插入图片"))textarea id="article-content" aria-label="文章正文" placeholder="开始写作…"{(field(&p,"content"))}}
-                article.preview.prose id="preview-pane" hidden{}
-                aside class="space-y-3"{
-                label{"URL Slug" input id="article-slug" maxlength="160" value=(field(&p,"slug"));}
-                label{"摘要" textarea id="excerpt" rows="4"{(field(&p,"excerpt"))}}
-                label{"标签" input id="tags" placeholder="用逗号分隔" value=(rows(&p["tags"]).iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", "));}
-                label{"封面图片" input id="cover" value=(field(&p,"cover_image"));}(media::control("cover","上传封面"))
-                label{"作者" select id="author"{option value=""{"默认作者"}@for a in &authors{option value=(a["id"]) selected[p["author_id"]==a["id"]]{(field(a,"name"))}}}}
-                (media::control("markdown","添加 Markdown 附件"))
-        div id="attachments"{@for att in rows(&p["attachments"]){p class="flex items-center justify-between gap-2 text-sm" data-attachment=(att){(field(att,"filename")) button class="text-red-600" type="button" data-remove-attachment=""{"移除"}}}}
-                }
-                }
-                }
-                },
+                        div id="admin-editor" data-original=(field(&p,"slug")) data-expected=(field(&p,"updated_at")){
+                        header class="admin-bar bg-white border-b border-gray-100 px-4 py-3"{
+                        a href="/admin" aria-label="返回后台"{(icon("arrow-left","w-4 h-4"))}
+                        h1 class="text-sm font-black text-gray-600 tracking-widest flex-1"{(title)}
+                        button class=(BUTTON) data-operation="preview"{"分屏预览"}
+                        button class=(BUTTON) data-operation="draft"{"存草稿"}
+                        button class=(PRIMARY) data-operation="save"{"发布"}
+                        }
+                        div.post-panel{
+                        div class="space-y-3"{input id="article-title" maxlength="300" placeholder="文章标题" value=(field(&p,"title"));div.admin-bar{(media::control("article","插入图片"))button class=(BUTTON) data-operation="rich" aria-pressed="false"{"富文本"}button class=(BUTTON) data-operation="source" aria-pressed="true"{"源码"}
+        @if field(&p,"slug").starts_with("daily-learn-"){button class=(BUTTON) data-operation="edition"{"修订精读"}}}
+        div id="rich-mode" hidden{
+        div.admin-bar role="toolbar" aria-label="富文本工具"{@for (key,label) in [("undo","撤销"),("redo","重做"),("bold","加粗"),("italic","斜体"),("underline","下划线"),("strikeThrough","删除线"),("p","正文"),("h2","二级标题"),("h3","三级标题"),("blockquote","引用"),("pre","代码块"),("insertUnorderedList","无序列表"),("insertOrderedList","有序列表"),("createLink","链接"),("unlink","取消链接"),("table","插入表格"),("row","增加行"),("column","增加列"),("removeFormat","清除格式")]{
+        button type="button" data-rich=(key) class=(BUTTON){(label)}
+        }}
+        div.prose id="rich-editor" role="textbox" aria-label="富文本正文" contenteditable="true" aria-multiline="true"{}
+        }
+        style{"#rich-mode{background:white;border:1px solid #e5e7eb;border-radius:12px}#rich-mode .admin-bar{gap:4px;padding:10px;border-bottom:1px solid #eef1f4}#rich-mode .admin-bar button{padding:4px 7px;font-size:13px}#rich-editor{min-height:52vh;padding:24px;outline:0;overflow:auto;line-height:1.85;overflow-wrap:anywhere}#rich-editor:focus{box-shadow:inset 0 0 0 2px #bfdbfe}#admin-editor table{border-collapse:collapse;width:100%}#admin-editor :is(td,th){padding:8px;border:1px solid #cbd5e1;min-width:4em}#rich-editor pre{background:#f1f5f9;padding:16px;white-space:pre-wrap}#rich-editor :is(h2,h3){font-weight:bold;font-size:1.25em;margin:16px 0}#rich-editor ul{list-style:disc;padding-left:22px}#rich-editor ol{list-style:decimal;padding-left:22px}#rich-editor blockquote{border-left:4px solid #cbd5e1;padding-left:14px}"}
+        dialog id="edition-modal" class="rounded-xl p-6 m-auto w-full max-w-3xl"{
+        h2{"修订精读"}label{"修订说明" input id="correction" minlength="10" maxlength="1000";}label{"结构化正文" textarea id="edition-json" rows="16" spellcheck="false"{}}
+        p id="edition-error" role="alert"{}div.admin-bar{button class=(BUTTON) data-operation="edition-close"{"取消"}button class=(PRIMARY) data-operation="edition-save"{"确认修订"}}}
+        textarea id="article-content" aria-label="文章正文" placeholder="开始写作…"{(field(&p,"content"))}}
+                        article.preview.prose id="preview-pane" hidden{}
+                        aside class="space-y-3"{
+                        label{"URL Slug" input id="article-slug" maxlength="160" value=(field(&p,"slug"));}
+                        label{"摘要" textarea id="excerpt" rows="4"{(field(&p,"excerpt"))}}
+                        label{"标签" input id="tags" placeholder="用逗号分隔" value=(rows(&p["tags"]).iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", "));}
+                        label{"封面图片" input id="cover" value=(field(&p,"cover_image"));}(media::control("cover","上传封面"))
+                        label{"作者" select id="author"{option value=""{"默认作者"}@for a in &authors{option value=(a["id"]) selected[p["author_id"]==a["id"]]{(field(a,"name"))}}}}
+                        (media::control("markdown","添加 Markdown 附件"))
+                div id="attachments"{@for att in rows(&p["attachments"]){p class="flex items-center justify-between gap-2 text-sm" data-attachment=(att){(field(att,"filename")) button class="text-red-600" type="button" data-remove-attachment=""{"移除"}}}}
+                        }
+                        }
+                        }
+                        },
     )
 }
 pub(super) async fn queue(

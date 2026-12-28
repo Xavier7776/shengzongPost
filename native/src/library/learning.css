@@ -1,0 +1,31 @@
+.root #learn-panel,.root #analysis{font-size:14px;overflow-wrap:anywhere;line-height:1.65}
+.root #learn-panel :is(input:not([type=checkbox]),select,textarea),.root #ai-style,.root #graph-detail select{display:block;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin:9px 0;background:white}
+.root #learn-panel button,.root #analysis button{padding:5px 10px;font-size:13px}
+.root .study-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.root .study-row>:first-child{flex:1}
+.root .study-card{padding:14px;background:var(--soft);border-radius:12px;margin:12px 0;white-space:pre-wrap}
+.root .study-card strong,.root .study-card a{display:block;color:var(--accent)}
+.root .study-card blockquote{font-size:13px;border-left:2px solid var(--accent);padding-left:10px;color:var(--muted);margin:8px 0}
+.root .study-card pre{overflow:auto}
+.root #learn-panel .primary,.root #analysis .primary{width:100%;margin:10px 0}
+.root #learn-panel label{font-size:13px}
+.root #learn-panel small{color:var(--muted)}
+.root .index button[data-tab]{justify-content:start;padding:5px 10px}
+.root .graph .world svg{width:1px;height:1px}
+.root #graph-detail{overflow:auto}
+.root #graph-detail button{font-size:13px;overflow-wrap:anywhere}
+.root #graph-detail .primary{width:100%;padding:6px}
+.root .graph .canvas:has(.world:empty)::after{content:"暂无笔记"}
+.root .graph .search{border:0;background:none;padding:0}
+.root .graph .search input{background:none}
+.root .graph .detail h2{overflow-wrap:anywhere}
+.root .graph .dot{padding:0}
+.root #knowledge{display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;container-type:inline-size;color:var(--ink);font-size:14px;overscroll-behavior:contain}
+.root #knowledge #graph-other{position:static;opacity:1}
+.root #knowledge .graph-detail{position:relative}
+.root #knowledge .bar .search{margin:0;display:block;width:230px;min-width:0;height:auto}
+.root .tools button[data-learn]{width:auto;white-space:nowrap;font-size:12px;padding:0 7px}
+.root #knowledge .grid{width:100%;min-width:0}
+.root #knowledge .world>svg{overflow:visible}
+.root #knowledge .canvas .world:empty{display:none}
+

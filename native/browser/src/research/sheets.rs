@@ -1,4 +1,7 @@
 use super::*;
+mod controls;
+mod formula;
+pub use controls::init;
 const ROWS: u64 = 40;
 const COLS: u64 = 26;
 #[derive(Default)]
@@ -10,6 +13,11 @@ struct Book {
     col: u64,
     version: u64,
     busy: bool,
+    pos: (u64, u64),
+    undo: Vec<(Value, String)>,
+    redo: Vec<(Value, String)>,
+    pending: bool,
+    saved: u64,
 }
 thread_local! {static BOOK:RefCell<Book>=RefCell::new(Book::default());}
 pub fn load() {
@@ -49,6 +57,14 @@ fn label(mut col: u64) -> String {
     }
 }
 fn draw() {
+    // Replacing a focused cell fires focusout synchronously, which also borrows BOOK.
+    if let Some(i) = doc()
+        .active_element()
+        .and_then(|e| e.dyn_into::<HtmlInputElement>().ok())
+        .filter(|i| i.has_attribute("data-r"))
+    {
+        let _ = i.blur();
+    }
     BOOK.with_borrow(|b|{
  if b.snapshot.is_null(){return}
  let sheet=&b.snapshot["sheets"][&b.id];
@@ -65,16 +81,21 @@ fn draw() {
  tbody{@for r in b.row..last{tr{th{(r+1)}
  @for c in start..end{
  @let cell=&sheet["cellData"][r.to_string()][c.to_string()];
- @let locked=["f","p","si"].iter().any(|k|!cell[*k].is_null())||cell["t"]==3||cell["t"]==4;
- @let value=match &cell["v"]{Value::Null=>cell["p"]["body"]["dataStream"].as_str().unwrap_or_default().to_owned(),Value::String(s)=>s.clone(),v=>v.to_string()};
- td{input data-r=(r) data-c=(c) aria-label=(format!("{}{}",label(c),r+1)) readonly[locked] value=(value);}
+ @let locked=controls::locked(cell);
+ @let value=controls::display(cell);
+ @let style=controls::style(&b.snapshot,cell);
+ td{input data-r=(r) data-c=(c) aria-label=(format!("{}{}",label(c),r+1)) readonly[locked] value=(value) style=(style);}
  }
  }}}
  }
  }.into_string());
+ controls::bar(b);
  })
 }
 pub fn switch(a: &str, e: &Element) {
+    if controls::command(a) {
+        return;
+    }
     BOOK.with_borrow_mut(|b| {
         let sheet = &b.snapshot["sheets"][&b.id];
         match a {
@@ -98,48 +119,8 @@ pub fn switch(a: &str, e: &Element) {
             _ => {}
         }
     });
+    BOOK.with_borrow_mut(|b| b.pos = (b.row, b.col));
     draw()
-}
-pub fn edit(e: Event) {
-    let Some(el) = target(&e).and_then(|e| e.dyn_into::<HtmlInputElement>().ok()) else {
-        return;
-    };
-    if el.read_only() {
-        return;
-    }
-    let (Some(r), Some(c)) = (el.get_attribute("data-r"), el.get_attribute("data-c")) else {
-        return;
-    };
-    BOOK.with_borrow_mut(|b| {
-        let grid = &mut b.snapshot["sheets"][&b.id]["cellData"];
-        if !(grid.is_null() || grid.is_object()) || !(grid[&r].is_null() || grid[&r].is_object()) {
-            return error("不支持当前单元格格式");
-        }
-        let cell = &mut grid[r][c];
-        if cell.is_null() {
-            *cell = json!({})
-        }
-        if !cell.is_object() {
-            return error("不支持当前单元格格式");
-        }
-        let val = el.value();
-        if val.is_empty() {
-            let obj = cell.as_object_mut().unwrap();
-            obj.remove("v");
-            obj.remove("t");
-        } else if let Ok(n) = val.parse::<serde_json::Number>()
-            && n.to_string() == val
-            && val.len() < 16
-        {
-            cell["v"] = n.into();
-            cell["t"] = 2.into()
-        } else {
-            cell["v"] = val.into();
-            cell["t"] = 1.into()
-        }
-        b.version += 1;
-        status("尚未保存")
-    })
 }
 pub fn copy() -> Outcome<String> {
     BOOK.with_borrow(|b| {
@@ -168,6 +149,7 @@ pub async fn save() -> Outcome {
         b.rev = res?["workbook"]["revision"]
             .as_u64()
             .ok_or("表格版本无效")?;
+        b.saved = version;
         if b.version == version {
             status("已保存")
         }

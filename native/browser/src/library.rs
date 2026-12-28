@@ -136,10 +136,9 @@ pub fn init() -> Outcome<()> {
     }
     listen(&doc(), "change", |e| {
         let Some(el) = target(&e) else { return };
-        let Some(i) = el
-            .dyn_ref::<HtmlInputElement>()
-            .filter(|i| i.type_() == "file" && i.id() != "backup-file")
-        else {
+        let Some(i) = el.dyn_ref::<HtmlInputElement>().filter(|i| {
+            i.type_() == "file" && !matches!(i.id().as_str(), "backup-file" | "question-import")
+        }) else {
             return;
         };
         if let Some(f) = i.files().and_then(|l| l.get(0)) {

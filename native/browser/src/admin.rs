@@ -1,4 +1,5 @@
 use super::*;
+pub(super) mod rich;
 use wasm_bindgen_futures::spawn_local;
 use web_sys::{HtmlSelectElement, HtmlTextAreaElement};
 
@@ -45,10 +46,16 @@ async fn handle(b: &Element, cmd: &str) -> Result<(), JsValue> {
     if matches!(cmd, "save" | "draft" | "catalog-save") && find("[data-asset]:disabled").is_some() {
         return Err("正在上传文件，请稍后保存。".into());
     }
+    if cmd.starts_with("pet-") {
+        return pets(b, cmd).await;
+    }
     if cmd.starts_with("catalog-") || cmd == "copy-url" {
         return catalog(b, cmd).await;
     }
     match cmd {
+        "rich" | "source" | "edition" | "edition-close" | "edition-save" => {
+            return rich::mode(cmd).await;
+        }
         "select" | "clear" => {
             let all = elements("[data-slug] input");
             let check = cmd != "clear" && selected().len() != all.len();
@@ -164,6 +171,7 @@ pub fn init() -> Result<(), JsValue> {
     let Some(root) = find("#management") else {
         return Ok(());
     };
+    rich::init()?;
     listen(&root, "change", |_| update())?;
     listen(&root, "input", |e| {
         if target(&e).is_some_and(|t| t.id() == "catalog-search") {
@@ -353,4 +361,51 @@ async fn catalog(b: &Element, cmd: &str) -> Result<(), JsValue> {
         _ => return Ok(()),
     }
     win().location().reload()
+}
+async fn pets(b: &Element, cmd: &str) -> Result<(), JsValue> {
+    use maud::html;
+    match cmd {
+        "pet-search" => {
+            let page = b
+                .get_attribute("data-page")
+                .and_then(|s| s.parse::<u32>().ok())
+                .unwrap_or(1);
+            let q = js_sys::encode_uri_component(&val("#pet-search"))
+                .as_string()
+                .unwrap_or_default();
+            let v = send(
+                &format!("/api/admin/shop/pets/browse?page={page}&pageSize=12&search={q}"),
+                "GET",
+                Value::Null,
+            )
+            .await?;
+            find("#pet-results").ok_or("页面已变化")?.set_inner_html(&html!{
+div class="grid grid-cols-2 md:grid-cols-4 gap-2"{@for p in v["pets"].as_array().into_iter().flatten(){
+button class="rounded-xl border p-3" data-operation="pet-pick" data-key=(p["id"].as_str().unwrap_or_default()){
+@if let Some(url)=p["posterUrl"].as_str().filter(|s|s.starts_with("https://codex-pets.net/assets/pets/")){img class="h-20 m-auto" referrerpolicy="no-referrer" src=(url) alt="";}
+(p["displayName"].as_str().unwrap_or_default())
+}}}
+div.admin-bar{@if page>1{button data-operation="pet-search" data-page=(page-1){"上一页"}}span{(page)" / "(v["totalPages"])}@if v["totalPages"].as_u64().unwrap_or(0)>page as u64{button data-operation="pet-search" data-page=(page+1){"下一页"}}}
+}.into_string())
+        }
+        "pet-pick" => input("#pet-url")
+            .ok_or("页面已变化")?
+            .set_value(&b.get_attribute("data-key").unwrap_or_default()),
+        "pet-import" => {
+            let key = val("#pet-url");
+            let price = val("#pet-price").parse::<u32>().map_err(|_| "请填写价格")?;
+            if !key.is_empty() && win().confirm_with_message("导入素材并更新同名商品？")?
+            {
+                send(
+                    "/api/admin/shop/pets/import",
+                    "POST",
+                    json!({"url":key,"price":price,"rarity":val("#pet-rarity")}),
+                )
+                .await?;
+                win().location().reload()?
+            }
+        }
+        _ => {}
+    }
+    Ok(())
 }

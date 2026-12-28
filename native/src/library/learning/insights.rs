@@ -5,8 +5,12 @@ struct Snapshot {
     selected: Vec<Value>,
     fingerprint: String,
 }
+pub(super) async fn overview(db: &PgPool, user: i32) -> Result<Value> {
+    Ok(snapshot(db, user).await?.overview)
+}
 async fn snapshot(db: &PgPool, user: i32) -> Result<Snapshot> {
-    let mut notes = materials(db, user, None, false).await?;
+    // Only load full text after ranking, and only for the selected revisions.
+    let mut notes:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('id',n.id,'title',n.title,'folder',n.folder,'revision',n.revision,'quiz',n.quiz,'done',COALESCE(p.revision=n.revision,false)) FROM study_live_notes n LEFT JOIN study_path_progress p ON p.user_id=n.user_id AND p.note_id=n.id WHERE n.user_id=$1 ORDER BY n.updated_at DESC,n.id").bind(user).fetch_all(db).await?;
     let mut questions = HashMap::new();
     for n in &mut notes {
         for q in rows(&n["quiz"]) {
@@ -20,20 +24,7 @@ async fn snapshot(db: &PgPool, user: i32) -> Result<Snapshot> {
         if n["title"] == "" {
             n["title"] = json!("未命名笔记")
         }
-        let text = field(n, "text");
-        if text.chars().count() > 1400 {
-            n["text"] = json!(format!(
-                "{}\n…\n{}",
-                short(text, 700),
-                text.chars()
-                    .rev()
-                    .take(700)
-                    .collect::<Vec<_>>()
-                    .into_iter()
-                    .rev()
-                    .collect::<String>()
-            ))
-        }
+        n.as_object_mut().unwrap().remove("quiz");
     }
     let history:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('id',note_id,'key',card_key,'rating',rating,'at',floor(extract(epoch FROM reviewed_at)*1000)::bigint) FROM study_review_log WHERE user_id=$1 AND reviewed_at>now()-interval '30 days' ORDER BY reviewed_at DESC LIMIT 2000").bind(user).fetch_all(db).await?;
     let attempts: Vec<_> = history
@@ -58,15 +49,57 @@ async fn snapshot(db: &PgPool, user: i32) -> Result<Snapshot> {
         &json!({"notes":notes,"weak":weak,"edges":edges,"focus":focus}),
     )?;
     let mut selected = vec![];
-    for item in rows(&path).iter().chain(notes.iter()) {
-        if let Some(n) = notes
+    let mut seen = std::collections::HashSet::new();
+    let by_id: HashMap<_, _> = notes.iter().map(|n| (field(n, "id"), n)).collect();
+    let candidates: Vec<_> = rows(&path)
+        .iter()
+        .chain(notes.iter())
+        .filter_map(|n| {
+            let id = field(n, "id");
+            if !seen.insert(id) {
+                return None;
+            }
+            by_id.get(id).copied()
+        })
+        .collect();
+    for batch in candidates.chunks(10) {
+        let versions: Vec<_> = batch
             .iter()
-            .find(|n| n["id"] == item["id"] && n["text"] != "")
-            && !selected.contains(n)
-        {
-            selected.push(n.clone())
+            .map(|n| json!({"id":n["id"],"revision":n["revision"]}))
+            .collect();
+        let bodies:HashMap<String,Value>=sqlx::query_as::<_,(String,Value)>("SELECT n.id::text,n.body FROM study_live_notes n JOIN jsonb_to_recordset($2) q(id uuid,revision int) ON n.id=q.id AND n.revision=q.revision WHERE n.user_id=$1").bind(user).bind(json!(versions)).fetch_all(db).await?.into_iter().collect();
+        for &n in batch {
+            let Some(body) = bodies.get(field(n, "id")) else {
+                continue;
+            };
+            let mut raw = String::new();
+            collection::plain(body, &mut raw);
+            let text = raw.trim();
+            if text.is_empty() {
+                continue;
+            }
+            let mut entry = n.clone();
+            entry["text"] = if text.chars().count() > 1400 {
+                json!(format!(
+                    "{}\n…\n{}",
+                    short(text, 700),
+                    text.chars()
+                        .rev()
+                        .take(700)
+                        .collect::<Vec<_>>()
+                        .into_iter()
+                        .rev()
+                        .collect::<String>()
+                ))
+            } else {
+                json!(text)
+            };
+            selected.push(entry);
+            if selected.len() == 10 {
+                break;
+            }
         }
-        if selected.len() >= 10 {
+        if selected.len() == 10 {
             break;
         }
     }

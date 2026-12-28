@@ -338,6 +338,21 @@ fn click(e: Event) -> Option<()> {
     let mut s = state()?;
     let date = s["date"].as_str()?.to_owned();
     match action.as_str() {
+        "proposal" => {
+            proposal(s, b);
+        }
+        "accept-plan" => {
+            let result: Value = serde_json::from_str(&b.get_attribute("data-result")?).ok()?;
+            if result["saved"] != s["saved"] {
+                notice("计划已变化，请重新生成建议。", true);
+                return None;
+            }
+            for change in result["changes"].as_array()? {
+                let key = change["date"].as_str()?;
+                s["saved"]["snapshot"]["days"][key] = change["day"].clone()
+            }
+            save_plan(&mut s, &date, "已应用计划调整。");
+        }
         "history" => {
             let dialog = find("#study-history")?
                 .dyn_into::<HtmlDialogElement>()
@@ -408,5 +423,81 @@ pub fn init() -> Result<(), JsValue> {
             return;
         }
         archive::filter()
+    })
+}
+fn proposal(s: Value, b: Element) {
+    let instruction = find("#proposal-question")
+        .and_then(|t| t.dyn_into::<web_sys::HtmlTextAreaElement>().ok())
+        .map(|t| t.value())
+        .unwrap_or_default();
+    let date = input("#proposal-date")
+        .map(|i| i.value())
+        .unwrap_or_default();
+    show("[data-action=accept-plan]", false);
+    if instruction.trim().is_empty() || date.is_empty() {
+        return caption("#proposal-info", "请选择日期并填写问题。");
+    }
+    let _ = b.set_attribute("disabled", "");
+    caption("#proposal-info", "正在读取计划…");
+    spawn_local(async move {
+        let result: Result<(), JsValue> = async {
+            let r = account::request(
+                "/api/admin/study-plan/ai",
+                "POST",
+                &json!({"instruction":instruction,"date":date,"snapshot":s["saved"]["snapshot"]}),
+                None,
+            )
+            .await?;
+            let v = account::data(&r).await?;
+            if !r.ok() {
+                return Err(v["error"].as_str().unwrap_or("生成失败").into());
+            }
+            let p = &v["proposal"];
+            let changes = p["changes"].as_array().ok_or("建议格式无效")?;
+            let mut lines = vec![p["explanation"].as_str().unwrap_or_default().to_string()];
+            for row in changes {
+                let day = &row["day"];
+                let minutes = day["minutes"]
+                    .as_u64()
+                    .map(|n| format!("{n} 分钟"))
+                    .unwrap_or_else(|| "默认时长".into());
+                let mode = match day["mode"].as_str() {
+                    Some("busy") => "忙碌",
+                    Some("rest") => "休息",
+                    _ => "正常",
+                };
+                let focus = match day["focus"].as_str() {
+                    Some("backend") => "Java 后端",
+                    Some("algorithm") => "算法",
+                    Some("hardware") => "硬件",
+                    Some("project") => "项目",
+                    Some("ai") => "AI",
+                    _ => "均衡",
+                };
+                let extra = day["extra"]["title"].as_str().unwrap_or_default();
+                lines.push(format!(
+                    "{} · {minutes} · {mode} · {focus} {extra}",
+                    row["date"].as_str().unwrap_or_default()
+                ))
+            }
+            caption("#proposal-info", &lines.join("\n"));
+            if !changes.is_empty() {
+                let button = find("[data-action=accept-plan]").ok_or("页面已变化")?;
+                button.set_attribute(
+                    "data-result",
+                    &json!({"saved":s["saved"],"changes":changes}).to_string(),
+                )?;
+                show("[data-action=accept-plan]", true)
+            }
+            Ok(())
+        }
+        .await;
+        let _ = b.remove_attribute("disabled");
+        if let Err(e) = result {
+            caption(
+                "#proposal-info",
+                &e.as_string().unwrap_or_else(|| "请求失败，请重试。".into()),
+            )
+        }
     })
 }

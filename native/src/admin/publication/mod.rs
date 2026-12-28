@@ -1,5 +1,4 @@
 use super::*;
-use axum::extract::State;
 use chrono::Utc;
 use hmac::{Hmac, Mac};
 use sha2::{Digest, Sha256};
@@ -60,9 +59,49 @@ pub(super) async fn revise(
     {
         return Err(bad());
     }
-    Ok(Json(
-        write(&c.db, e, data["previousFingerprint"].as_str()).await?,
-    ))
+    let mut v = write(&c.db, e, data["previousFingerprint"].as_str()).await?;
+    visibility(c, &mut v).await;
+    Ok(Json(v))
+}
+async fn visibility(c: &session::Config, v: &mut Value) {
+    let Ok(client) = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(3))
+        .build()
+    else {
+        return;
+    };
+    let key = field(v, "slug");
+    let url = format!("{}/blog/{key}", c.origin);
+    let fingerprint = format!("data-learn-fingerprint=\"{}\"", field(v, "fingerprint"));
+    for attempt in 0..3 {
+        if attempt != 0 {
+            tokio::time::sleep(Duration::from_millis(250)).await
+        }
+        let Ok(mut r) = client
+            .get(&url)
+            .header("cache-control", "no-cache")
+            .send()
+            .await
+        else {
+            continue;
+        };
+        if !r.status().is_success() {
+            continue;
+        }
+        let mut bytes = vec![];
+        while let Ok(Some(chunk)) = r.chunk().await {
+            if bytes.len() + chunk.len() > 2000000 {
+                break;
+            }
+            bytes.extend_from_slice(&chunk)
+        }
+        let body = String::from_utf8_lossy(&bytes);
+        if body.contains(&fingerprint) && body.contains(&format!("data-learn-slug=\"{key}\"")) {
+            v["publicStatus"] = json!("public_ready");
+            break;
+        }
+    }
 }
 fn verify(secret: &str, ts: &str, hex: &str, bytes: &[u8], now: i64) -> Result<()> {
     if secret.encode_utf16().count() < 32 {
@@ -86,7 +125,11 @@ fn verify(secret: &str, ts: &str, hex: &str, bytes: &[u8], now: i64) -> Result<(
     mac.update(bytes);
     mac.verify_slice(&tag).map_err(|_| session::denied())
 }
-pub(super) async fn publish(State(db): State<PgPool>, h: HeaderMap, raw: Body) -> Result<Response> {
+pub(super) async fn publish(
+    Extension(auth): Extension<Auth>,
+    h: HeaderMap,
+    raw: Body,
+) -> Result<Response> {
     let secret = std::env::var("LEARN_PUBLISH_SECRET").unwrap_or_default();
     let get = |k: &str| h.get(k).and_then(|v| v.to_str().ok()).unwrap_or("");
     let bytes = axum::body::to_bytes(raw, 180000)
@@ -115,7 +158,9 @@ pub(super) async fn publish(State(db): State<PgPool>, h: HeaderMap, raw: Body) -
     if code != 200 {
         return Err(Failure(StatusCode::CONFLICT, "wrong Shanghai date"));
     }
-    let v = write(&db, &e, None).await?;
+    let c = auth.config()?;
+    let mut v = write(&c.db, &e, None).await?;
+    visibility(c, &mut v).await;
     Ok((
         if v["created"] == true {
             StatusCode::CREATED
@@ -249,7 +294,7 @@ UPDATE learn_editions l SET document=$12 FROM updated WHERE l.post_id=updated.id
 }
 #[cfg(test)]
 fn example() -> Value {
-    serde_json::from_str(&include_str!("../../../tests/edition.json").replace("\"PH\"",&json!("这是一段用于验证结构的中文技术说明，讨论证据、方法、局限和工程取舍。这是一段用于验证结构的中文技术说明，讨论证据、方法、局限和工程取舍。这是一段用于验证结构的中文技术说明，讨论证据、方法、局限和工程取舍。这是一段用于验证结构的中文技术说明，讨论证据、方法、局限和工程取舍。这是一段用于验证结构的中文技术说明，讨论证据、方法、局限和工程取舍。这是一段用于验证结构的中文技术说明，讨论证据、方法、局限和工程取舍。这是一段用于验证结构的中文技术说明，讨论证据、方法、局限和工程取舍。这是一段用于验证结构的中文技术说明，讨论证据、方法、局限和工程取舍。这是一段用于验证结构的中文技术说明，讨论证据、方法、局限和工程取舍。这是一段用于验证结构的中文技术说明，讨论证据、方法、局限和工程取舍。").to_string())).unwrap()
+    serde_json::from_str(include_str!("../../../tests/edition.json")).unwrap()
 }
 #[test]
 fn contract() {

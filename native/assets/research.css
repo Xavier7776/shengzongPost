@@ -36,3 +36,4 @@
  #research-host section{padding:16px;margin:14px auto}
  #research-host .pair{grid-template-columns:1fr}
 }
+#research-host #formula-bar,#research-host #sheets{display:flex;align-items:center;gap:8px;overflow:auto;margin:8px 0}#research-host #address{font-weight:600;min-width:44px;text-align:center}#research-host #formula{flex:1;padding:5px 10px}#research-host #cells input:focus{outline:2px solid #2563eb;outline-offset:-2px;background:#eff6ff}#research-host #cells input[readonly]{background:#f8fafc}#research-host #cells thead th{position:sticky;top:0;z-index:2}#research-host #cells tbody th{position:sticky;left:0;z-index:1}#research-host #sheets button{white-space:nowrap}#research-host #sheets [aria-pressed=true]{background:#dbeafe;color:#1e40af}

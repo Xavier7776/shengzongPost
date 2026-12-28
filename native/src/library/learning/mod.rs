@@ -45,7 +45,10 @@ async fn conversation(db: &PgPool, user: i32, id: &str, before: i32) -> Result<O
  WHERE user_id=t.user_id AND thread_id=t.id AND seq<$3 ORDER BY seq DESC LIMIT 20) m),'[]') AS messages
  FROM study_live_threads t WHERE user_id=$1 AND id=$2::text::uuid) r").bind(user).bind(id).bind(before).fetch_optional(db).await?)
 }
-async fn edges(db: &PgPool, user: i32) -> Result<Vec<Value>> {
+pub(super) async fn overview(db: &PgPool, user: i32) -> Result<Value> {
+    insights::overview(db, user).await
+}
+pub(super) async fn edges(db: &PgPool, user: i32) -> Result<Vec<Value>> {
     Ok(sqlx::query_scalar("SELECT jsonb_build_object('a',first_id,'b',second_id) FROM study_note_links l WHERE user_id=$1
  AND EXISTS(SELECT FROM study_live_notes n WHERE n.user_id=l.user_id AND n.id=l.first_id)
  AND EXISTS(SELECT FROM study_live_notes n WHERE n.user_id=l.user_id AND n.id=l.second_id)").bind(user).fetch_all(db).await?)

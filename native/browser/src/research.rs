@@ -422,7 +422,7 @@ pub fn init() -> Outcome {
             error(&e.as_string().unwrap_or_else(|| "连接失败".into()))
         }
     })?;
-    listen(&find("#cells").unwrap(), "input", sheets::edit)?;
+    sheets::init()?;
     listen(&doc(), "click", |e| {
         let Some(el) = target(&e).and_then(|e| e.closest("[data-tab],[data-task]").ok()?) else {
             return;
