@@ -1,0 +1,43 @@
+name: Native Rust checks
+on:
+  pull_request:
+    paths:
+      - 'native/**'
+      - 'rust/**'
+      - 'docs/data/neon-public-baseline.sql'
+      - '.github/workflows/native-rust.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: local-fixture-only
+          POSTGRES_DB: fixture
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d fixture"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cargo fmt --all --check
+      - name: Prepare disposable test database
+        run: |
+          docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d fixture -1 -v ON_ERROR_STOP=1 -f - < ../docs/data/neon-public-baseline.sql
+          docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d fixture -1 -v ON_ERROR_STOP=1 -f - < tests/fixture.sql
+      - name: Run native and database tests
+        env:
+          MINDSTACK_TEST_DATABASE_URL: postgresql://postgres:local-fixture-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/fixture?sslmode=disable
+        run: cargo test --workspace --locked -- --include-ignored
+      - name: Build browser WebAssembly
+        run: cargo build --locked -p mindstack-browser --target wasm32-unknown-unknown --release

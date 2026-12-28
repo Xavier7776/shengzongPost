@@ -1,0 +1,81 @@
+use super::*;
+use pulldown_cmark::{Options, Parser, html::push_html};
+
+// The rich text editor stores HTML. Older articles, projects and skills
+// contain Markdown. Both paths go through the same allowlist after parsing.
+pub(super) fn render(text: &str, markdown: bool) -> Markup {
+    let mut html = String::new();
+    let body = if markdown || !text.trim_start().starts_with('<') {
+        push_html(
+            &mut html,
+            Parser::new_ext(
+                text,
+                Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS,
+            ),
+        );
+        &html
+    } else {
+        text
+    };
+    PreEscaped(
+        ammonia::Builder::default()
+            .add_generic_attributes(["class"])
+            .add_tag_attributes("img", ["loading", "decoding"])
+            .clean(body)
+            .to_string(),
+    )
+}
+
+fn size(bytes: u64) -> String {
+    match bytes {
+        0..1024 => format!("{bytes} B"),
+        1024..1048576 => format!("{:.1} KB", bytes as f64 / 1024.),
+        _ => format!("{:.1} MB", bytes as f64 / 1048576.),
+    }
+}
+pub(super) fn attachments(items: &[Value]) -> Markup {
+    let files: Vec<_> = items
+        .iter()
+        .filter(|v| !media(field(v, "url")).is_empty())
+        .collect();
+    html! {@if !files.is_empty(){
+        div class="mt-12 border-t border-gray-100 pt-8"{
+            p class="text-[10px] font-black uppercase tracking-widest text-gray-600 mb-3"{"附件 · "(files.len())" 份"}
+            div class="flex flex-col gap-2"{
+                @for file in files{
+                    @let name=field(file,"filename");
+                    @let bytes=file["size"].as_u64().unwrap_or_default();
+                    @let pdf=bytes==0 && name.to_lowercase().ends_with(".pdf");
+                    @let download=(bytes>0).then(||if name.contains('.') {name.to_owned()}else{format!("{name}.md")});
+                    a href=(field(file,"url")) target="_blank" rel="noopener noreferrer" download=[download] class="flex items-center gap-3 px-4 py-3 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-xl transition-colors group"{
+                        (icon(if bytes>0{"download"}else if pdf{"file-text"}else{"external-link"},if pdf{"w-4 h-4 text-red-400 flex-shrink-0"}else{"w-4 h-4 text-orange-400 flex-shrink-0"}))
+                        span class="flex-1 text-sm font-medium text-orange-700 truncate group-hover:underline"{(name)}
+                        span class=(if pdf{"text-[10px] text-red-400 flex-shrink-0"}else{"text-[10px] text-orange-400 flex-shrink-0"}){
+                            @if bytes>0{(size(bytes))}@else if pdf{"PDF"}@else{"外链 ↗"}
+                        }
+                    }
+                }
+            }
+        }
+    }}
+}
+#[test]
+fn sanitized_formats() {
+    for (text, md) in [
+        ("<p>text</p><script>unsafe()</script>", false),
+        ("## text\n\n[link](javascript:unsafe)", true),
+    ] {
+        let body = render(text, md).into_string();
+        assert!(body.contains("text") && !body.contains("unsafe"));
+    }
+    assert!(
+        render("**bold**", false)
+            .into_string()
+            .contains("<strong>bold</strong>")
+    );
+    assert!(
+        attachments(&[json!({"url":"javascript:unsafe"})])
+            .into_string()
+            .is_empty()
+    );
+}
