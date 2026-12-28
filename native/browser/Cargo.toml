@@ -14,5 +14,6 @@ js-sys="=0.3.85"
 web-sys={version="=0.3.85",features=["WebSocket","MessageEvent","CloseEvent","FileReader","File","FileList","Blob","HtmlSelectElement","HtmlTextAreaElement","HtmlDocument","Selection","Range","ClipboardEvent","DataTransfer","DragEvent","FormData","Headers","Crypto","Window","Document","Node","NodeList","HtmlCollection","Element","HtmlElement","HtmlInputElement","HtmlDialogElement","HtmlFormElement","EventTarget","Event","MouseEvent","KeyboardEvent","DomRect","DomTokenList","CssStyleDeclaration","Location","History","Storage","Url","UrlSearchParams","MediaQueryList","Touch","TouchList","TouchEvent","Performance","Response","Request","RequestInit","Navigator","Clipboard","DomParser","SupportedType","HtmlAnchorElement","HtmlImageElement","FocusEvent"]}
 wasm-bindgen-futures="=0.4.58"
 serde_json="1"
+sha2="0.10"
 maud="0.27"
 serde={version="1",features=["derive"]}

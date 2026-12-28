@@ -55,7 +55,12 @@ pub async fn article(
             "文章：/blog/{slug}\n具体段落或数值：\n问题与原始来源：\n建议更正："
         ))
     );
-    let clean = content::render(field(&p, "content"), false);
+    let edition = if learn {
+        crate::admin::publication::article(&pool, &slug).await?
+    } else {
+        None
+    };
+    let clean = edition.unwrap_or_else(|| content::render(field(&p, "content"), false));
     let reader = view(
         "ui.reader",
         json!({"tag":p["tags"][0],"learn":learn,"correction":correction}),

@@ -131,7 +131,36 @@ async fn accounts_records_workbook_and_devices() {
     moderation_actions(&a, &guest, &db).await;
     community_actions(&a, &b, &guest, &db).await;
     service_actions(&a, &b, &guest, &db).await;
+    crate::admin::publication::roundtrip(&db).await;
     media_actions(&a, &guest, &db).await;
+    a.request("GET", "/api/auth/providers", Value::Null, 200)
+        .await;
+    a.request("GET", "/api/auth/csrf", Value::Null, 200).await;
+    a.post("/api/auth/dev-bypass", json!({}), 403).await;
+    let pets = "/api/admin/shop/pets/import";
+    guest.post(pets, json!({}), 401).await;
+    a.request(
+        "GET",
+        "/api/admin/shop/pets/browse?pageSize=500",
+        Value::Null,
+        200,
+    )
+    .await;
+    for mode in ["insert", "update"] {
+        assert_eq!(
+            a.post(
+                pets,
+                json!({"url":"https://codex-pets.net/#/pets/fixture-pet"}),
+                200
+            )
+            .await["mode"],
+            mode
+        )
+    }
+    sqlx::query("DELETE FROM cursor_effects WHERE key='fixture-pet'")
+        .execute(&db)
+        .await
+        .unwrap();
     guest.request("GET", "/study", Value::Null, 307).await;
     guest
         .request("GET", "/admin/login?from=study", Value::Null, 200)
@@ -481,6 +510,8 @@ async fn library_actions(a: &Client, b: &Client, guest: &Client) {
         );
     }
     desk_actions(a, b, qid, id).await;
+    learning_actions(a, b, id, save).await;
+    backup_actions(a, b).await;
     a.post(BANK, cmd("delete", 5), 200).await;
     a.post(
         NOTES,
@@ -888,6 +919,12 @@ async fn inbox_actions(a: &Client, b: &Client, id: &str, mut draft: Value) {
     for _ in 0..2 {
         assert_eq!(a.post(PATH, stage.clone(), 200).await["pending"]["id"], img)
     }
+    let analyze =
+        json!({"owner":901,"inbox":true,"id":null,"last":null,"imageId":img,"style":"智能整理"});
+    assert_eq!(
+        a.post("/api/admin/notes/analyze", analyze, 200).await["action"],
+        "new"
+    );
     let mut keep =
         json!({"type":"keep","owner":901,"imageId":img,"target":id,"revision":3,"folder":""});
     a.post(PATH, keep.clone(), 409).await;
@@ -1066,4 +1103,139 @@ async fn media_actions(a: &Client, guest: &Client, db: &PgPool) {
         .await["filename"],
         "qa-fixture.gif"
     );
+}
+async fn learning_actions(a: &Client, b: &Client, id: &str, mut save: Value) {
+    let path = "/api/admin/notes/learn";
+    let insights = "/api/admin/notes/insights";
+    let other = "7c00dd91-278e-41f2-a56f-fbc85763777a";
+    save["id"] = json!(other);
+    save["draft"]["quiz"] = json!([{"question":"问题","answer":"答案"}]);
+    save["draft"]["title"] = json!("关联笔记");
+    a.post("/api/admin/notes", save, 200).await;
+    let link = json!({"type":"link","owner":901,"id":id,"other":other,"enabled":true});
+    b.post(path, link.clone(), 401).await;
+    a.post(path, link, 200).await;
+    assert_eq!(
+        b.request("GET", &format!("{path}?type=graph"), Value::Null, 200)
+            .await,
+        "[]"
+    );
+    assert!(
+        a.request(
+            "GET",
+            &format!("{path}?type=links&id={id}"),
+            Value::Null,
+            200
+        )
+        .await
+        .contains(other)
+    );
+    a.post(path,json!({"type":"settings","id":null,"owner":901,"settings":{"goal":10,"newLimit":5,"focus":"","weakFirst":true}}),200).await;
+    let deck: Value = serde_json::from_str(
+        &a.request("GET", &format!("{path}?type=deck"), Value::Null, 200)
+            .await,
+    )
+    .unwrap();
+    let grade = json!({"type":"grade","id":other,"owner":901,"grade":"hard","key":deck["cards"][0]["key"],"attempts":0});
+    a.post(path, grade.clone(), 200).await;
+    a.post(path, grade, 409).await;
+    let step = json!({"type":"step","id":other,"owner":901,"revision":1,"done":true});
+    a.post(insights, step, 200).await;
+    let overview = a
+        .post(insights, json!({"type":"generate","owner":901}), 200)
+        .await;
+    assert_eq!(overview["completed"], 1);
+    assert!(overview["generated"].is_string());
+    assert_eq!(
+        a.post(insights, json!({"type":"read","owner":901}), 200)
+            .await["generated"],
+        overview["generated"]
+    );
+    let mut ask = json!({"type":"ask","range":"linked","id":id,"owner":901,"question":"attack"});
+    let out = a.post(path, ask.clone(), 200).await;
+    assert!(out["sources"][0]["id"].is_string());
+    let thread = out["id"].as_str().unwrap();
+    let url = format!("{path}?type=thread&id={thread}");
+    b.request("GET", &url, Value::Null, 404).await;
+    ask["thread"] = json!(thread);
+    ask["turns"] = json!(1);
+    a.post(path, ask.clone(), 200).await;
+    a.post(path, ask, 409).await;
+    assert!(
+        a.request(
+            "GET",
+            &format!("{path}?type=threads&q=attack"),
+            Value::Null,
+            200
+        )
+        .await
+        .contains(thread)
+    );
+    a.post(
+        path,
+        json!({"type":"removeThread","id":thread,"owner":901,"turns":2}),
+        200,
+    )
+    .await;
+    a.request("GET", &url, Value::Null, 404).await;
+    assert_eq!(
+        a.post(path, json!({"type":"quiz","id":other,"owner":901}), 200)
+            .await["quiz"][0]["answer"],
+        "答案"
+    );
+    a.post(
+        "/api/admin/notes/format",
+        json!({"owner":901,"text":"题目？\n答案：好"}),
+        200,
+    )
+    .await;
+    a.post(
+        "/api/admin/questions/format",
+        json!({"q":"题目","a":"答案"}),
+        200,
+    )
+    .await;
+    a.post("/api/admin/study-plan/ai",json!({"date":"2026-12-20","instruction":"这天学什么","snapshot":{"startDate":"2026-12-20","weekdayMinutes":90,"weekendMinutes":150,"sundayRest":false,"days":{}}}),200).await;
+}
+async fn backup_actions(a: &Client, b: &Client) {
+    let path = "/api/admin/notes/recovery";
+    let manifest = a
+        .post(path, json!({"owner":901,"type":"export"}), 200)
+        .await;
+    let transfer = &manifest["transfer"];
+    let mut data = String::new();
+    for i in 0..manifest["parts"].as_u64().unwrap() {
+        let r = json!({"owner":901,"type":"read","transfer":transfer,"index":i});
+        b.post(
+            path,
+            json!({"owner":902,"type":"read","transfer":transfer,"index":i}),
+            409,
+        )
+        .await;
+        data.push_str(a.post(path, r, 200).await["chunk"].as_str().unwrap())
+    }
+    a.post(
+        path,
+        json!({"owner":901,"type":"release","transfer":transfer}),
+        200,
+    )
+    .await;
+    let upload = "583271f3-486a-4759-af6d-252edc5ba9aa";
+    let parts = [
+        data.chars().take(55).collect::<String>(),
+        data.chars().skip(55).collect::<String>(),
+    ];
+    for (i, chunk) in parts.iter().enumerate() {
+        a.post(
+            path,
+            json!({"owner":901,"transfer":upload,"type":"write","index":i,"chunk":chunk}),
+            200,
+        )
+        .await;
+    }
+    let mut restore = json!({"owner":901,"type":"replace","parts":2,"transfer":upload,"hash":manifest["hash"],"previous":"0".repeat(64)});
+    a.post(path, restore.clone(), 409).await;
+    restore["previous"] = manifest["hash"].clone();
+    assert_eq!(a.post(path, restore.clone(), 200).await["notes"], 2);
+    a.post(path, restore, 400).await;
 }

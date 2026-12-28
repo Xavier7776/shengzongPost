@@ -150,6 +150,14 @@ fn app(pool: PgPool, root: &Path) -> Router {
         )
         .route("/api/auth/callback/github", get(session::github::callback))
         .route("/api/auth/session", get(session::session))
+        .route(
+            "/api/auth/dev-bypass",
+            axum::routing::post(session::forbidden),
+        )
+        .route(
+            "/api/auth/{*nextauth}",
+            get(session::compat).post(session::compat),
+        )
         .route("/api/auth/signout", axum::routing::post(session::logout))
         .route(
             "/api/auth/callback/credentials",

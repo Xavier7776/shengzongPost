@@ -295,3 +295,61 @@ pub async fn credentials(
 }
 #[cfg(test)]
 mod tests;
+pub async fn forbidden() -> Result<Json<Value>> {
+    Err(Failure(StatusCode::FORBIDDEN, "Forbidden"))
+}
+pub async fn compat(
+    Extension(auth): Extension<Auth>,
+    axum::extract::Path(action): axum::extract::Path<String>,
+    method: axum::http::Method,
+    h: HeaderMap,
+) -> Result<Response> {
+    use sha2::{Digest, Sha256};
+    let c = auth.config()?;
+    if method == axum::http::Method::POST {
+        c.guard(&h)?;
+        return Err(missing());
+    }
+    match action.as_str() {
+        "signin" | "error" | "verify-request" => {
+            Ok(axum::response::Redirect::temporary("/login").into_response())
+        }
+        "providers" => {
+            let mut providers = json!({});
+            for (id, name, kind) in [
+                ("credentials", "Credentials", "credentials"),
+                ("github", "GitHub", "oauth"),
+            ] {
+                if id == "github"
+                    && ["GITHUB_ID", "GITHUB_SECRET"]
+                        .iter()
+                        .any(|key| std::env::var(key).unwrap_or_default().is_empty())
+                {
+                    continue;
+                }
+                providers[id] = json!({"id":id,"name":name,"type":kind,"signinUrl":format!("{}/api/auth/signin/{id}",c.origin),"callbackUrl":format!("{}/api/auth/callback/{id}",c.origin)})
+            }
+            Ok(Json(providers).into_response())
+        }
+        "csrf" => {
+            let token: String = random::<32>()?.iter().map(|b| format!("{b:02x}")).collect();
+            let hash = Sha256::new()
+                .chain_update(&token)
+                .chain_update(&c.secret)
+                .finalize();
+            let mut r = Json(json!({"csrfToken":token})).into_response();
+            c.set_cookie(
+                &mut r,
+                if c.secure() {
+                    "__Host-next-auth.csrf-token"
+                } else {
+                    "next-auth.csrf-token"
+                },
+                &format!("{token}%7C{hash:x}"),
+                3600,
+            )?;
+            Ok(r)
+        }
+        _ => Err(missing()),
+    }
+}

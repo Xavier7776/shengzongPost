@@ -12,9 +12,11 @@ use axum::{
 use base64::{Engine, engine::general_purpose::STANDARD};
 use sha2::{Digest, Sha256};
 use std::{collections::HashMap, net::SocketAddr};
+mod backup;
 mod collection;
 mod desk;
 mod inbox;
+mod learning;
 mod pages;
 mod storage;
 type Params = Query<HashMap<String, String>>;
@@ -22,6 +24,15 @@ const VISITOR: &str = "study-visitor";
 pub fn routes() -> Router<PgPool> {
     Router::new()
         .route("/notes", get(pages::notes))
+        .route(
+            "/api/admin/notes/learn",
+            get(learning::read).post(learning::write),
+        )
+        .route("/api/admin/notes/analyze", post(learning::write))
+        .route("/api/admin/notes/insights", post(learning::write))
+        .route("/api/admin/notes/format", post(learning::write))
+        .route("/api/admin/questions/format", post(learning::write))
+        .route("/api/admin/study-plan/ai", post(learning::write))
         .route("/api/admin/desk-read", post(desk::read))
         .route("/api/admin/desk-sync", post(desk::sync))
         .route("/study/questions", get(pages::questions))

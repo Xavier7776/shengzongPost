@@ -1,4 +1,5 @@
 use super::*;
+mod backup;
 mod history;
 use web_sys::{HtmlDocument, HtmlElement, Node};
 
@@ -248,6 +249,9 @@ pub(super) async fn attach(url: String) -> Outcome<()> {
 }
 async fn action(button: Element) -> Outcome<()> {
     let host = el("#notes-host")?;
+    if let Some(op) = button.get_attribute("data-backup") {
+        return backup::action(&op).await;
+    }
     let zoom = el("#zoom")?.dyn_into::<HtmlDialogElement>()?;
     if button.matches("#versions,#versions-close,[data-version]")? {
         return history::action(&button, &host).await;
@@ -375,6 +379,7 @@ async fn action(button: Element) -> Outcome<()> {
     Ok(())
 }
 pub fn init() -> Outcome<()> {
+    backup::init()?;
     let host = el("#notes-host")?;
     let width = win().inner_width()?.as_f64().unwrap_or_default();
     if width < 1100. {

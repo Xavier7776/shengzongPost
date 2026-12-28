@@ -75,6 +75,7 @@ fn hit(n: &Value, words: &std::collections::BTreeSet<&str>) -> Option<Value> {
 }
 pub(super) async fn handle(
     Extension(auth): Extension<Auth>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     h: HeaderMap,
     uri: Uri,
     raw: Body,
@@ -97,6 +98,9 @@ pub(super) async fn handle(
     match op {
         "denied" => Err(session::denied()),
         "stale" => Err(conflict()),
+        "export" | "read" | "write" | "release" | "replace" => {
+            backup::handle(c, uid, peer, op, &b).await.map(Json)
+        }
         "trash" => Ok(Json(Value::Array(trash(db, uid).await?))),
         "restore" | "purge" => {
             let items = rows(&b["items"]);

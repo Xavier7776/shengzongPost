@@ -138,7 +138,7 @@ pub fn init() -> Outcome<()> {
         let Some(el) = target(&e) else { return };
         let Some(i) = el
             .dyn_ref::<HtmlInputElement>()
-            .filter(|i| i.type_() == "file")
+            .filter(|i| i.type_() == "file" && i.id() != "backup-file")
         else {
             return;
         };

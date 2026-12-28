@@ -9,10 +9,18 @@ use axum::{
 mod catalog;
 pub(crate) mod media;
 mod moderate;
+pub(crate) mod publication;
 mod views;
 
 pub fn routes() -> Router<PgPool> {
     Router::new()
+        .route(
+            "/api/admin/learn/{slug}",
+            get(publication::read).patch(publication::revise),
+        )
+        .route("/api/internal/learn/publish", post(publication::publish))
+        .route("/api/admin/shop/pets/browse", get(media::pets::browse))
+        .route("/api/admin/shop/pets/import", post(media::pets::import))
         .route("/admin/shop", get(catalog::manage))
         .route("/admin/gallery", get(catalog::manage))
         .route("/admin/projects", get(catalog::manage))
