@@ -5,6 +5,7 @@ mod likes;
 mod pages;
 mod routes;
 mod session;
+mod shop;
 mod study;
 mod workspace;
 
@@ -153,6 +154,11 @@ fn app(pool: PgPool, root: &Path) -> Router {
         .route("/study", get(study::page))
         .merge(workspace::routes())
         .merge(account::routes())
+        .merge(shop::routes())
+        .nest_service(
+            "/cursor-effects",
+            ServeDir::new(public.join("cursor-effects")),
+        )
         .route(
             "/admin/study-records",
             get(|| async { Redirect::temporary("/study") }),

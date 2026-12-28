@@ -112,6 +112,7 @@ async fn accounts_records_workbook_and_devices() {
     let a = client(901);
     let b = client(902);
     account_actions(&a, &b, &db).await;
+    shop_actions(&a, &b, &db).await;
     let guest = Client {
         site: site.clone(),
         token: String::new(),
@@ -340,4 +341,73 @@ async fn account_actions(a: &Client, b: &Client, pool: &PgPool) {
     ] {
         a.request("GET", path, Value::Null, 200).await;
     }
+}
+
+async fn shop_actions(a: &Client, b: &Client, db: &PgPool) {
+    sqlx::query("INSERT INTO avatar_frames(id,key,name,price,css_key) VALUES (901,'frame901','金色光环',15,'golden_ring')").execute(db).await.unwrap();
+    sqlx::query(
+        "INSERT INTO cursor_effects(id,key,name,price) VALUES (901,'cursor901','测试光标',5)",
+    )
+    .execute(db)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE users SET points=20 WHERE id=901")
+        .execute(db)
+        .await
+        .unwrap();
+    let page = a.request("GET", "/shop", Value::Null, 200).await;
+    assert!(page.contains("金色光环") && page.contains("测试光标"));
+    let frames = "/api/shop/frames";
+    let buy = "/api/shop/frames/purchase";
+    let wear = "/api/shop/frames/equip";
+    let item = json!({"frameId":901});
+    b.post(buy, item.clone(), 400).await;
+    b.post(wear, item.clone(), 400).await;
+    let (first, second) = tokio::join!(
+        a.post(buy, item.clone(), 200),
+        a.post(buy, item.clone(), 200)
+    );
+    for result in [first, second] {
+        assert_eq!(result["remainingPoints"], 5);
+    }
+    assert_eq!(
+        a.post(wear, item.clone(), 200).await["equippedFrameId"],
+        901
+    );
+    a.post(wear, json!({"frameId":null}), 200).await;
+    sqlx::query("DELETE FROM user_frames WHERE user_id=901 AND frame_id=901")
+        .execute(db)
+        .await
+        .unwrap();
+    assert_eq!(a.post(buy, item, 200).await["remainingPoints"], 5);
+    assert_eq!(
+        a.post("/api/shop/cursors/purchase", json!({"effectId":901}), 200)
+            .await["remainingPoints"],
+        0
+    );
+    a.post("/api/shop/cursors/equip", json!({"effectId":901}), 200)
+        .await;
+    a.post("/api/shop/cursors/equip", json!({"effectId":null}), 200)
+        .await;
+    let balance: Value =
+        serde_json::from_str(&a.request("GET", frames, Value::Null, 200).await).unwrap();
+    assert_eq!(balance["purchased"], json!([901]));
+    assert_eq!(balance["points"], 0);
+    assert_eq!(sqlx::query_scalar::<_,i64>("SELECT count(*) FROM point_transactions WHERE user_id=901 AND reason IN('frame_purchase','cursor_purchase')").fetch_one(db).await.unwrap(),2);
+    sqlx::query("DELETE FROM user_frames WHERE user_id=901")
+        .execute(db)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM user_cursor_effects WHERE user_id=901")
+        .execute(db)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM avatar_frames WHERE id=901")
+        .execute(db)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM cursor_effects WHERE id=901")
+        .execute(db)
+        .await
+        .unwrap();
 }

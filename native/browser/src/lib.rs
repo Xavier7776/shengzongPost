@@ -5,6 +5,7 @@ mod documents;
 mod gallery;
 mod reader;
 mod search;
+mod shop;
 mod slides;
 mod study;
 
@@ -333,6 +334,7 @@ pub fn start() -> Result<(), JsValue> {
     }
     article_history();
     account::init()?;
+    shop::init()?;
     reader::init()?;
     documents::init()?;
     discover::init()?;
