@@ -1,5 +1,7 @@
 'use client'
 
+import { Panel } from '@/shared/rust/Panel'
+import { panels } from '@/shared/rust/panels'
 import Image from 'next/image'
 import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -26,12 +28,6 @@ export default function GalleryClient({
   tags: { tag: string; count: number }[]
   initialImageId: number | null
 }) {
-  const categories = useMemo(() => {
-    const counts = new Map<string, number>()
-    images.forEach(image => counts.set(image.category, (counts.get(image.category) ?? 0) + 1))
-    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1])
-  }, [images])
-
   const initialId = initialImageId && images.some(image => image.id === initialImageId)
     ? initialImageId
     : images[0]?.id ?? null
@@ -54,19 +50,12 @@ export default function GalleryClient({
   }, [rawLikes, likedOverride])
   const [lightboxId, setLightboxId] = useState<number | null>(initialImageId ? initialId : null)
 
-  const filtered = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase()
-    return images.filter(image => {
-      if (category !== 'ALL' && image.category !== category) return false
-      if (tag && !image.tags.includes(tag)) return false
-      if (!normalizedQuery) return true
-      return (
-        image.title.toLowerCase().includes(normalizedQuery) ||
-        (image.description ?? '').toLowerCase().includes(normalizedQuery) ||
-        image.category.toLowerCase().includes(normalizedQuery) ||
-        image.tags.some(item => item.toLowerCase().includes(normalizedQuery))
-      )
-    })
+  const { filtered, categories, hasFilter } = useMemo(() => {
+    const rows = images.map(({ title, description, category, tags }) => ({ title, description, category, tags }))
+    const result = panels<{ indices: number[]; categories: string[]; hasFilter: boolean }>(
+      'gallery.select', { rows, category, tag, query },
+    )
+    return { ...result, filtered: result.indices.map(index => images[index]) }
   }, [images, category, tag, query])
 
   const visibleActiveId = filtered.some(image => image.id === activeId)
@@ -82,7 +71,6 @@ export default function GalleryClient({
   const nextImage = filtered.length > 1
     ? filtered[(activeIndex + 1) % filtered.length]
     : null
-  const hasFilter = category !== 'ALL' || tag !== null || query.trim() !== ''
 
   const selectRelative = useCallback((delta: number) => {
     if (filtered.length < 2 || activeIndex < 0) return
@@ -284,42 +272,12 @@ export default function GalleryClient({
             ) : null}
           </label>
 
-          <div className="mt-3 flex items-center justify-center gap-1 border-y border-white/10 py-2 lg:mt-0 lg:border-x lg:border-y-0 lg:px-6 lg:py-0">
-            <button
-              type="button"
-              onClick={() => setCategory('ALL')}
-              className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${category === 'ALL' ? 'bg-white/10 text-white' : 'text-white/45 hover:text-white'}`}
-            >
-              全部
-            </button>
-            {categories.map(([item]) => (
-              <button
-                key={item}
-                type="button"
-                onClick={() => setCategory(item)}
-                className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${category === item ? 'text-blue-500' : 'text-white/45 hover:text-white'}`}
-              >
-                {item}
-              </button>
-            ))}
-          </div>
-
-          <div className="mt-2 flex items-center justify-center gap-2 lg:mt-0 lg:justify-end">
-            <button
-              type="button"
-              onClick={() => switchView('masonry')}
-              className={`flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors ${view === 'masonry' ? 'border-white/25 bg-white/5 text-white' : 'border-transparent text-white/45 hover:text-white'}`}
-            >
-              <LayoutGrid className="h-4 w-4" /> 瀑布流
-            </button>
-            <button
-              type="button"
-              onClick={() => switchView('film')}
-              className={`flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors ${view === 'film' ? 'border-white/25 bg-white/5 text-white' : 'border-transparent text-white/45 hover:text-white'}`}
-            >
-              <Film className="h-4 w-4" /> 胶片带
-            </button>
-          </div>
+          <Panel view="ui.gallery" state={{ categories, category, view }}
+            slots={{ masonry: <LayoutGrid className="h-4 w-4" />, film: <Film className="h-4 w-4" /> }}
+            onAction={action => {
+              if (action === 'film' || action === 'masonry') switchView(action)
+              else setCategory(action.slice('category:'.length))
+            }} />
         </div>
       </section>
 

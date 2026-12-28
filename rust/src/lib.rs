@@ -2,7 +2,11 @@
 
 use serde_json::Value;
 #[cfg(feature = "server")]
+mod api;
+#[cfg(feature = "server")]
 mod articles;
+#[cfg(any(feature = "web", feature = "server", feature = "planner", test))]
+mod calendar;
 #[cfg(any(feature = "web", feature = "server", test))]
 mod desk;
 #[cfg(feature = "server")]
@@ -13,7 +17,9 @@ mod planner;
 mod search;
 #[cfg(feature = "server")]
 mod server;
-#[cfg(feature = "web")]
+#[cfg(any(feature = "planner", feature = "server", test))]
+mod study;
+#[cfg(any(feature = "web", feature = "panels"))]
 mod ui;
 #[cfg(feature = "web")]
 mod web;
@@ -28,6 +34,14 @@ pub fn dispatch(op: &str, data: &Value) -> Reply {
         "plan.schedule" => planner::schedule(data),
         #[cfg(any(feature = "web", feature = "server"))]
         "search.parse" => search::parse(data),
+        #[cfg(any(feature = "planner", feature = "server"))]
+        "study.plan" => Ok(study::plan(data).unwrap_or(Value::Null)),
+        #[cfg(any(feature = "planner", feature = "server"))]
+        "study.day" => Ok(study::day(data).unwrap_or(Value::Null)),
+        #[cfg(any(feature = "planner", feature = "server"))]
+        "study.entry" => Ok(study::entry(data, false).unwrap_or(Value::Null)),
+        #[cfg(any(feature = "planner", feature = "server"))]
+        "study.identified" => Ok(study::entry(data, true).unwrap_or(Value::Null)),
         #[cfg(feature = "web")]
         "desk.grade" => Ok(desk::valid_grade(data).into()),
         #[cfg(feature = "web")]
@@ -56,6 +70,34 @@ pub fn dispatch(op: &str, data: &Value) -> Reply {
         "ui.search" => ui::search(data),
         #[cfg(feature = "web")]
         "ui.results" => ui::results::render(data),
+        #[cfg(feature = "panels")]
+        "ui.notifications" => ui::notifications::render(data),
+        #[cfg(feature = "panels")]
+        "notifications.action" => ui::notifications::action(data),
+        #[cfg(feature = "panels")]
+        "ui.shop" => ui::shop::page(data),
+        #[cfg(feature = "panels")]
+        "ui.discovery" => ui::discover::tabs(data),
+        #[cfg(feature = "panels")]
+        "ui.gallery" => ui::discover::controls(data),
+        #[cfg(feature = "panels")]
+        "gallery.select" => ui::discover::gallery(data),
+        #[cfg(feature = "panels")]
+        "skills.select" => ui::discover::skills(data),
+        #[cfg(feature = "panels")]
+        "trending.rank" => ui::discover::ranking(data),
+        #[cfg(feature = "panels")]
+        "ui.products" => ui::shop::products(data),
+        #[cfg(feature = "panels")]
+        "shop.action" => ui::shop::action(data),
+        #[cfg(feature = "server")]
+        "api.access" => api::access(data),
+        #[cfg(feature = "server")]
+        "api.begin" => api::begin(data),
+        #[cfg(feature = "server")]
+        "api.finish" => api::finish(data),
+        #[cfg(feature = "server")]
+        "api.failure" => api::failure(data),
         #[cfg(feature = "server")]
         "http.guard" => http::guard(data),
         #[cfg(feature = "server")]

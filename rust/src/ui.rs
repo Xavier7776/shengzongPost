@@ -1,8 +1,17 @@
 //! Renderer-independent UI. Slots are host components (a page, an icon or a
 //! browser observer). Actions are identifiers, never executable markup.
+#[cfg(feature = "web")]
 pub mod blog;
+#[cfg(feature = "web")]
 pub mod day;
+#[cfg(feature = "panels")]
+pub mod discover;
+#[cfg(feature = "panels")]
+pub mod notifications;
+#[cfg(feature = "web")]
 pub mod results;
+#[cfg(feature = "panels")]
+pub mod shop;
 use crate::Reply;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -36,10 +45,15 @@ fn element(tag: &'static str, props: Value, children: Vec<Node>) -> Node {
 fn block(css: &str, children: Vec<Node>) -> Node {
     element("div", json!({"className":css}), children)
 }
+#[cfg(feature = "panels")]
+fn label(tag: &'static str, css: &str, value: &str) -> Node {
+    element(tag, json!({"className":css}), vec![text(value)])
+}
 fn tree(nodes: Vec<Node>) -> Reply {
     serde_json::to_value(nodes).map_err(|_| "页面生成失败")
 }
 
+#[cfg(feature = "web")]
 pub fn shell(state: &Value) -> Reply {
     let path = state.as_str().unwrap_or("/");
     if matches!(path, "/notes" | "/study") {
@@ -92,6 +106,7 @@ pub fn shell(state: &Value) -> Reply {
     )])
 }
 
+#[cfg(feature = "web")]
 pub fn nav(state: &Value) -> Reply {
     let items = super::web::navigation(state)?;
     let dark = state["dark"] == true;
@@ -154,6 +169,7 @@ pub fn nav(state: &Value) -> Reply {
     tree(links)
 }
 
+#[cfg(feature = "web")]
 pub fn learning(state: &Value) -> Reply {
     let tabs = super::web::desk_tabs(state)?;
     let mut buttons = vec![];
@@ -178,6 +194,7 @@ pub fn learning(state: &Value) -> Reply {
     )])
 }
 
+#[cfg(feature = "web")]
 pub fn search(state: &Value) -> Reply {
     if let Some(error) = state["error"].as_str().filter(|s| !s.is_empty()) {
         return tree(vec![element(
@@ -248,7 +265,7 @@ pub fn search(state: &Value) -> Reply {
     ])
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "web"))]
 mod tests {
     use super::*;
     #[test]

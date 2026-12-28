@@ -9,6 +9,7 @@ crate-type = ["rlib", "cdylib"]
 
 [features]
 web = []
+panels = []
 server = ["dep:regex-lite"]
 planner = ["dep:chrono"]
 

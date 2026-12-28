@@ -1,5 +1,4 @@
-import { createRuntime } from '@/shared/rust/runtime'
-import binary from '@/rust/pkg/planner.json'
+import { planner } from '@/shared/rust/planner'
 import { studyPilotTitles } from '@/features/study-records/study-pilot-titles'
 import type { SavedEntry } from '@/features/study-records/model'
 import { algorithms, sourceLinks, stages } from './curriculum'
@@ -58,7 +57,6 @@ const catalog: Unit[] = [
 ]
 
 const byId = new Map(catalog.map(unit => [unit.id, unit]))
-const planner = createRuntime(binary.wasm)
 const lessons = catalog.map(({ id, title, track, phase, minutes, reviewable }, i) => ({
   id, title, track, phase, minutes, reviewable, ai: isAiUnit(catalog[i]), requires: prerequisites[id] ?? [],
 }))

@@ -1,3 +1,4 @@
+import { planner } from '@/shared/rust/planner'
 import { isObject, isStudyDate } from '@/features/study-records/model'
 
 export const focusLabels = {
@@ -36,67 +37,17 @@ export function isPlanDate(value: unknown): value is string {
   return isStudyDate(value) && value >= '1900-01-01' && value <= '2100-12-31'
 }
 
-function isMinutes(value: unknown, min = 1): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= 1440
-}
-
 function textValue(value: unknown, max: number) {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= max && !value.includes('\0')
     ? value.trim() : null
 }
 
 export function parseDay(value: unknown): DayOverride | null {
-  if (!isObject(value)) return null
-  const { minutes, mode, focus, extra } = value
-  if ((minutes !== null && !isMinutes(minutes, 0)) || typeof mode !== 'string' || !Object.hasOwn(modeLabels, mode)
-    || typeof focus !== 'string' || !Object.hasOwn(focusLabels, focus)) return null
-  const flags = { minutes, mode: mode as Mode, focus: focus as Focus }
-  if (extra === null) return { ...flags, extra: null }
-  if (!isObject(extra) || !isMinutes(extra.minutes)) return null
-  const title = textValue(extra.title, 120)
-  return title ? { ...flags, extra: { title, minutes: extra.minutes } } : null
-}
-
-function parseDeferredTask(value: unknown): DeferredTask | null {
-  if (!isObject(value) || typeof value.id !== 'string' || value.id.length > 32 || !isMinutes(value.minutes)) return null
-  if (value.id === 'custom') {
-    const title = textValue(value.title, 120)
-    return title ? { id: value.id, minutes: value.minutes, title } : null
-  }
-  if (!/^(?:lc|hw|project|java)-\d+(?:-(?:read|lab|recall))?$/.test(value.id)) return null
-  return { id: value.id, minutes: value.minutes, ...(value.practice === true && { practice: true }) }
-}
-
-function parsePauses(value: unknown): NonNullable<StudyPlan['pauses']> | null {
-  if (!isObject(value)) return null
-  const entries = Object.entries(value)
-  if (entries.length > 730) return null
-  const pauses: NonNullable<StudyPlan['pauses']> = {}
-  for (const [date, tasks] of entries) {
-    if (!isPlanDate(date) || !Array.isArray(tasks) || tasks.length > 12) return null
-    const parsed = tasks.map(parseDeferredTask)
-    if (!parsed.every(task => task !== null) || new Set(parsed.map(task => task.id)).size !== parsed.length) return null
-    pauses[date] = parsed
-  }
-  return pauses
+  return planner<DayOverride | null>('study.day', value)
 }
 
 export function parseStudyPlan(value: unknown): StudyPlan | null {
-  if (!isObject(value) || !isPlanDate(value.startDate) || !isMinutes(value.weekdayMinutes)
-    || !isMinutes(value.weekendMinutes) || (value.sundayRest !== undefined && typeof value.sundayRest !== 'boolean')
-    || !isObject(value.days)) return null
-  const entries = Object.entries(value.days)
-  if (entries.length > 730) return null
-  const days: StudyPlan['days'] = {}
-  for (const [day, data] of entries) {
-    const override = parseDay(data)
-    if (!isPlanDate(day) || !override) return null
-    days[day] = override
-  }
-  const pauses = value.pauses === undefined ? {} : parsePauses(value.pauses)
-  if (!pauses) return null
-  return { startDate: value.startDate, weekdayMinutes: value.weekdayMinutes, weekendMinutes: value.weekendMinutes,
-    sundayRest: value.sundayRest ?? false, days, ...(Object.keys(pauses).length > 0 && { pauses }) }
+  return planner<StudyPlan | null>('study.plan', value)
 }
 
 export function addDays(value: string, days: number) {
