@@ -39,6 +39,11 @@ export default function Navbar() {
   const pressedOutside = useRef(false)
   const { data: session } = useSession()
 
+  // On navigation, release modal focus and reveal the destination immediately.
+  function closeForNavigation() {
+    drawerRef.current?.close()
+  }
+
   const handleClose = useCallback(async () => {
     const drawer = drawerRef.current
     if (!drawer?.open || drawer.hasAttribute('data-closing')) return
@@ -266,7 +271,7 @@ export default function Navbar() {
           >
             {/* 抽屉顶部 */}
             <div className="flex items-center justify-between px-6 py-5 border-b border-gray-50">
-              <IntentLink href="/" onClick={handleClose} className="flex items-center gap-2">
+              <IntentLink href="/" onClick={closeForNavigation} className="flex items-center gap-2">
                 <Image src="/logo.png" alt="MindStack" width={24} height={24} className="w-6 h-6 rounded-full" />
                 <span className="tracking-tighter text-lg font-black text-gray-900">
                   Mind<span className="text-blue-600">Stack</span>
@@ -291,7 +296,7 @@ export default function Navbar() {
                   <IntentLink
                     key={href}
                     href={href}
-                    onClick={handleClose}
+                    onClick={closeForNavigation}
                     aria-current={isActive ? 'page' : undefined}
                     className={`flex items-center justify-between px-3 py-3 rounded-xl text-sm font-bold transition-colors ${
                       isActive ? 'bg-blue-50 text-blue-600' : 'text-gray-700 hover:bg-blue-50 hover:text-blue-700 active:bg-blue-100'
@@ -309,7 +314,7 @@ export default function Navbar() {
               {/* 搜索入口 */}
               <IntentLink
                 href="/search"
-                onClick={handleClose}
+                onClick={closeForNavigation}
                 className="flex items-center justify-between px-3 py-3 rounded-xl text-sm font-bold text-gray-700 hover:bg-blue-50 hover:text-blue-700 active:bg-blue-100 transition-colors"
               >
                 <span className="flex items-center gap-2">
@@ -325,7 +330,7 @@ export default function Navbar() {
               {session && (
                 <Link
                   href="/notifications"
-                  onClick={handleClose}
+                  onClick={closeForNavigation}
                   className="flex items-center justify-between px-3 py-3 rounded-xl text-sm font-bold text-gray-700 hover:bg-blue-50 hover:text-blue-700 active:bg-blue-100 transition-colors"
                 >
                   <span className="flex items-center gap-2">
@@ -359,21 +364,21 @@ export default function Navbar() {
                     </div>
                   </div>
 
-                  <Link href={userId ? `/profile/${userId}` : '/profile'} onClick={handleClose}
+                  <Link href={userId ? `/profile/${userId}` : '/profile'} onClick={closeForNavigation}
                     className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 active:bg-blue-100 transition-colors">
                     <User className="w-4 h-4 text-gray-600" />个人主页
                   </Link>
-                  <Link href="/profile" onClick={handleClose}
+                  <Link href="/profile" onClick={closeForNavigation}
                     className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 active:bg-blue-100 transition-colors">
                     <PenLine className="w-4 h-4 text-gray-600" />编辑资料
                   </Link>
-                  <Link href="/dashboard" onClick={handleClose}
+                  <Link href="/dashboard" onClick={closeForNavigation}
                     className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 active:bg-blue-100 transition-colors">
                     <PenLine className="w-4 h-4 text-gray-600" />编辑中心
                   </Link>
                   {/* 管理后台：仅管理员可见（此前 /admin 无任何全局入口） */}
                   {role === 'admin' && (
-                    <Link href="/admin" onClick={handleClose}
+                    <Link href="/admin" onClick={closeForNavigation}
                       className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-blue-600 hover:bg-blue-50 transition-colors">
                       <LayoutDashboard className="w-4 h-4" />管理后台
                     </Link>
@@ -394,7 +399,7 @@ export default function Navbar() {
               </div>
             ) : (
               <div className="px-3 py-4 border-t border-gray-50">
-                <IntentLink href="/login" onClick={handleClose}
+                <IntentLink href="/login" onClick={closeForNavigation}
                   className="w-full flex items-center justify-center py-2.5 rounded-xl text-sm font-black text-white bg-blue-600 hover:bg-blue-700 transition-colors">
                   登录 / 注册
                 </IntentLink>

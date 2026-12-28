@@ -16,7 +16,21 @@ vi.mock('@/components/layout/NotificationBell', () => ({ default: () => null }))
 
 afterEach(() => { navigation.role = ''; vi.unstubAllGlobals(); vi.restoreAllMocks(); document.body.innerHTML = '' })
 
-it('only warms the intended destination and keeps private study data out of full prefetches', () => {
+it('prepares public destinations without hover and keeps private data out of full prefetches', () => {
+  const { getByText } = render(<>
+    <IntentLink href="/blog">博客</IntentLink>
+    <IntentLink href="/skills">热门</IntentLink>
+    <IntentLink href="/study">学习</IntentLink>
+    <IntentLink href="/profile">个人设置</IntentLink>
+  </>)
+  expect(getByText('博客')).toHaveAttribute('data-prefetch', 'true')
+  expect(getByText('热门')).toHaveAttribute('data-prefetch', 'true')
+  expect(getByText('学习')).toHaveAttribute('data-prefetch', 'null')
+  expect(getByText('个人设置')).toHaveAttribute('data-prefetch', 'null')
+})
+
+it.each([{saveData: true}, {effectiveType: '2g'}, {effectiveType: 'slow-2g'}])('waits for intent on limited connections %o', connection => {
+  vi.stubGlobal('navigator', { connection, onLine: true })
   const { getByText } = render(<>
     <IntentLink href="/blog">博客</IntentLink>
     <IntentLink href="/study">学习</IntentLink>
@@ -35,6 +49,20 @@ it('only warms the intended destination and keeps private study data out of full
   expect(study).toHaveAttribute('data-prefetch', 'false')
 })
 
+it('closes the mobile modal on the navigation click without waiting for exit animations', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+  vi.stubGlobal('requestAnimationFrame', () => 0)
+  vi.stubGlobal('cancelAnimationFrame', vi.fn())
+  const { container } = render(<Navbar />)
+  const drawer = container.querySelector('dialog')!
+  drawer.setAttribute('open', '')
+  drawer.close = vi.fn()
+  const blog = drawer.querySelector('a[href="/blog"]')!
+  blog.addEventListener('click', event => event.preventDefault())
+  fireEvent.click(blog)
+  expect(drawer.close).toHaveBeenCalledOnce()
+})
+
 it('hydrates route-dependent active links consistently and then tracks the browser route', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
@@ -46,14 +74,15 @@ it('hydrates route-dependent active links consistently and then tracks the brows
   host.innerHTML = renderToString(<Navbar />)
   document.body.append(host)
   expect(host.querySelector('nav a[href="/skills"] span')).toBeNull()
+  expect(host.querySelector('nav a[href="/skills"]')).toHaveAttribute('data-prefetch', 'false')
   navigation.pathname = '/blog/daily-learn-2026-10-09'
   let root: ReturnType<typeof hydrateRoot> | undefined
   try {
     await act(async () => { root = hydrateRoot(host, <Navbar />, { onRecoverableError: error => errors.push(error) }) })
     expect(host.querySelector('nav a[href="/blog"] span')).not.toBeNull()
     expect(host.querySelector('nav a[href="/skills"] span')).toBeNull()
-    expect(host.querySelector('nav a[href="/skills"]')).toHaveAttribute('data-prefetch', 'false')
-    expect(host.querySelector('nav a[href="/login"]')).toHaveAttribute('data-prefetch', 'false')
+    expect(host.querySelector('nav a[href="/skills"]')).toHaveAttribute('data-prefetch', 'true')
+    expect(host.querySelector('nav a[href="/login"]')).toHaveAttribute('data-prefetch', 'true')
     navigation.pathname = '/skills'
     await act(async () => { root?.render(<Navbar />) })
     expect(host.querySelector('nav a[href="/skills"] span')).not.toBeNull()
@@ -72,7 +101,7 @@ it('hydrates route-dependent active links consistently and then tracks the brows
         expect(links).toHaveLength(1)
         expect(links[0]).toHaveTextContent('学习')
         expect(links[0]).toHaveAttribute('href', '/study')
-        expect(links[0]).toHaveAttribute('data-prefetch', 'false')
+        expect(links[0]).toHaveAttribute('data-prefetch', 'null')
       }
       navigation.pathname = '/study'
       await act(async () => { root?.render(<Navbar />) })

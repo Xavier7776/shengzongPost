@@ -1,5 +1,6 @@
 'use client'
 import IntentLink from '@/components/ui/IntentLink'
+import { canPrefetch } from '@/shared/prefetch'
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { ArrowLeft, CalendarDays, History as HistoryIcon, Mountain, NotebookText, PencilLine } from 'lucide-react'
 import type { SavedEntry } from '../study-records/model'
@@ -67,6 +68,22 @@ export default function LearningDesk({owner,bank,start,today,tasks,records}:Prop
   const notesActive=view==='notes'
   // On a direct visit, download the editor while the session request is in flight.
   useEffect(()=>{if(notesActive)prepareView('notes')},[notesActive])
+  // Prepare code only. The notes POST can create a workspace and must wait for use.
+  const hasBank=bank!==null
+  useEffect(()=>{
+    if(!canPrefetch())return
+    const prepare=()=>{
+      if(!canPrefetch() || document.visibilityState==='hidden')return
+      prepareView('notes')
+      if(hasBank)prepareView('bank')
+    }
+    if(typeof window.requestIdleCallback==='function'){
+      const id=window.requestIdleCallback(prepare,{timeout:1000})
+      return ()=>window.cancelIdleCallback(id)
+    }
+    const id=window.setTimeout(prepare,150)
+    return ()=>window.clearTimeout(id)
+  },[hasBank])
   useEffect(()=>{
     if(!bank || !Object.keys(links).length)return
     const known=new Set(questions.map(q=>q.id))
