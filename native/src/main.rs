@@ -1,6 +1,9 @@
 mod account;
+mod admin;
 mod data;
+mod exams;
 mod layout;
+mod library;
 mod likes;
 mod pages;
 mod routes;
@@ -153,7 +156,13 @@ fn app(pool: PgPool, root: &Path) -> Router {
         )
         .route("/study", get(study::page))
         .merge(workspace::routes())
+        .merge(library::routes())
+        .route("/exams", get(exams::home))
+        .route("/exams/template.csv", get(exams::template))
+        .route("/exams/{slug}", get(exams::subject))
+        .nest_service("/training", ServeDir::new(public.join("training")))
         .merge(account::routes())
+        .merge(admin::routes())
         .merge(shop::routes())
         .nest_service(
             "/cursor-effects",
@@ -180,14 +189,13 @@ fn app(pool: PgPool, root: &Path) -> Router {
         .route("/api/comments", get(routes::comments))
         .route("/api/skills", get(routes::skills))
         .route("/api/skills/{slug}", get(routes::skill))
-        .route("/api/slides", get(routes::slides))
-        .route("/api/projects", get(routes::projects))
         .route("/api/gallery", get(routes::gallery))
         .route("/robots.txt", get(routes::robots))
         .route("/feed.xml", get(routes::feed))
         .route("/sitemap.xml", get(routes::sitemap));
     for name in [
         "logo.png",
+        "exam-notes.svg",
         "favicon.ico",
         "favicon-32x32.png",
         "apple-icon.png",

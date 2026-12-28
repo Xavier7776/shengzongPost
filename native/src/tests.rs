@@ -1,4 +1,5 @@
 use super::*;
+pub(crate) static DATABASE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 use axum::{
     body::{Body, to_bytes},
     http::Request,
@@ -72,6 +73,7 @@ async fn invalid_input_does_not_need_database() {
 #[tokio::test]
 #[ignore = "requires new PostgreSQL database with baseline and tests/fixture.sql"]
 async fn public_routes_on_isolated_database() {
+    let _guard = DATABASE.lock().await;
     let pool =
         PgPool::connect(&env::var("MINDSTACK_TEST_DATABASE_URL").expect("isolated fixture URL"))
             .await
@@ -79,6 +81,11 @@ async fn public_routes_on_isolated_database() {
     let site = router(pool);
     for (path, marker) in [
         ("/", "Rust 迁移随笔"),
+        ("/exams", "考证练习室"),
+        ("/exams/ruankao-gaoxiang", "信息系统项目管理师"),
+        ("/exams/builder", "自定义题库生成器"),
+        ("/exams/essay", "AI 论文诊断室"),
+        ("/exams/training", "员工培训试题模板"),
         ("/blog", "Rust 迁移随笔"),
         ("/blog/ci-public", "公开正文"),
         ("/search?q=Rust", "Rust"),

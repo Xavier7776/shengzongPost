@@ -1,0 +1,336 @@
+use super::*;
+use wasm_bindgen_futures::spawn_local;
+use web_sys::{HtmlSelectElement, HtmlTextAreaElement};
+
+fn val(s: &str) -> String {
+    let Some(el) = find(s) else {
+        return String::new();
+    };
+    if let Some(v) = el.dyn_ref::<HtmlTextAreaElement>() {
+        v.value()
+    } else if let Some(v) = el.dyn_ref::<HtmlSelectElement>() {
+        v.value()
+    } else {
+        input(s).map(|e| e.value()).unwrap_or_default()
+    }
+}
+fn selected() -> Vec<String> {
+    elements("[data-slug] input:checked")
+        .iter()
+        .filter_map(|e| {
+            e.closest("[data-slug]")
+                .ok()
+                .flatten()?
+                .get_attribute("data-slug")
+        })
+        .collect()
+}
+fn update() {
+    let n = selected().len();
+    show("#batch", n > 0);
+    caption("#selection", &format!("已选择 {n} 篇"))
+}
+async fn send(url: &str, method: &str, v: Value) -> Result<Value, JsValue> {
+    let r = account::request(url, method, &v, None).await?;
+    let data = account::data(&r).await?;
+    if !r.ok() {
+        return Err(data["error"]
+            .as_str()
+            .unwrap_or("操作失败，请重试。")
+            .into());
+    }
+    Ok(data)
+}
+async fn handle(b: &Element, cmd: &str) -> Result<(), JsValue> {
+    if cmd.starts_with("catalog-") || cmd == "copy-url" {
+        return catalog(b, cmd).await;
+    }
+    match cmd {
+        "select" | "clear" => {
+            let all = elements("[data-slug] input");
+            let check = cmd != "clear" && selected().len() != all.len();
+            for el in all {
+                el.unchecked_into::<HtmlInputElement>().set_checked(check)
+            }
+            update();
+            return Ok(());
+        }
+        "draft" | "save" | "preview" => {
+            let editor = find("#admin-editor").ok_or("找不到编辑器")?;
+            let original = editor.get_attribute("data-original").unwrap_or_default();
+            let content = val("#article-content");
+            if cmd == "preview" {
+                if find("#preview-pane[hidden]").is_none() {
+                    show("#preview-pane", false);
+                    b.set_text_content(Some("分屏预览"));
+                    return Ok(());
+                }
+                let v = send("/api/admin/preview", "POST", json!({"content":content})).await?;
+                if let Some(p) = find("#preview-pane") {
+                    p.set_inner_html(v["html"].as_str().unwrap_or_default());
+                    show("#preview-pane", true);
+                    b.set_text_content(Some("关闭预览"))
+                }
+                return Ok(());
+            }
+            let slug = val("#article-slug");
+            let title = val("#article-title");
+            if slug.trim().is_empty() || title.trim().is_empty() || content.trim().is_empty() {
+                return Err("请填写标题、Slug 和正文。".into());
+            }
+            let tags: Vec<String> = val("#tags")
+                .split([',', '，'])
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(String::from)
+                .collect();
+            let mut v = json!({"slug":slug.trim(),"title":title.trim(),"content":content,"tags":tags,"excerpt":val("#excerpt"),"published":cmd=="save","author_id":val("#author").parse::<i32>().ok()});
+            let cover = val("#cover");
+            if !cover.is_empty() {
+                v["cover_image"] = json!(cover)
+            }
+            if original.is_empty() {
+                send("/api/posts", "POST", v).await?;
+            } else {
+                v["expected"] = json!(editor.get_attribute("data-expected"));
+                let url = format!(
+                    "/api/posts/{}",
+                    js_sys::encode_uri_component(&original)
+                        .as_string()
+                        .unwrap_or_default()
+                );
+                send(&url, "PATCH", v).await?;
+            }
+            go("/admin");
+            return Ok(());
+        }
+        "delete" | "publish" | "unpublish" => {
+            let slugs = if let Some(article) = b.closest("[data-slug]")? {
+                vec![article.get_attribute("data-slug").ok_or("文章不存在")?]
+            } else {
+                selected()
+            };
+            if cmd == "delete"
+                && !win().confirm_with_message(&format!(
+                    "确定删除这 {} 篇文章？此操作无法撤销。",
+                    slugs.len()
+                ))?
+            {
+                return Ok(());
+            }
+            send(
+                "/api/posts/batch",
+                "POST",
+                json!({"action":cmd,"slugs":slugs}),
+            )
+            .await?;
+        }
+        "remove" | "approve" | "reject" => {
+            let row = b.closest("[data-endpoint]")?.ok_or("找不到记录")?;
+            let url = row.get_attribute("data-endpoint").ok_or("找不到记录")?;
+            if cmd == "remove" {
+                if !win().confirm_with_message("确定删除这条评论？")? {
+                    return Ok(());
+                }
+                send(&url, "DELETE", Value::Null).await?;
+            } else {
+                let note = row
+                    .query_selector("textarea")?
+                    .map(|e| e.unchecked_into::<HtmlTextAreaElement>().value());
+                send(&url,"PATCH",json!({"action":cmd,"status":if cmd=="approve"{"approved"}else{"rejected"},"admin_note":note})).await?;
+            }
+        }
+        _ => return Ok(()),
+    }
+    win().location().reload()
+}
+pub fn init() -> Result<(), JsValue> {
+    let Some(root) = find("#management") else {
+        return Ok(());
+    };
+    listen(&root, "change", |_| update())?;
+    listen(&root, "input", |e| {
+        if target(&e).is_some_and(|t| t.id() == "catalog-search") {
+            let query = val("#catalog-search").to_lowercase();
+            for row in elements("[data-catalog]") {
+                let _ = row.toggle_attribute_with_force(
+                    "hidden",
+                    !row.text_content()
+                        .unwrap_or_default()
+                        .to_lowercase()
+                        .contains(&query),
+                );
+            }
+        }
+    })?;
+    listen(&root, "click", |e| {
+        let Some(b) = target(&e).and_then(|e| e.closest("button").ok().flatten()) else {
+            return;
+        };
+        if let Some(k) = b.get_attribute("data-queue") {
+            for t in elements("[data-queue]") {
+                let _ = t.set_attribute(
+                    "aria-pressed",
+                    if t.get_attribute("data-queue").as_ref() == Some(&k) {
+                        "true"
+                    } else {
+                        "false"
+                    },
+                );
+            }
+            for t in elements("[data-endpoint]") {
+                let _ = t.toggle_attribute_with_force(
+                    "hidden",
+                    k != "all" && t.get_attribute("data-status").as_ref() != Some(&k),
+                );
+            }
+        } else if let Some(cmd) = b.get_attribute("data-operation") {
+            show("#admin-message", false);
+            let _ = b.set_attribute("disabled", "");
+            spawn_local(async move {
+                if let Err(err) = handle(&b, &cmd).await {
+                    caption(
+                        "#admin-message",
+                        &err.as_string()
+                            .unwrap_or_else(|| "无法保存，请重试。".into()),
+                    );
+                    caption("#catalog-error", &err.as_string().unwrap_or_default());
+                    show("#admin-message", true)
+                }
+                let _ = b.remove_attribute("disabled");
+            })
+        }
+    })
+}
+
+async fn catalog(b: &Element, cmd: &str) -> Result<(), JsValue> {
+    let base = find("#catalog")
+        .and_then(|e| e.get_attribute("data-api"))
+        .ok_or("页面错误")?;
+    let dialog = find("#catalog-modal")
+        .ok_or("找不到编辑器")?
+        .dyn_into::<HtmlDialogElement>()?;
+    let record: Value = b
+        .closest("[data-catalog]")?
+        .and_then(|e| e.get_attribute("data-catalog"))
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or(Value::Null);
+    let mut endpoint = if let Some(id) = record["id"].as_i64() {
+        format!("{base}/{id}")
+    } else {
+        base.clone()
+    };
+    match cmd {
+        "copy-url" => {
+            wasm_bindgen_futures::JsFuture::from(
+                win()
+                    .navigator()
+                    .clipboard()
+                    .write_text(record["url"].as_str().unwrap_or_default()),
+            )
+            .await?;
+            b.set_text_content(Some("已复制"));
+            return Ok(());
+        }
+        "catalog-remove" => {
+            if !win().confirm_with_message("确定删除这条记录？")? {
+                return Ok(());
+            }
+            send(&endpoint, "DELETE", Value::Null).await?;
+        }
+        "catalog-toggle" => {
+            send(
+                &endpoint,
+                "PATCH",
+                json!({"enabled":record["enabled"]!=true}),
+            )
+            .await?;
+        }
+        "catalog-cancel" => {
+            dialog.close();
+            return Ok(());
+        }
+        "catalog-edit" => {
+            caption("#catalog-error", "");
+            dialog.set_attribute("data-save", &endpoint)?;
+            for e in elements("[data-column]") {
+                let k = e.get_attribute("data-column").unwrap_or_default();
+                let v = &record[&k];
+                let text = match v {
+                    Value::Array(a) => a
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    Value::Null => match k.as_str() {
+                        "price" | "sort_order" => "0",
+                        "rarity" => "common",
+                        "render_type" => "gif",
+                        _ => "",
+                    }
+                    .to_owned(),
+                    Value::String(s) => s.clone(),
+                    _ => v.to_string(),
+                };
+                e.set_attribute("data-initial", &text)?;
+                if let Some(i) = e.dyn_ref::<HtmlInputElement>() {
+                    if i.type_() == "checkbox" {
+                        i.set_checked(v.as_bool().unwrap_or(k == "enabled"))
+                    } else {
+                        i.set_value(&text)
+                    }
+                } else if let Some(a) = e.dyn_ref::<HtmlTextAreaElement>() {
+                    a.set_value(&text)
+                }
+            }
+            return dialog.show_modal();
+        }
+        "catalog-save" => {
+            endpoint = dialog.get_attribute("data-save").ok_or("找不到记录")?;
+            let create = endpoint == base;
+            let mut data = json!({});
+            for e in elements("[data-column]") {
+                let k = e.get_attribute("data-column").unwrap_or_default();
+                let s = val(&format!("[data-column='{k}']"));
+                if let Some(i) = e.dyn_ref::<HtmlInputElement>() {
+                    if i.type_() == "checkbox" {
+                        if create
+                            || e.get_attribute("data-initial") != Some(i.checked().to_string())
+                        {
+                            data[k] = json!(i.checked())
+                        }
+                        continue;
+                    }
+                    if !create && e.get_attribute("data-initial") == Some(s.clone()) {
+                        continue;
+                    }
+                    if i.type_() == "number" {
+                        if !s.is_empty() {
+                            data[k] = serde_json::from_str(&s).map_err(|_| "数字格式有误")?
+                        }
+                        continue;
+                    }
+                } else if !create && e.get_attribute("data-initial") == Some(s.clone()) {
+                    continue;
+                }
+                data[&k] = if matches!(k.as_str(), "tags" | "highlights" | "tech_stack") {
+                    json!(
+                        s.split([',', '，', '\n'])
+                            .map(str::trim)
+                            .filter(|v| !v.is_empty())
+                            .collect::<Vec<_>>()
+                    )
+                } else {
+                    json!(s)
+                }
+            }
+            if !create && data == json!({}) {
+                dialog.close();
+                return Ok(());
+            }
+            send(&endpoint, if create { "POST" } else { "PATCH" }, data).await?;
+        }
+        _ => return Ok(()),
+    }
+    win().location().reload()
+}

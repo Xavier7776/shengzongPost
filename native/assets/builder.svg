@@ -1,0 +1,9 @@
+<svg aria-hidden="true" viewBox="0 0 184 126" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <g transform="rotate(10 90 60)"><rect x="60" y="12" width="88" height="102" rx="10" fill="#ffdc91"/></g>
+      <g transform="rotate(-8 80 60)"><rect x="36" y="10" width="90" height="103" rx="9" fill="white"/>
+        <path d="M50 25h31" stroke-width="6"/>
+        <path d="M49 38h63v58H49zM49 57h63M49 76h63M70 38v58M91 38v58"/><path d="M54 48l4 4 7-9M75 66l4 4 7-9M96 85l4 4 7-9"/></g>
+      <circle cx="130" cy="83" r="26" fill="currentColor"/>
+      <path d="M123 72v22l18-11z" fill="white" stroke="white"/>
+      <path d="M19 27v16m-8-8h16M162 11v10m-5-5h10"/>
+    </svg>

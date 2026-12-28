@@ -87,8 +87,6 @@ route!(posts, "posts.list");
 route!(skills, "skills.list");
 route!(comments, "comment.list");
 route!(gallery, "content.gallery");
-route!(slides, "content.slides");
-route!(projects, "content.projects");
 pub async fn skill(State(pool): State<PgPool>, Param(slug): Param<String>) -> Result<Response> {
     handle(pool, "skills.detail", Value::Null, json!({"slug":slug})).await
 }

@@ -157,16 +157,20 @@ pub async fn page(Extension(auth): Extension<Auth>, headers: HeaderMap) -> Resul
         confirmed,
     )?;
     let content = tasks(owner, &day, &saved, &records)?;
-    let nav = view("ui.learning", json!({"current":"home"}), |key| {
-        icon(
-            match key {
-                "home" => "calendar-days",
-                "notes" => "notebook-text",
-                _ => "pencil-line",
-            },
-            "",
-        )
-    })?;
+    let nav = view(
+        "ui.learning",
+        json!({"current":"home","last":"practice"}),
+        |key| {
+            icon(
+                match key {
+                    "home" => "calendar-days",
+                    "notes" => "notebook-text",
+                    _ => "pencil-line",
+                },
+                "",
+            )
+        },
+    )?;
     let classes: serde_json::Map<String, Value> = [
         "bar",
         "shell",

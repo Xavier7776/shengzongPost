@@ -212,7 +212,7 @@ pub fn page(path: &str, title: &str, content: Markup) -> Result<axum::response::
             head{
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width, initial-scale=1";
-                @if path=="/admin/login"{meta name="robots" content="noindex,nofollow";}
+                @if path.starts_with("/admin")||path=="/notes"||path.starts_with("/study/questions"){meta name="robots" content="noindex,nofollow";}
                 meta name="theme-color" content="#2563eb";
                 title{(title)}
                 link rel="icon" href="/favicon.ico";
