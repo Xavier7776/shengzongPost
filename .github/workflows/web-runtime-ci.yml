@@ -20,8 +20,8 @@ jobs:
       - run: npm install --global npm@11.6.0
       - run: node --version && npm --version
       - run: npm ci
-      - name: Test Rust and verify shipped WebAssembly
-        run: npm run rust:check
+      - name: Build and verify legacy WebAssembly modules in the CI workspace
+        run: npm run rust:build && npm run rust:check
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
@@ -29,6 +29,6 @@ jobs:
         run: node --test scripts/database-backup-check.mjs
       - name: Check fixture transport boundaries
         run: npm run build:ci -- --self-test
-      - name: Production build with isolated fixtures
+      - name: Legacy compatibility build with isolated fixtures
         run: npm run build:ci
       - run: git diff --check HEAD^1 HEAD
