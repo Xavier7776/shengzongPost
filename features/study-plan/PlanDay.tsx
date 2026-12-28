@@ -1,4 +1,4 @@
-import { ArrowUpRight, Check, Pause, PencilLine, Play, Braces, Cpu, Layers, Network, Sparkles, ListTodo } from 'lucide-react'
+import { ArrowUpRight, Check, Pause, PencilLine, Play, Braces, Cpu, Layers, Network, Sparkles, ListTodo, CalendarDays, CircleCheck, Trophy, Sunrise } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { button } from '@/features/study-records/RecordEditor'
 import { outcomes } from '@/features/study-records/model'
@@ -14,7 +14,9 @@ const trackIcons = {
   ai: [Sparkles, 'text-indigo-600'], balanced: [ListTodo, 'text-slate-600'],
 } as const
 
-export default function PlanDay({ practice, date, today, day, options, busy, canRecord, editing, activeTaskId, onEdit, onTogglePause, onRecord, editor }: {
+export default function PlanDay({ schedule, justSaved, practice, date, today, day, options, busy, canRecord, editing, activeTaskId, onEdit, onTogglePause, onRecord, editor }: {
+  schedule: ReadonlyMap<string, PlannedDay>
+  justSaved?: string
   practice: (task: PlannedTask) => void
   date: string
   today: string
@@ -30,7 +32,7 @@ export default function PlanDay({ practice, date, today, day, options, busy, can
   editor?: ReactNode
 }) {
   const slots: Record<string, ReactNode> = {
-    editor,
+    editor, upcoming: <CalendarDays aria-hidden="true"/>, calendar: <CalendarDays aria-hidden="true"/>, finished: <CircleCheck aria-hidden="true"/>, trophy: <Trophy aria-hidden="true"/>, sunrise: <Sunrise aria-hidden="true"/>,
     play: <Play className="size-3.5" aria-hidden="true" />,
     pause: <Pause className="size-3.5" aria-hidden="true" />,
     edit: <PencilLine className="size-3.5" aria-hidden="true" />,
@@ -44,6 +46,12 @@ export default function PlanDay({ practice, date, today, day, options, busy, can
     return { ...task, subject: focusLabels[task.track], href }
   })
   return <View view="ui.day" slots={slots} state={{
+    stage: day.stage?.title, justSaved,
+    upcoming: Array.from(schedule, ([key, next]) => ({
+      date: key, label: shortDate(key), weekday: weekdayLabel(key),
+      started: Boolean(next.stage), paused: next.paused, rest: next.sundayRest || next.budget === 0,
+      tasks: next.tasks.map(({ title, track, minutes, review, deferred }) => ({ title, track, minutes, review, deferred })),
+    })).slice(1),
     date, today, label: shortDate(date) + ' · ' + weekdayLabel(date), started: Boolean(day.stage),
     budget: day.budget, paused: day.paused, sundayRest: day.sundayRest, spent: day.spent, dueCount: day.dueCount,
     busy, canRecord, editing, active: activeTaskId, extra: options.extra, button, tasks,
