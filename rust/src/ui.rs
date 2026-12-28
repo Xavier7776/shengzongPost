@@ -1,5 +1,7 @@
 //! Renderer-independent UI. Slots are host components (a page, an icon or a
 //! browser observer). Actions are identifiers, never executable markup.
+#[cfg(feature = "server")]
+pub mod admin;
 #[cfg(feature = "web")]
 pub mod blog;
 #[cfg(feature = "web")]
