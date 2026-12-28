@@ -22,7 +22,7 @@ cargo run --release --locked -p mindstack-site
 
 ### 权限与数据
 
-主连接设置只读模式，建议另配只读数据库账号。画廊点赞独立启用，需要显式提供 `MINDSTACK_LIKES_DATABASE_URL`、精确匹配浏览器来源的 `MINDSTACK_ORIGIN` 和服务端 `AUTH_RATE_LIMIT_SECRET`。写入用户仅需要画廊点赞和限流表的相关权限。未启用时点赞请求返回 503。限流按直连 IP 计数，未接入受信代理，不能直接部署到共享反向代理后面。请勿将数据库 URL 或密钥写入前端或版本库。
+主连接设置只读模式，建议另配只读数据库账号。画廊点赞独立启用，需要显式提供 `MINDSTACK_LIKES_DATABASE_URL`、精确匹配浏览器来源的 `MINDSTACK_ORIGIN` 和服务端 `AUTH_RATE_LIMIT_SECRET`。写入用户仅需要画廊点赞和限流表的相关权限。未启用时点赞请求返回 503。默认只使用直连 IP。Vercel 容器入口在平台标志生效时只读取单个 x-vercel-forwarded-for 地址，其他部署不应启用这个选项。请勿将数据库 URL 或密钥写入前端或版本库。
 
 ### 账户与知屿
 
@@ -38,7 +38,7 @@ cargo run --release --locked -p mindstack-site
 
 ```sh
 cargo fmt --all --check
-cargo test --workspace --locked
+cargo test --workspace --all-features --locked
 ```
 
 数据库集成测试使用一次性空 PostgreSQL 17 数据库，使用支持 `\restrict` 的 psql。以下操作仅针对新建测试库，和运行时数据库分开。测试数据含未发布文章、停用项目、待审评论和榜单。
@@ -50,7 +50,7 @@ for f in ../supabase/migrations/0{57..71}_*.sql; do
   psql -X "$MINDSTACK_TEST_DATABASE_URL" -1 -v ON_ERROR_STOP=1 -f "$f" || exit 1
 done
 psql -X "$MINDSTACK_TEST_DATABASE_URL" -1 -v ON_ERROR_STOP=1 -f tests/fixture.sql
-cargo test --workspace --locked -- --include-ignored
+cargo test --workspace --all-features --locked -- --include-ignored
 ```
 
 ### 切换前仍需完成的工作
@@ -90,7 +90,13 @@ cargo test --workspace --locked -- --include-ignored
 ### 精读发布与文章编辑
 
 - 精读发布使用 `LEARN_PUBLISH_SECRET`，密钥至少 32 字节。发布入口需要配置账户写入连接，校验时间戳、原始请求签名、上海日期、引用、版本和结构。只对允许的来源执行无重定向核验。已存在的文章只能由管理员提交带旧指纹的修订。公开页可见性单独回读，返回 `public_pending` 时请先核对文章状态。
-- 后台编辑器可在源码、富文本和预览间切换。首次进入富文本时会从已清洗的预览生成可编辑内容，开始编辑后按 HTML 保存。支持常用文字格式、链接、列表、插图和基本表格。旧扩展节点、复杂粘贴和代码高亮仍有差异。
+- 后台编辑器可在源码、富文本和预览间切换。首次进入富文本时会从已清洗的预览生成可编辑内容，开始编辑后按 HTML 保存。支持常用文字格式、链接、列表、插图和基本表格。粘贴时在惰性模板中解析 HTML，按编辑器允许的节点重建。支持层级列表、引用、代码、带合并区域的文章表格、链接和常见字形。笔记沿用原文档协议，表格转为制表符分隔的代码块，链接保留可见文字。不会导入脚本、任意 CSS、内嵌网页或 Office 专有对象。
+
+### 研究表格和图谱
+
+研究工作台加载带 IronCalc 的独立 WebAssembly 构建。工作簿在浏览器中跨页签重算，包含条件汇总、逻辑、文本、日期和查找。共享公式、扩展格式和无法识别的函数可能依赖原缓存。合并区域采用工作表的 mergeData，拖选、Shift 加点击或方向键扩选后操作。取消合并时可再次看到非首格数据。合并操作支持撤销、重做以及跨页显示。
+
+图谱保留笔记原始顺序，目录按行排布，组内使用同心椭圆。画布宽度小于 620 像素时调整列数和节点间距。拖动时关联节点跟随，减少动态效果偏好生效时直接定位。
 
 ### 上线范围
 

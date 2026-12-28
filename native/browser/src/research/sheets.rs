@@ -1,6 +1,8 @@
 use super::*;
 mod controls;
+#[cfg(feature = "spreadsheet")]
 mod formula;
+mod merge;
 pub use controls::init;
 const ROWS: u64 = 40;
 const COLS: u64 = 26;
@@ -11,6 +13,8 @@ struct Book {
     id: String,
     row: u64,
     col: u64,
+    extent: Option<(u64, u64)>,
+    selecting: Option<i32>,
     version: u64,
     busy: bool,
     pos: (u64, u64),
@@ -42,6 +46,7 @@ pub fn load() {
             id,
             ..Book::default()
         });
+        BOOK.with_borrow_mut(controls::recalc);
         draw();
         Ok(())
     })
@@ -76,20 +81,22 @@ fn draw() {
  button data-task="sheet" data-key=(key) aria-pressed=(b.id==key){(b.snapshot["sheets"][key]["name"].as_str().unwrap_or(key))}
  }
  }.into_string());
+ let merged=merge::visible(sheet,merge::Rect::new((b.row,start),(last.saturating_sub(1),end.saturating_sub(1))));
  find("#cells").unwrap().set_inner_html(&html!{
  table{thead{tr{th{}@for c in start..end{th{(label(c))}}}}
  tbody{@for r in b.row..last{tr{th{(r+1)}
  @for c in start..end{
+ @if let Some(((r,c),h,w))=merged.get(&(r,c)).copied().unwrap_or(Some(((r,c),1,1))){
  @let cell=&sheet["cellData"][r.to_string()][c.to_string()];
  @let locked=controls::locked(cell);
  @let value=controls::display(cell);
  @let style=controls::style(&b.snapshot,cell);
- td{input data-r=(r) data-c=(c) aria-label=(format!("{}{}",label(c),r+1)) readonly[locked] value=(value) style=(style);}
+ td rowspan=(h) colspan=(w){input data-r=(r) data-c=(c) aria-label=(format!("{}{}",label(c),r+1)) readonly[locked] value=(value) style=(style);}}
  }
  }}}
  }
  }.into_string());
- controls::bar(b);
+ controls::bar(b);merge::highlight(b);
  })
 }
 pub fn switch(a: &str, e: &Element) {
@@ -119,7 +126,10 @@ pub fn switch(a: &str, e: &Element) {
             _ => {}
         }
     });
-    BOOK.with_borrow_mut(|b| b.pos = (b.row, b.col));
+    BOOK.with_borrow_mut(|b| {
+        b.pos = (b.row, b.col);
+        b.extent = None
+    });
     draw()
 }
 pub fn copy() -> Outcome<String> {

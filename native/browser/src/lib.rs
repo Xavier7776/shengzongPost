@@ -1,6 +1,7 @@
 //! Single page-level event delegation. No React hydration or JavaScript application state.
 mod account;
 mod admin;
+mod clipboard;
 mod community;
 mod discover;
 mod documents;

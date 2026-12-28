@@ -195,10 +195,13 @@ pub(super) fn init() -> Outcome {
             .dyn_ref::<ClipboardEvent>()
             .and_then(|e| e.clipboard_data())
         {
-            let _ = exec(
-                "insertText",
-                &data.get_data("text/plain").unwrap_or_default(),
-            );
+            if let Some(html) = crate::clipboard::content(&data, true) {
+                let _ = exec("insertHTML", &html);
+            } else if let Ok(text) = data.get_data("text/plain")
+                && !text.is_empty()
+            {
+                let _ = exec("insertText", &text);
+            }
         }
     })?;
     listen(&area, "drop", |e| e.prevent_default())?;

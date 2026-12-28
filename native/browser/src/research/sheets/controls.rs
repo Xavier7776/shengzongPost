@@ -8,6 +8,14 @@ fn value(v: &Value) -> String {
     }
 }
 pub(super) fn display(cell: &Value) -> String {
+    if cell["t"] == 3 {
+        return if cell["v"] == 1 || cell["v"] == true {
+            "TRUE"
+        } else {
+            "FALSE"
+        }
+        .into();
+    }
     if !cell["p"].is_null() {
         return value(&cell["p"]["body"]["dataStream"]);
     }
@@ -21,7 +29,7 @@ pub(super) fn locked(cell: &Value) -> bool {
         && (!cell.is_object()
             || !cell["p"].is_null()
             || !cell["si"].is_null()
-            || cell["t"] == 3
+            || cell["t"] == 3 && cell["f"].is_null()
             || cell["t"] == 4 && cell["f"].is_null())
 }
 fn at(b: &Book, (r, c): Pos) -> &Value {
@@ -67,7 +75,7 @@ pub(super) fn bar(b: &Book) {
         )
     }
 }
-fn remember(b: &mut Book) {
+pub(super) fn remember(b: &mut Book) {
     if b.undo.len() >= 20 {
         b.undo.remove(0);
     }
@@ -75,7 +83,7 @@ fn remember(b: &mut Book) {
     b.redo.clear();
     b.pending = false
 }
-fn mark(b: &mut Book) {
+pub(super) fn mark(b: &mut Book) {
     b.version += 1;
     status("尚未保存")
 }
@@ -110,38 +118,10 @@ fn set(b: &mut Book, (r, c): Pos, s: &str) -> bool {
     }
     true
 }
-fn recalc(b: &mut Book) {
-    let grid = &mut sheet(b)["cellData"];
-    let mut updates = vec![];
-    for (r, row) in grid.as_object().into_iter().flatten() {
-        for (c, cell) in row.as_object().into_iter().flatten() {
-            if !cell["f"].is_string() || locked(cell) {
-                continue;
-            }
-            let (Ok(row), Ok(col)) = (r.parse(), c.parse()) else {
-                continue;
-            };
-            let result = match formula::calculate(grid, row, col) {
-                Ok(n) if n.fract() == 0. && n.abs() < 9e15 => json!(n as i64),
-                Ok(n) => json!(n),
-                Err("#NAME?") => continue,
-                Err(_)
-                    if !cell["v"].is_null()
-                        && cell["f"]
-                            .as_str()
-                            .is_some_and(|s| s.contains(['!', '[', ';'])) =>
-                {
-                    continue;
-                }
-                Err(msg) => json!(msg),
-            };
-            updates.push((r.clone(), c.clone(), result))
-        }
-    }
-    for (r, c, v) in updates {
-        let cell = &mut grid[r][c];
-        cell["t"] = json!(if v.is_number() { 2 } else { 4 });
-        cell["v"] = v
+pub(super) fn recalc(_b: &mut Book) {
+    #[cfg(feature = "spreadsheet")]
+    if let Err(e) = formula::calculate(&mut _b.snapshot, None) {
+        error(&format!("重新计算失败，{e}"))
     }
 }
 fn target_pos(e: &Event) -> Option<Pos> {
@@ -155,6 +135,8 @@ fn select(e: Event) {
     let Some(pos) = target_pos(&e) else { return };
     BOOK.with_borrow_mut(|b| {
         b.pos = pos;
+        b.extent = None;
+        merge::highlight(b);
         b.pending = false;
         bar(b);
         if let Some(s) = at(b, pos)["f"].as_str()
@@ -250,6 +232,13 @@ fn paste(e: Event) {
         return error("一次最多粘贴一万个单元格");
     }
     BOOK.with_borrow_mut(|b| {
+        let max = values
+            .iter()
+            .fold((r, c), |(a, b), (p, _)| (a.max(p.0), b.max(p.1)));
+        let rect = merge::Rect::new((r, c), max);
+        if merge::ranges(&b.snapshot["sheets"][&b.id]).any(|m| m.intersects(rect)) {
+            return error("粘贴范围包含合并单元格，请先取消合并");
+        }
         if values
             .iter()
             .any(|(p, _)| p.0 >= 1000000 || p.1 >= 16384 || locked(at(b, *p)))
@@ -280,6 +269,8 @@ pub(super) fn command(a: &str) -> bool {
     if !matches!(
         a,
         "undo"
+            | "merge"
+            | "unmerge"
             | "redo"
             | "addrow"
             | "addcol"
@@ -295,6 +286,10 @@ pub(super) fn command(a: &str) -> bool {
         if b.snapshot.is_null() {
             return;
         }
+        if a == "merge" || a == "unmerge" {
+            return merge::change(b, a == "unmerge");
+        }
+        b.extent = None;
         if a == "undo" || a == "redo" {
             let state = if a == "undo" {
                 b.undo.pop()
@@ -347,6 +342,13 @@ pub(super) fn command(a: &str) -> bool {
             }
             remember(b);
             if a == "rename" {
+                #[cfg(feature = "spreadsheet")]
+                if let Err(e) = formula::calculate(&mut b.snapshot, Some((&b.id, name))) {
+                    if let Some((snap, _)) = b.undo.pop() {
+                        b.snapshot = snap
+                    }
+                    return error(&e);
+                }
                 sheet(b)["name"] = json!(name)
             } else {
                 let id = format!("sheet-{}", js_sys::Date::now());
@@ -430,11 +432,51 @@ fn keyboard(e: Event) {
         return;
     }
     let (r, c) = BOOK.with_borrow(|b| b.pos);
+    if k.shift_key() && key.starts_with("Arrow") {
+        k.prevent_default();
+        BOOK.with_borrow_mut(|b| {
+            let (y, x) = b.extent.unwrap_or(b.pos);
+            let sheet = &b.snapshot["sheets"][&b.id];
+            let max_y = sheet["rowCount"]
+                .as_u64()
+                .unwrap_or(1)
+                .saturating_sub(1)
+                .min(b.row + ROWS - 1);
+            let max_x = sheet["columnCount"]
+                .as_u64()
+                .unwrap_or(1)
+                .saturating_sub(1)
+                .min(b.col + COLS - 1);
+            b.extent = Some(match key.as_str() {
+                "ArrowDown" => ((y + 1).min(max_y), x),
+                "ArrowUp" => (y.saturating_sub(1).max(b.row), x),
+                "ArrowLeft" => (y, x.saturating_sub(1).max(b.col)),
+                _ => (y, (x + 1).min(max_x)),
+            });
+            merge::highlight(b)
+        });
+        return;
+    }
     let next = match key.as_str() {
         "Enter" | "ArrowDown" => (r + 1, c),
         "ArrowUp" => (r.saturating_sub(1), c),
         _ => return,
     };
+    let next = BOOK.with_borrow(|b| {
+        let sheet = &b.snapshot["sheets"][&b.id];
+        let dest = if next.0 > r {
+            merge::ranges(sheet)
+                .find(|a| a.contains((r, c)))
+                .map(|a| (a.last().0 + 1, c))
+                .unwrap_or(next)
+        } else {
+            next
+        };
+        merge::ranges(sheet)
+            .find(|a| a.contains(dest))
+            .map(|a| a.first())
+            .unwrap_or(dest)
+    });
     if let Some(i) = input(&format!(
         "#cells input[data-r='{}'][data-c='{}']",
         next.0, next.1
@@ -445,6 +487,7 @@ fn keyboard(e: Event) {
 }
 pub fn init() -> Outcome {
     let cells = find("#cells").unwrap();
+    merge::init(&cells)?;
     listen(&cells, "focusin", select)?;
     listen(&cells, "paste", paste)?;
     for t in [cells, find("#formula").unwrap()] {

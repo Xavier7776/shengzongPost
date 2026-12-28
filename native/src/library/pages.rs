@@ -185,10 +185,10 @@ pub(super) async fn notes(
  header.meta{button.openLeft data-panel="left" title="笔记目录"{(icon("panel-left",""))} a href="/notes" aria-label="关闭知识图谱"{(icon("arrow-left",""))}strong{"知识图谱"}small{(items.len())" 篇 · "(edges.len())" 条关联"}button.openRight data-panel="right" title="AI 助手"{(icon("panel-right",""))}}
  div.grid{section{
  div.bar{div.search{label{(icon("search",""))input id="graph-search" type="search" aria-label="搜索图谱" placeholder="搜索图谱";}div id="graph-matches" hidden{}}
- select id="graph-folder" aria-label="图谱目录"{option value="*"{"全部目录"}@for f in &folders{option value=(f){(f)}}option value=""{"未分类"}}
+ select id="graph-folder" aria-label="图谱目录"{option value="*"{"全部目录"}@for f in &folders{option value=(format!("={f}")){(f)}}option value="="{"未分类"}}
  button data-map="near" aria-pressed="false"{"仅相邻"}}
- div.canvas id="graph-canvas"{div.world id="graph-world"{}}
- footer{small{i{}"双向关联" i{}"同目录"}@for (k,name,sym) in [("minus","缩小","minus"),("reset","恢复自动布局","rotate-ccw"),("fit","适应画布","maximize"),("plus","放大","plus")]{button data-map=(k) title=(name){(icon(sym,""))}}}
+ div.canvas id="graph-canvas"{div.world id="graph-world"{}@if items.is_empty(){p{"保存笔记后，图谱会在这里出现。"}}}
+ footer{small{i{}"双向关联" i{}"目录归属"}@for (k,name,sym) in [("minus","缩小","minus"),("reset","恢复自动布局","rotate-ccw"),("fit","适应画布","maximize"),("plus","放大","plus")]{button data-map=(k) title=(name){(icon(sym,""))}}}
  }aside.detail id="graph-detail"{}}
  }
  }@else{

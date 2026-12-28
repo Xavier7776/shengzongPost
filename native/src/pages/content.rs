@@ -20,6 +20,10 @@ pub(super) fn render(text: &str, markdown: bool) -> Markup {
     PreEscaped(
         ammonia::Builder::default()
             .add_generic_attributes(["class"])
+            .add_tags(["mark", "u", "strike"])
+            .add_tag_attributes("td", ["colspan", "rowspan"])
+            .add_tag_attributes("th", ["colspan", "rowspan"])
+            .add_tag_attributes("ol", ["start"])
             .add_tag_attributes("img", ["loading", "decoding"])
             .clean(body)
             .to_string(),

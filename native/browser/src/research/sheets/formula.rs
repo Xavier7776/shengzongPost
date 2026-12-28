@@ -1,214 +1,138 @@
-//! A bounded arithmetic parser. Unsupported workbook formulas retain their cached values.
-use serde_json::Value;
-use std::collections::HashSet;
-type Eval<T> = Result<T, &'static str>;
-type Cell = (u64, u64);
-struct Parser<'a, 'g> {
-    src: &'a str,
-    grid: &'g Value,
-    active: &'a mut HashSet<Cell>,
-    budget: &'a mut usize,
-}
-pub(super) fn calculate(grid: &Value, r: u64, c: u64) -> Eval<f64> {
-    cell(grid, (r, c), &mut HashSet::new(), &mut 4096)
-}
-fn cell(grid: &Value, pos: Cell, active: &mut HashSet<Cell>, budget: &mut usize) -> Eval<f64> {
-    if *budget == 0 || active.len() > 32 {
-        return Err("#LIMIT!");
+//! Compute on a transient model. Only cache fields on supported formulas are
+//! copied back, leaving the source Univer workbook, rich cells and styles intact.
+use super::*;
+use ironcalc_base::{Model, cell::CellValue, types::CellType};
+pub(super) fn calculate(book: &mut Value, rename: Option<(&str, &str)>) -> Result<(), String> {
+    let mut m = Model::new_empty("研究表格", "en", "UTC", "en")?;
+    let keys = book["sheetOrder"]
+        .as_array()
+        .ok_or("工作表无效")?
+        .iter()
+        .filter_map(Value::as_str)
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    if keys.len() > 100 {
+        return Err("工作表数量超限".into());
     }
-    *budget -= 1;
-    let v = &grid[pos.0.to_string()][pos.1.to_string()];
-    if let Some(s) = v["f"].as_str() {
-        if !active.insert(pos) {
-            return Err("#REF!");
-        }
-        let src = s.strip_prefix('=').ok_or("#NAME?")?.to_ascii_uppercase();
-        let mut p = Parser {
-            src: &src,
-            grid,
-            active,
-            budget,
-        };
-        let n = p.expr(0, 0)?;
-        p.active.remove(&pos);
-        if !p.src.trim().is_empty() || !n.is_finite() {
-            return Err("#VALUE!");
-        }
-        return Ok(n);
-    }
-    match &v["v"] {
-        Value::Null => Ok(0.),
-        Value::String(s) => s.parse().map_err(|_| "#VALUE!"),
-        n => n.as_f64().ok_or("#VALUE!"),
-    }
-}
-impl Parser<'_, '_> {
-    fn take(&mut self, c: char) -> bool {
-        self.src = self.src.trim_start();
-        if let Some(t) = self.src.strip_prefix(c) {
-            self.src = t;
-            true
+    for (i, k) in keys.iter().enumerate() {
+        let name = book["sheets"][k]["name"].as_str().unwrap_or(k);
+        if i == 0 {
+            m.rename_sheet_by_index(0, name)?
         } else {
-            false
+            m.add_sheet(name)?
         }
     }
-    fn word(&mut self, accept: impl Fn(char) -> bool) -> String {
-        let n = self
-            .src
-            .chars()
-            .take_while(|c| accept(*c))
-            .map(char::len_utf8)
-            .sum();
-        let (word, tail) = self.src.split_at(n);
-        self.src = tail;
-        word.into()
-    }
-    fn address(&mut self) -> Eval<Cell> {
-        self.take('$');
-        let label = self.word(|c| c.is_ascii_uppercase());
-        let mut col = 0;
-        for b in label.bytes() {
-            col = col * 26 + u64::from(b - b'A' + 1);
-            if col > 16384 {
-                return Err("#REF!");
-            }
-        }
-        self.take('$');
-        let row = self
-            .word(|c| c.is_ascii_digit())
-            .parse::<u64>()
-            .map_err(|_| "#NAME?")?;
-        if row == 0 || row > 1000000 || col == 0 {
-            return Err("#REF!");
-        }
-        Ok((row - 1, col - 1))
-    }
-    fn expr(&mut self, prec: u8, depth: u32) -> Eval<f64> {
-        if depth > 32 || *self.budget == 0 {
-            return Err("#LIMIT!");
-        }
-        *self.budget -= 1;
-        let mut n = if self.take('(') {
-            let x = self.expr(0, depth + 1)?;
-            if !self.take(')') {
-                return Err("#VALUE!");
-            }
-            x
-        } else if self.take('-') {
-            -self.expr(3, depth + 1)?
-        } else if self.take('+') {
-            self.expr(3, depth + 1)?
-        } else if self
-            .src
-            .starts_with(|c: char| c.is_ascii_digit() || c == '.')
-        {
-            self.word(|c| c.is_ascii_digit() || c == '.')
-                .parse()
-                .map_err(|_| "#VALUE!")?
-        } else {
-            let saved = self.src;
-            let name = self.word(|c| c.is_ascii_uppercase());
-            if self.take('(') {
-                self.function(&name, depth + 1)?
-            } else {
-                self.src = saved;
-                let pos = self.address()?;
-                cell(self.grid, pos, self.active, self.budget)?
-            }
-        };
-        loop {
-            self.src = self.src.trim_start();
-            let Some(op) = self.src.chars().next() else {
-                break;
+    let mut formulas = Vec::new();
+    for (idx, k) in keys.iter().enumerate() {
+        let sheet = idx as u32;
+        let grid = &book["sheets"][k]["cellData"];
+        for (r, row) in grid.as_object().into_iter().flatten() {
+            let Some(y) = r.parse::<i32>().ok().filter(|n| (0..1_048_576).contains(n)) else {
+                continue;
             };
-            let level = match op {
-                '+' | '-' => 1,
-                '*' | '/' => 2,
-                '^' => 3,
-                _ => break,
-            };
-            if level < prec {
-                break;
-            }
-            self.src = &self.src[1..];
-            let rhs = self.expr(level + u8::from(op != '^'), depth + 1)?;
-            n = match op {
-                '+' => n + rhs,
-                '-' => n - rhs,
-                '*' => n * rhs,
-                '^' => n.powf(rhs),
-                _ if rhs == 0. => return Err("#DIV/0!"),
-                _ => n / rhs,
-            }
-        }
-        Ok(n)
-    }
-    fn function(&mut self, name: &str, depth: u32) -> Eval<f64> {
-        if !matches!(
-            name,
-            "SUM" | "AVERAGE" | "MIN" | "MAX" | "COUNT" | "ROUND" | "ABS"
-        ) {
-            return Err("#NAME?");
-        }
-        let mut nums = vec![];
-        loop {
-            let saved = self.src;
-            if let Ok((r, c)) = self.address()
-                && self.take(':')
-            {
-                let (end, col) = self.address()?;
-                if end < r || col < c || (end - r + 1) * (col - c + 1) > *self.budget as u64 {
-                    return Err("#LIMIT!");
-                }
-                for row in r..=end {
-                    for column in c..=col {
-                        if *self.budget == 0 {
-                            return Err("#LIMIT!");
-                        }
-                        let v = &self.grid[row.to_string()][column.to_string()];
-                        if v["f"].is_null() && !v["v"].is_number() {
-                            *self.budget -= 1;
-                            continue;
-                        }
-                        nums.push(cell(self.grid, (row, column), self.active, self.budget)?)
+            for (c, cell) in row.as_object().into_iter().flatten() {
+                let Some(x) = c.parse::<i32>().ok().filter(|n| (0..16384).contains(n)) else {
+                    continue;
+                };
+                let (r, c) = (y + 1, x + 1);
+                if let Some(f) = cell["f"].as_str().filter(|_| cell["si"].is_null()) {
+                    if f.len() > 8192
+                        || f.matches('(').count() > 128
+                        || f.chars().filter(|x| "+-/*^&".contains(*x)).count() > 256
+                    {
+                        return Err("公式过长或嵌套过深".into());
                     }
+                    let valid = m
+                        .update_cell_with_formula(sheet, r, c, f.to_string())
+                        .is_ok();
+                    formulas.push((sheet, r, c, valid));
+                } else if cell["t"] == 3 {
+                    m.update_cell_with_bool(sheet, r, c, cell["v"] == 1 || cell["v"] == true)?;
+                } else if let Some(n) = cell["v"].as_f64() {
+                    m.update_cell_with_number(sheet, r, c, n)?
+                } else if let Some(s) = cell["v"]
+                    .as_str()
+                    .or_else(|| cell["p"]["body"]["dataStream"].as_str())
+                {
+                    m.update_cell_with_text(sheet, r, c, s)?;
                 }
-            } else {
-                self.src = saved;
-                nums.push(self.expr(0, depth)?)
             }
-            if self.take(')') {
-                break;
-            }
-            if !self.take(',') {
-                return Err("#VALUE!");
-            }
-        }
-        match name {
-            "SUM" => Ok(nums.iter().sum()),
-            "COUNT" => Ok(nums.len() as f64),
-            "AVERAGE" if !nums.is_empty() => Ok(nums.iter().sum::<f64>() / nums.len() as f64),
-            "MIN" => Ok(nums.into_iter().reduce(f64::min).unwrap_or(0.)),
-            "MAX" => Ok(nums.into_iter().reduce(f64::max).unwrap_or(0.)),
-            "ABS" if nums.len() == 1 => Ok(nums[0].abs()),
-            "ROUND" if nums.len() == 2 => {
-                let factor = 10_f64.powf(nums[1].trunc());
-                Ok((nums[0] * factor).round() / factor)
-            }
-            _ => Err("#VALUE!"),
         }
     }
+    if let Some((id, name)) = rename {
+        let i = keys.iter().position(|k| k == id).ok_or("工作表不存在")?;
+        m.rename_sheet_by_index(i as u32, name)?;
+    }
+    m.evaluate();
+    for (i, r, c, valid) in formulas {
+        let cell = &mut book["sheets"][&keys[i as usize]]["cellData"][(r - 1).to_string()]
+            [(c - 1).to_string()];
+        let (t, v) = if !valid {
+            (4, json!("#VALUE!"))
+        } else {
+            match m.get_cell_value_by_index(i, r, c)? {
+                CellValue::Number(n) if n.fract() == 0. && n.abs() < 9e15 => (2, json!(n as i64)),
+                CellValue::Number(n) => (2, json!(n)),
+                CellValue::Boolean(v) => (3, json!(u8::from(v))),
+                CellValue::String(s)
+                    if matches!(m.get_cell_type(i, r, c)?, CellType::ErrorValue) =>
+                {
+                    if matches!(s.as_str(), "#NAME?" | "#N/IMPL!" | "#ERROR!")
+                        && !cell["v"].is_null()
+                    {
+                        continue;
+                    }
+                    (4, json!(s))
+                }
+                CellValue::String(s) => (1, json!(s)),
+                CellValue::None => (1, json!("")),
+            }
+        };
+        if rename.is_some()
+            && valid
+            && t != 4
+            && let Some(f) = m.get_cell_formula(i, r, c)?
+        {
+            cell["f"] = json!(f)
+        }
+        cell["t"] = json!(t);
+        cell["v"] = v;
+    }
+    Ok(())
 }
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
     #[test]
-    fn ranges_and_cycles() {
-        let grid = json!({"0":{"0":{"v":3},"1":{"v":6},"2":{"f":"=SUM(A1:B1)+2*3"},"3":{"f":"=AVERAGE($A$1:C1)"},"4":{"f":"=F1"},"5":{"f":"=E1"},"6":{"f":"=SUM(A1:XFD99999)"}}});
-        assert_eq!(calculate(&grid, 0, 2), Ok(15.));
-        assert_eq!(calculate(&grid, 0, 3), Ok(8.));
-        assert_eq!(calculate(&grid, 0, 4), Err("#REF!"));
-        assert_eq!(calculate(&grid, 0, 6), Err("#LIMIT!"));
+    fn lookup_logic_criteria_and_cross_sheet() {
+        let mut b = json!({"sheetOrder":["a","b"],"sheets":{"a":{"name":"源数据","cellData":{"0":{"0":{"v":"甲"},"1":{"v":3}},"1":{"0":{"v":"乙"},"1":{"v":8}}}},"b":{"name":"对比","cellData":{"0":{
+        "0":{"f":"=SUMIFS('源数据'!B1:B2,'源数据'!A1:A2,\"甲\")"},
+        "1":{"f":"=IF(A1=3,VLOOKUP(\"乙\",'源数据'!$A$1:$B$2,2,FALSE),1/0)"},
+        "2":{"f":"=INDEX(A1:B1,1,MATCH(8,A1:B1,0))"},
+        "3":{"f":"=IFERROR(1/0,\"缺失\")"},
+        "4":{"f":"=COUNTIF(A1:C1,\">4\")"},
+        "5":{"f":"=ROUND(AVERAGE(A1:C1),2)"},
+        "6":{"f":"=H1"},"7":{"f":"=G1"},
+        "8":{"f":"=AND(A1>0,B1<10)"}
+        }}}}});
+        calculate(&mut b, Some(("a", "数据表"))).unwrap();
+        b["sheets"]["a"]["name"] = json!("数据表");
+        calculate(&mut b, None).unwrap();
+        let row = &b["sheets"]["b"]["cellData"]["0"];
+        for (i, v) in [
+            json!(3),
+            json!(8),
+            json!(8),
+            json!("缺失"),
+            json!(2),
+            json!(6.33),
+        ]
+        .iter()
+        .enumerate()
+        {
+            assert_eq!(&row[i.to_string()]["v"], v, "{row}")
+        }
+        assert_eq!(row["6"]["t"], 4);
+        assert_eq!(row["8"]["t"], 3);
     }
 }
