@@ -11,14 +11,6 @@ export function revisions(rows: Row[]) {
   return Object.fromEntries(rows.map(row => [row.id, row.revision]))
 }
 
-export function manifest(value: unknown): Record<string, number> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
-  const entries = Object.entries(value)
-  if (entries.length > 5000 || entries.some(([key, rev]) =>
-    key.length > 128 || !Number.isSafeInteger(rev) || rev < 1)) return {}
-  return Object.fromEntries(entries)
-}
-
 // Server order doubles as the list of surviving IDs, including after a deletion.
 export function mergeRows<T extends Row>(base: T[], { order, changes }: Delta<T>) {
   const rows = new Map(base.map(row => [row.id, row]))

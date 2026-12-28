@@ -4,7 +4,8 @@ import { getServerSession, type NextAuthOptions } from 'next-auth'
 import { POST } from '@/app/api/admin/desk-read/route'
 import { loadDeskHome, loadDeskNote } from '@/lib/db/desk-home'
 import { loadQuestionBank } from '@/lib/db/private-questions'
-import { manifest, mergeRows, revisions } from '@/features/desk/delta'
+import { manifest } from '@/lib/rust'
+import { mergeRows, revisions } from '@/features/desk/delta'
 
 vi.mock('next-auth', () => ({ getServerSession: vi.fn() }))
 vi.mock('@/lib/db', () => ({ getUserByEmail: vi.fn(), getUserById: vi.fn() }))

@@ -8,6 +8,8 @@
   },
   "packageManager": "npm@11.6.0",
   "scripts": {
+    "rust:build": "node scripts/rust.mjs",
+    "rust:check": "node scripts/rust.mjs --check",
     "learn:validate": "tsx scripts/validate-learn-edition.ts",
     "predev": "node scripts/prepare-question-ocr.mjs",
     "prebuild": "node scripts/prepare-question-ocr.mjs && node scripts/build-notes.mjs",

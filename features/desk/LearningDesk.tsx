@@ -1,4 +1,5 @@
 'use client'
+import { View as RustView } from '@/shared/rust/View'
 import IntentLink from '@/components/ui/IntentLink'
 import { useBank, useNotes, usePrepare } from './useDeskData'
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
@@ -8,7 +9,7 @@ import History from './History'
 import type { PlannedTask } from '../study-plan/planner'
 import { type Question } from '../questions/model'
 import { WorkspaceDialogs } from '../notes/WorkspaceDialogs'
-import { bankViews, labels, parseView, type Go, type View, type Target } from './model'
+import { bankViews, parseView, type Go, type View, type Target } from './model'
 import { Dialog, LinkNote, NewQuestion, type Conversion } from './Tools'
 import { useStudySync } from './useStudySync'
 import s from './desk.module.css'
@@ -29,7 +30,7 @@ type Props={
   records?:SavedEntry[]|null
   tasks:(practice:(task:PlannedTask)=>void)=>ReactNode
 }
-const icons={home:CalendarDays,notes:NotebookText,practice:PencilLine}
+const icons={ home: <CalendarDays/>, notes: <NotebookText/>, practice: <PencilLine/> }
 
 export default function LearningDesk({owner,bank:initial,start,today,tasks,records}:Props) {
   const [target,show]=useState<Target>(()=>({view:parseView(start)}))
@@ -102,17 +103,8 @@ export default function LearningDesk({owner,bank:initial,start,today,tasks,recor
   return <div className={s.shell}>
     <header className={s.bar}>
       <div className={s.brand}><Mountain/><span>知屿</span></div>
-      <nav aria-label="学习导航">
-        {(Object.keys(icons) as Array<keyof typeof icons>).map(key=>{
-          const Icon=icons[key]
-          const active=key==='practice'?bankActive:key===view
-          const destination=key==='practice'?lastBank:key
-          const prepare=()=>prepareView(destination)
-          return <button key={key} aria-current={active?'page':undefined}
-            onPointerEnter={prepare} onFocus={prepare}
-            onClick={()=>go(destination)}><Icon/>{labels[key]}</button>
-        })}
-      </nav>
+      <RustView view="ui.learning" state={{current:view,last:lastBank}} slots={icons}
+        onPrepare={id=>prepareView(parseView(id))} onAction={id=>go(parseView(id))}/>
       <div className={s.utilities}>
         <button aria-label="历史记录" title="历史记录" onClick={()=>openHistory(true)}><HistoryIcon/><span>历史记录</span></button>
         <IntentLink href="/" aria-label="返回博客" title="返回博客"><ArrowLeft/><span>返回博客</span></IntentLink>

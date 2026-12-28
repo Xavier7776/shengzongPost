@@ -11,18 +11,7 @@ import UserMenu from '@/components/layout/UserMenu'
 import RoleBadge from '@/components/ui/RoleBadge'
 import NotificationBell from '@/components/layout/NotificationBell'
 import { useHydrated } from '@/shared/browser-state'
-
-const NAV_ITEMS = [
-  { label: '首页',     href: '/' },
-  { label: '博客',     href: '/blog' },
-  { label: '笔记',     href: '/notes' },
-  { label: '热门',     href: '/skills' },
-  { label: '个人项目', href: '/work' },
-  { label: '关于',     href: '/projects' },
-]
-const ADMIN_NAV_ITEMS = NAV_ITEMS.map(item =>
-  item.href === '/notes' ? { label: '学习', href: '/study' } : item
-)
+import { View } from '@/shared/rust/View'
 
 export default function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false)
@@ -129,10 +118,6 @@ export default function Navbar() {
   const avatar  = session?.user?.image ?? null
   const role    = (session?.user as { role?: string })?.role ?? 'user'
   const isAdmin = role === 'admin'
-  const navItems = isAdmin ? ADMIN_NAV_ITEMS : NAV_ITEMS
-  const activeHref = hydrated ? navItems.find(({ href }) =>
-    pathname === href || pathname.startsWith(href + '/')
-  )?.href : undefined
   const userId  = (session?.user as { id?: string })?.id
   const initial = name.charAt(0).toUpperCase()
 
@@ -180,24 +165,7 @@ export default function Navbar() {
 
           {/* 桌面端导航 */}
           <div className={`hidden items-center md:flex ${isAdmin ? 'space-x-3 lg:space-x-5 xl:space-x-8' : 'space-x-5 lg:space-x-8 xl:space-x-10'} ${isArticleReader ? 'reader-desktop-links' : ''} ${pathname === '/gallery' && !isAdmin ? 'md:absolute md:left-1/2 md:-translate-x-1/2' : ''}`}>
-            {navItems.map(({ label, href }) => {
-              const isActive = href === activeHref
-              return (
-                <IntentLink
-                  key={href}
-                  href={href}
-                  aria-current={isActive ? 'page' : undefined}
-                  className={`nav-option whitespace-nowrap capitalize text-xs font-black tracking-widest py-2 ${
-                    isGalleryHero
-                      ? isActive ? 'nav-option-dark text-white' : 'nav-option-dark text-white/65 hover:text-white'
-                      : isActive ? 'text-gray-900' : 'text-gray-600 hover:text-gray-900'
-                  }`}
-                >
-                  {label}
-                  {isActive && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 rounded-full" />}
-                </IntentLink>
-              )
-            })}
+            <View view="ui.nav" state={{ admin: isAdmin, path: hydrated ? pathname : null, dark: isGalleryHero }} />
             {/* 通知铃铛 */}
             <NotificationBell dark={isGalleryHero} />
             {/* 搜索入口：跳转 /search（原 ⌘K 命令面板已移除） */}
@@ -290,26 +258,8 @@ export default function Navbar() {
             {/* 导航 + 账号 */}
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-4 px-3">
               <p className="text-[10px] font-black uppercase tracking-widest text-gray-600 px-3 mb-2">导航</p>
-              {navItems.map(({ label, href }) => {
-                const isActive = href === activeHref
-                return (
-                  <IntentLink
-                    key={href}
-                    href={href}
-                    onClick={closeForNavigation}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={`flex items-center justify-between px-3 py-3 rounded-xl text-sm font-bold transition-colors ${
-                      isActive ? 'bg-blue-50 text-blue-600' : 'text-gray-700 hover:bg-blue-50 hover:text-blue-700 active:bg-blue-100'
-                    }`}
-                  >
-                    <span className="capitalize">{label}</span>
-                    {isActive
-                      ? <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
-                      : <ChevronRight className="w-4 h-4 text-gray-600" />
-                    }
-                  </IntentLink>
-                )
-              })}
+              <View view="ui.nav" state={{ admin: isAdmin, path: hydrated ? pathname : null, mobile: true }}
+                slots={{ chevron: <ChevronRight className="w-4 h-4 text-gray-600" /> }} onAction={closeForNavigation} />
 
               {/* 搜索入口 */}
               <IntentLink

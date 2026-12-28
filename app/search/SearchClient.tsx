@@ -2,33 +2,20 @@
 // app/search/SearchClient.tsx
 // 全站搜索客户端组件：搜索框 + 分类 Tab + 结果列表
 // 增强：关键词高亮、搜索历史、空结果推荐
-import { useState, useEffect, useRef, useMemo } from 'react'
+import { useState, useEffect, useRef, useMemo, type ReactNode } from 'react'
 import { useStoredString, notifyStorageChange } from '@/shared/browser-state'
 import { useJsonResource } from '@/shared/use-json-resource'
 import Link from 'next/link'
 import Image from 'next/image'
 import { Search, Loader2, FileText, Code2, Image as ImageIcon, X, Clock, TrendingUp } from 'lucide-react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { View } from '@/shared/rust/View'
+import { web } from '@/shared/rust/web'
 import { parseSearchParams } from '@/lib/search'
 import type { SearchResponse, SearchType, SearchSort } from '@/lib/search'
 
-const TYPE_META: Record<string, { label: string; icon: typeof FileText; color: string; bg: string }> = {
-  post:    { label: '博客',  icon: FileText,  color: 'text-blue-600',   bg: 'bg-blue-50 border-blue-200' },
-  skill:   { label: 'Skill', icon: Code2,     color: 'text-violet-600', bg: 'bg-violet-50 border-violet-200' },
-  gallery: { label: '画廊',  icon: ImageIcon, color: 'text-pink-600',   bg: 'bg-pink-50 border-pink-200' },
-}
-
-const CATEGORY_LABELS: Record<string, string> = {
-  coding: '编程开发',
-  research: '学术研究',
-  creative: '创意设计',
-  automation: '自动化',
-  productivity: '效率工具',
-  other: 'AI 工具',
-}
-
 const HISTORY_KEY = 'mindstack:search-history'
-const MAX_HISTORY = 10
+
 
 function HighlightText({ text, keyword }: { text: string; keyword: string }) {
   if (!keyword) return <>{text}</>
@@ -45,21 +32,19 @@ function loadHistory(): string[] {
     const raw = localStorage.getItem(HISTORY_KEY)
     if (!raw) return []
     const arr = JSON.parse(raw)
-    return Array.isArray(arr) ? arr.filter(x => typeof x === 'string' && x.length <= 120).slice(0, MAX_HISTORY) : []
+    return web<string[]>('search.history', { items: arr })
   } catch {
     return []
   }
 }
 
-// 保存搜索历史(去重,最多 MAX_HISTORY 条,新的放前面),返回新列表
+// 最近查询置顶，去重和截断与历史展示共用同一规则。
 function saveHistory(keyword: string): string[] {
   if (typeof window === 'undefined') return []
   const q = keyword.trim()
   if (!q) return loadHistory()
   try {
-    const current = loadHistory()
-    const filtered = current.filter(item => item !== q)
-    const next = [q, ...filtered].slice(0, MAX_HISTORY)
+    const next = web<string[]>('search.history', { items: loadHistory(), add: q })
     localStorage.setItem(HISTORY_KEY, JSON.stringify(next))
     return next
   } catch {
@@ -71,8 +56,7 @@ function saveHistory(keyword: string): string[] {
 function removeHistoryItem(keyword: string): string[] {
   if (typeof window === 'undefined') return []
   try {
-    const current = loadHistory()
-    const next = current.filter(item => item !== keyword)
+    const next = web<string[]>('search.history', { items: loadHistory(), remove: keyword })
     localStorage.setItem(HISTORY_KEY, JSON.stringify(next))
     return next
   } catch {
@@ -131,7 +115,7 @@ function SearchSession({ urlState }: { urlState: string }) {
     if (historyOverride) return historyOverride
     try {
       const items: unknown = JSON.parse(rawHistory || '[]')
-      return Array.isArray(items) ? items.filter(item => typeof item === 'string' && item.length <= 120).slice(0, MAX_HISTORY) : []
+      return web<string[]>('search.history', { items: items })
     } catch { return [] }
   }, [rawHistory, historyOverride])
   const [showHistory, setShowHistory] = useState(false)
@@ -212,7 +196,6 @@ function SearchSession({ urlState }: { urlState: string }) {
   }
   const handleClear = () => { navigate(''); setShowHistory(true); inputRef.current?.focus() }
   const handleHistoryClick = (item: string) => navigate(item)
-  const handleSuggestionClick = (item: string) => navigate(item)
   const handleHistoryRemove = (e: React.MouseEvent, item: string) => {
     e.stopPropagation()
     e.preventDefault()
@@ -241,17 +224,23 @@ function SearchSession({ urlState }: { urlState: string }) {
   const recommendations = Array.isArray(recommendationData) ? recommendationData : []
 
   const results = data?.results ?? []
-  const counts = data?.counts ?? { all: 0, post: 0, skill: 0, gallery: 0 }
   const searched = Boolean(q)
-  const tabs: Array<{ key: 'all' | 'post' | 'skill' | 'gallery'; label: string; count: number }> = [
-    { key: 'all', label: '全部', count: counts.all },
-    { key: 'post', label: '博客', count: counts.post },
-    { key: 'skill', label: 'Skills', count: counts.skill },
-    { key: 'gallery', label: '画廊', count: counts.gallery },
-  ]
 
   // 当前用于高亮的关键词
   const highlightTerm = data?.q ?? q
+  const slots: Record<string, ReactNode> = {
+    post: <FileText className="w-3 h-3" />,
+    skill: <Code2 className="w-3 h-3" />,
+    gallery: <ImageIcon className="w-3 h-3" />,
+  }
+  const rows = results.map(({ id, url, type, meta, tags, title, excerpt, image }, i) => {
+    slots['title' + i] = <HighlightText text={title} keyword={highlightTerm} />
+    if (excerpt) slots['excerpt' + i] = <HighlightText text={excerpt} keyword={highlightTerm} />
+    if (image) slots['image' + i] = (
+      <Image src={image} alt={title} width={64} height={64} unoptimized className="w-full h-full object-cover" />
+    )
+    return { id, url, type, meta, tags, excerpt: Boolean(excerpt), image: Boolean(image) }
+  })
 
   return (
     <div className="max-w-6xl mx-auto px-6 py-24">
@@ -333,41 +322,19 @@ function SearchSession({ urlState }: { urlState: string }) {
         )}
       </div>
 
-      {searched && !error && <>
-          {/* 分类 Tab */}
-          {(
-            <div role="tablist" aria-label="搜索分类" className="flex items-center gap-2 mb-6 border-b border-gray-100 pb-3 overflow-x-auto">
-              {tabs.map(tab => (
-                <button
-                  key={tab.key}
-                  role="tab"
-                  aria-label={`${tab.label} ${loading ? '搜索中' : tab.count}`}
-                  aria-selected={activeType === tab.key}
-                  onClick={() => navigate(query, { type: tab.key })}
-                  className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                    activeType === tab.key
-                      ? 'bg-gray-900 text-white'
-                      : 'text-gray-500 hover:bg-gray-100'
-                  }`}
-                >
-                  {tab.label}
-                  <span className={`ml-1.5 ${activeType === tab.key ? 'text-gray-300' : 'text-gray-400'}`}>
-                    {loading ? '…' : tab.count}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-6 text-sm text-gray-500">
-            <span role="status">{data ? `共 ${data.total} 条结果` : '搜索中…'}</span>
-            <select aria-label="搜索排序" value={sort} onChange={e => navigate(query, { sort: e.target.value as SearchSort })} className="border border-gray-200 rounded-lg p-2 bg-white text-gray-700">
+      <View view="ui.search" state={{ searched, error, loading, kind: activeType, total: data?.total, counts: data?.counts }}
+        onAction={id => {
+          if (id === 'retry') navigate(query)
+          else if (searched) navigate(query, { type: id as SearchType })
+          else navigate(id)
+        }}
+        slots={{
+          search: <Search className="w-12 h-12 opacity-30" />,
+          sort: <select aria-label="搜索排序" value={sort} onChange={e => navigate(query, { sort: e.target.value as SearchSort })} className="border border-gray-200 rounded-lg p-2 bg-white text-gray-700">
               <option value="relevance">相关性优先</option>
               <option value="newest">最新优先</option>
-            </select>
-          </div>
-
-      </>}
+            </select>,
+        }} />
 
       {loading && (
         <div className="flex items-center justify-center py-12 gap-2 text-gray-400">
@@ -438,106 +405,11 @@ function SearchSession({ urlState }: { urlState: string }) {
             </div>
           )}
 
-          {/* 结果列表 */}
-          {results.length > 0 && (
-            <div className="space-y-3">
-              {results.map((r) => {
-                const meta = TYPE_META[r.type]
-                const Icon = meta.icon
-                return (
-                  <Link
-                    key={`${r.type}-${r.id}`}
-                    href={r.url}
-                    className="group block bg-white border border-gray-100 rounded-xl p-4 hover:border-gray-200 hover:shadow-sm transition-all"
-                  >
-                    <div className="flex items-start gap-4">
-                      {/* 缩略图 */}
-                      {r.image && (
-                        <div className="flex-shrink-0 w-12 h-12 md:w-16 md:h-16 rounded-lg overflow-hidden bg-gray-100">
-                          <Image
-                            src={r.image}
-                            alt={r.title}
-                            width={64}
-                            height={64}
-                            unoptimized
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                      )}
-
-                      {/* 内容 */}
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className={`flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest ${meta.color} ${meta.bg} border px-2 py-0.5 rounded-md`}>
-                            <Icon className="w-3 h-3" />
-                            {meta.label}
-                          </span>
-                          {r.meta && r.type === 'skill' && (
-                            <span className="text-[10px] text-gray-400">
-                              {CATEGORY_LABELS[r.meta] ?? r.meta}
-                            </span>
-                          )}
-                          {r.meta && r.type === 'post' && (
-                            <span className="text-[10px] text-gray-400">by {r.meta}</span>
-                          )}
-                        </div>
-                        <h3 className="text-sm font-bold text-gray-900 break-words group-hover:text-blue-600 transition-colors mb-1">
-                          <HighlightText text={r.title} keyword={highlightTerm} />
-                        </h3>
-                        {r.excerpt && (
-                          <p className="text-xs text-gray-500 break-words line-clamp-2">
-                            <HighlightText text={r.excerpt} keyword={highlightTerm} />
-                          </p>
-                        )}
-                        {r.tags && r.tags.length > 0 && (
-                          <div className="flex flex-wrap gap-1 mt-2">
-                            {r.tags.slice(0, 3).map(tag => (
-                              <span key={tag} className="text-[10px] text-gray-400 bg-gray-50 px-1.5 py-0.5 rounded">
-                                {tag}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </Link>
-                )
-              })}
-            </div>
-          )}
-          {(data.totalPages > 1 || page > 1) && (
-            <nav aria-label="搜索分页" className="flex items-center justify-center gap-3 mt-8 text-sm">
-              <button disabled={page <= 1} onClick={() => navigate(query, { page: page - 1 })} className="border rounded-lg px-3 py-2 disabled:opacity-40">上一页</button>
-              <span>第 {page} / {data.totalPages} 页</span>
-              <button disabled={page >= data.totalPages} onClick={() => navigate(query, { page: page + 1 })} className="border rounded-lg px-3 py-2 disabled:opacity-40">下一页</button>
-            </nav>
-          )}
+          <View view="ui.results" state={{ rows, page, totalPages: data.totalPages }} slots={slots}
+            onAction={next => navigate(query, { page: Number(next) })} />
         </>
       )}
 
-      {error && <div role="alert" className="py-12 text-center text-red-600">
-        <p>{error}</p>
-        <button onClick={() => navigate(query)} className="mt-3 text-sm underline">重新搜索</button>
-      </div>}
-
-      {/* 初始状态(未搜索) */}
-      {!searched && !loading && (
-        <div className="flex flex-col items-center py-20 gap-4 text-gray-400">
-          <Search className="w-12 h-12 opacity-30" />
-          <p className="text-sm">输入关键词开始搜索</p>
-          <div className="flex flex-wrap gap-2 justify-center max-w-md">
-            {['Next.js', 'AI Agent', 'TypeScript', '自动化', 'Rust'].map(s => (
-              <button
-                key={s}
-                onClick={() => handleSuggestionClick(s)}
-                className="text-xs text-gray-500 bg-gray-50 hover:bg-gray-100 px-3 py-1.5 rounded-full transition-colors"
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   )
 }

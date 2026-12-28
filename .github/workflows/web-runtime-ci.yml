@@ -20,6 +20,8 @@ jobs:
       - run: npm install --global npm@11.6.0
       - run: node --version && npm --version
       - run: npm ci
+      - name: Test Rust and verify shipped WebAssembly
+        run: npm run rust:check
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
