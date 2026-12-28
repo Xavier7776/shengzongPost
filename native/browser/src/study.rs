@@ -1,0 +1,421 @@
+use super::*;
+use wasm_bindgen_futures::{JsFuture, spawn_local};
+use web_sys::{
+    DomParser, FormData, Headers, HtmlFormElement, RequestInit, Response, SupportedType,
+};
+thread_local! {
+    static SAVING:Cell<bool>=const {Cell::new(false)};
+}
+fn state() -> Option<Value> {
+    serde_json::from_str(&find("#study-support")?.get_attribute("data-state")?).ok()
+}
+fn notice(msg: &str, error: bool) {
+    if let Some(el) = find("#study-status") {
+        el.set_class_name(if error {
+            "mt-3 text-sm font-medium text-red-800"
+        } else {
+            "mt-3 text-sm font-medium text-blue-800"
+        });
+        el.set_text_content(Some(msg));
+        let _ = el.set_attribute("role", if error { "alert" } else { "status" });
+    }
+}
+fn close_editor(reset: bool) {
+    if let (Some(support), Some(editor)) =
+        (find("#study-support"), find("[data-editor][data-open]"))
+    {
+        if reset && let Ok(Some(f)) = editor.query_selector("form") {
+            f.unchecked_into::<HtmlFormElement>().reset();
+            let _ = editor.remove_attribute("data-id");
+            let _ = editor.remove_attribute("data-dirty");
+        }
+        let _ = support.append_child(&editor);
+        let _ = editor.remove_attribute("data-open");
+    }
+    for b in elements(".tasks [aria-expanded=true]") {
+        let _ = b.set_attribute("aria-expanded", "false");
+    }
+}
+fn toggle(button: &Element, index: Option<usize>) -> Option<()> {
+    let editor = find(
+        &index
+            .map(|i| format!("#record-{i}"))
+            .unwrap_or_else(|| "#edit-day".into()),
+    )?;
+    let open = editor.has_attribute("data-open");
+    close_editor(false);
+    if open {
+        return None;
+    }
+    if index.is_some() {
+        button.closest("li").ok()??.append_child(&editor).ok()?;
+    } else {
+        let header = button.closest("header").ok()??;
+        header
+            .parent_element()?
+            .insert_before(&editor, header.next_sibling().as_ref())
+            .ok()?;
+    }
+    editor.set_attribute("data-open", "").ok()?;
+    button.set_attribute("aria-expanded", "true").ok()?;
+    if let Some(el) = editor
+        .query_selector("select[name=outcome],input[placeholder='使用日常预算']")
+        .ok()?
+    {
+        let _ = el.unchecked_into::<web_sys::HtmlElement>().focus();
+    }
+    Some(())
+}
+fn today() -> String {
+    let local = js_sys::Date::new(&JsValue::from_f64(js_sys::Date::now() + 28800000.));
+    format!(
+        "{:04}-{:02}-{:02}",
+        local.get_utc_full_year(),
+        local.get_utc_month() + 1,
+        local.get_utc_date()
+    )
+}
+fn save_plan(s: &mut Value, date: &str, msg: &str) {
+    if date != today() {
+        let _ = win().location().reload();
+        return;
+    }
+    save(s, "study-plan", &s["saved"], None, msg);
+}
+fn pause(s: &mut Value, date: &str) {
+    let paused = s["paused"] == true;
+    let mut items = Vec::new();
+    for t in s["tasks"].as_array().into_iter().flatten() {
+        if t["review"] == true || t["deferred"] == true {
+            continue;
+        }
+        let mut item = json!({"id":t["id"],"minutes":t["minutes"]});
+        if t["practice"] == true {
+            item["practice"] = true.into()
+        }
+        if t["id"] == "custom" {
+            item["title"] = t["title"].clone()
+        }
+        items.push(item)
+    }
+    let extra = &s["saved"]["snapshot"]["days"][date]["extra"];
+    if !extra.is_null()
+        && !items.iter().any(|t| t["id"] == "custom")
+        && !s["completed"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|r| r["title"] == extra["title"])
+    {
+        items.insert(
+            0,
+            json!({"id":"custom","minutes":extra["minutes"],"title":extra["title"]}),
+        )
+    }
+    let map = &mut s["saved"]["snapshot"]["pauses"];
+    if paused {
+        if let Some(m) = map.as_object_mut() {
+            m.remove(date);
+        }
+        save_plan(s, date, "已恢复今日计划，后续安排已更新。");
+    } else {
+        map[date] = items.into();
+        save_plan(s, date, "今日已暂停，未完成的任务已顺延。")
+    }
+}
+fn submit(e: Event) -> Option<()> {
+    e.prevent_default();
+    if SAVING.get() {
+        return None;
+    }
+    let f = target(&e)?.dyn_into::<HtmlFormElement>().ok()?;
+    let data = FormData::new_with_form(&f).ok()?;
+    let val = |k: &str| {
+        data.get(k)
+            .as_string()
+            .unwrap_or_default()
+            .trim()
+            .to_owned()
+    };
+    let number = |k: &str| val(k).parse::<u32>().ok();
+    let mut s = state()?;
+    let date = s["date"].as_str()?.to_owned();
+    if f.has_attribute("data-record") {
+        let parent = f.parent_element()?;
+        let id = parent.get_attribute("data-id").unwrap_or_else(|| {
+            let uid = format!(
+                "web:{}",
+                win().crypto().expect("secure context").random_uuid()
+            );
+            let _ = parent.set_attribute("data-id", &uid);
+            uid
+        });
+        let entry = json!({"id":id,"recordedAt":js_sys::Date::now() as u64,"date":val("date"),"track":val("track"),
+            "title":val("title"),"minutes":number("minutes"),"note":val("note"),"outcome":val("outcome"),"review":data.has("review")});
+        let final_id =
+            (entry["date"] == date && date == today() && s["tasks"].as_array()?.len() == 1)
+                .then_some(id);
+        save(
+            &s,
+            "study-records",
+            &json!({"type":"create","entry":entry}),
+            final_id,
+            "学习已记录，后续安排已更新。",
+        )
+    } else {
+        let title = val("extra-title");
+        let extra =
+            (!title.is_empty()).then(|| json!({"title":title,"minutes":number("extra-minutes")}));
+        s["saved"]["snapshot"]["days"][&date] = json!({"minutes":number("minutes"),"extra":extra,"focus":val("focus"),"mode":val("mode")});
+        save_plan(&mut s, &date, "已保存当天的安排，后续计划已更新。")
+    }
+    Some(())
+}
+fn save(s: &Value, route: &str, data: &Value, confirmed: Option<String>, message: &str) {
+    if SAVING.replace(true) {
+        return;
+    }
+    let owner = s["owner"].to_string();
+    let msg = message.to_owned();
+    let payload = data.to_string();
+    let path = format!("/api/admin/{route}");
+    for el in elements(".tasks fieldset:not(:disabled),.tasks button:not(:disabled)") {
+        let _ = el.set_attribute("data-saving", "");
+        let _ = el.set_attribute("disabled", "");
+    }
+    spawn_local(async move {
+        let result = async {
+            let init = RequestInit::new();
+            let headers = Headers::new()?;
+            headers.set("content-type", "application/json")?;
+            headers.set("x-study-owner", &owner)?;
+            init.set_headers(&headers);
+            init.set_method(if path.ends_with("plan") {
+                "PUT"
+            } else {
+                "POST"
+            });
+            init.set_body(&JsValue::from_str(&payload));
+            let response: Response = JsFuture::from(win().fetch_with_str_and_init(&path, &init))
+                .await?
+                .dyn_into()?;
+            if response.status() == 401 {
+                let _ = win().location().reload();
+                return Ok(());
+            }
+            if !response.ok() {
+                let error = JsFuture::from(response.json()?).await?;
+                let text = js_sys::Reflect::get(&error, &"error".into())?
+                    .as_string()
+                    .unwrap_or_else(|| "保存失败，请重试。".into());
+                notice(&text, true);
+                if response.status() == 409
+                    && let (Some(status), Ok(btn)) =
+                        (find("#study-status"), doc().create_element("button"))
+                {
+                    btn.set_text_content(Some("重新读取计划"));
+                    btn.set_class_name("ml-3 text-blue-700");
+                    btn.set_attribute("data-action", "reload")?;
+                    status.append_child(&btn)?;
+                }
+                return Ok(());
+            }
+            if refresh(&owner, confirmed, None).await.is_err() {
+                let _ = win().location().reload();
+                return Ok(());
+            }
+            notice(&msg, false);
+            if let Some(heading) = find("#day-plan-heading") {
+                let _ = heading.unchecked_into::<web_sys::HtmlElement>().focus();
+            }
+            Ok::<_, JsValue>(())
+        }
+        .await;
+        if result.is_err() {
+            notice("服务暂不可用，请重试。", true)
+        }
+        for el in elements("[data-saving]") {
+            let _ = el.remove_attribute("disabled");
+            let _ = el.remove_attribute("data-saving");
+        }
+        SAVING.set(false);
+    })
+}
+fn idle() -> bool {
+    !doc().hidden()
+        && !SAVING.get()
+        && find("[data-open], [data-dirty], #study-history[open], [data-confetti]").is_none()
+}
+fn sync() {
+    thread_local! {static READING:Cell<bool>=const {Cell::new(false)};}
+    if !idle() {
+        return;
+    }
+    let Some(previous) = find(".tasks") else {
+        return;
+    };
+    let Some(s) = state() else { return };
+    if READING.replace(true) {
+        return;
+    }
+    spawn_local(async move {
+        let owner = s["owner"].to_string();
+        if let Err(e) = refresh(&owner, None, Some(previous)).await {
+            if matches!(e.as_string().as_deref(), Some("owner" | "session")) {
+                let _ = win().location().reload();
+            }
+        }
+        READING.set(false)
+    });
+}
+async fn refresh(
+    owner: &str,
+    confirmed: Option<String>,
+    previous: Option<Element>,
+) -> Result<(), JsValue> {
+    let init = RequestInit::new();
+    let headers = Headers::new()?;
+    if let Some(id) = confirmed {
+        headers.set("x-study-confirmed", &id)?;
+    }
+    init.set_headers(&headers);
+    let response: Response = JsFuture::from(win().fetch_with_str_and_init("/study", &init))
+        .await?
+        .dyn_into()?;
+    if response.redirected() || response.status() == 401 {
+        return Err("session".into());
+    }
+    if !response.ok() {
+        return Err("unavailable".into());
+    }
+    let text = JsFuture::from(response.text()?)
+        .await?
+        .as_string()
+        .ok_or("html")?;
+    let page = DomParser::new()?.parse_from_string(&text, SupportedType::TextHtml)?;
+    let next = page.query_selector(".tasks")?.ok_or("tasks")?;
+    let serialized = next
+        .query_selector("#study-support")?
+        .and_then(|s| s.get_attribute("data-state"))
+        .ok_or("missing")?;
+    let updated: Value = serde_json::from_str(&serialized).map_err(|_| "state")?;
+    if updated["owner"].to_string() != owner {
+        return Err("owner".into());
+    }
+    if let Some(old) = previous
+        && (!idle() || find(".tasks") != Some(old) || state().as_ref() == Some(&updated))
+    {
+        return Ok(());
+    }
+    if let Some(dialog) = find("#study-history") {
+        dialog.remove()
+    }
+    let old = find(".tasks").ok_or("detached")?;
+    old.parent_node()
+        .ok_or("parent")?
+        .replace_child(&next, &old)?;
+    if let Some(fetti) = find("[data-confetti]") {
+        let clear = Closure::once_into_js(move || fetti.remove());
+        win().set_timeout_with_callback_and_timeout_and_arguments_0(clear.unchecked_ref(), 3500)?;
+    }
+    Ok(())
+}
+fn click(e: Event) -> Option<()> {
+    let b = target(&e)?.closest("[data-action]").ok()??;
+    let action = b.get_attribute("data-action")?;
+    if SAVING.get() {
+        return None;
+    }
+    let mut s = state()?;
+    let date = s["date"].as_str()?.to_owned();
+    match action.as_str() {
+        "history" => {
+            let dialog = find("#study-history")?
+                .dyn_into::<HtmlDialogElement>()
+                .ok()?;
+            find(".shell")?.append_child(&dialog).ok()?;
+            dialog.show_modal().ok()?;
+        }
+        "close-history" => find("#study-history")?
+            .dyn_into::<HtmlDialogElement>()
+            .ok()?
+            .close(),
+        "edit" => {
+            toggle(&b, None);
+        }
+        "cancel" => {
+            let old = find(".tasks [aria-expanded=true]");
+            close_editor(true);
+            if let Some(btn) = old {
+                let _ = btn.unchecked_into::<web_sys::HtmlElement>().focus();
+            }
+        }
+        "pause" => pause(&mut s, &date),
+        "reset-day" => {
+            s["saved"]["snapshot"]["days"]
+                .as_object_mut()?
+                .remove(&date);
+            save_plan(&mut s, &date, "已恢复当天的日常安排。")
+        }
+        "reload" => {
+            let _ = win().location().reload();
+        }
+        a if a.starts_with("record/") => {
+            toggle(&b, Some(a[7..].parse().ok()?));
+        }
+        "home" => {}
+        "notes" => go("/notes"),
+        "bank" | "practice" => go("/study/questions"),
+        a if a.starts_with("practice/") => go("/study/questions?mode=practice"),
+        _ => {}
+    }
+    Some(())
+}
+pub fn init() -> Result<(), JsValue> {
+    listen(&doc(), "visibilitychange", |_| sync())?;
+    listen(&win(), "online", |_| sync())?;
+    let timer = Closure::wrap(Box::new(sync) as Box<dyn FnMut()>);
+    win().set_interval_with_callback_and_timeout_and_arguments_0(
+        timer.as_ref().unchecked_ref(),
+        60000,
+    )?;
+    timer.forget();
+    listen(&doc(), "submit", |e| {
+        submit(e);
+    })?;
+    listen(&doc(), "click", |e| {
+        click(e);
+    })?;
+    listen(&doc(), "input", |e| {
+        if let Some(editor) = find("[data-open]") {
+            let _ = editor.set_attribute("data-dirty", "");
+        }
+        if !target(&e).is_some_and(|t| t.id() == "history-search") {
+            return;
+        }
+        let q = input("#history-search")
+            .unwrap()
+            .value()
+            .trim()
+            .to_lowercase();
+        let mut found = false;
+        for el in elements(".history section") {
+            let visible = el
+                .text_content()
+                .unwrap_or_default()
+                .to_lowercase()
+                .contains(&q);
+            found |= visible;
+            let _ = el.toggle_attribute_with_force("hidden", !visible);
+        }
+        caption(
+            "#no-results",
+            if q.is_empty() {
+                "暂无历史记录。"
+            } else {
+                "没有匹配的记录。"
+            },
+        );
+        show("#no-results", !found)
+    })
+}

@@ -13,7 +13,7 @@ pub async fn article(
         |key| {
             if key == "actions" {
                 html! {
-                    button type="button" class="reader-bookmark" data-action="bookmark" aria-label="收藏文章" title="收藏文章"{(icon("bookmark","w-5 h-5"))}
+                    button type="button" class="reader-bookmark" data-action="bookmark" data-slug=(slug) aria-label="收藏文章" title="收藏文章"{(icon("bookmark","w-5 h-5"))}
                 }
             } else {
                 settings()

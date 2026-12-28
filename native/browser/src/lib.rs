@@ -1,10 +1,12 @@
 //! Single page-level event delegation. No React hydration or JavaScript application state.
+mod account;
 mod discover;
 mod documents;
 mod gallery;
 mod reader;
 mod search;
 mod slides;
+mod study;
 
 use serde_json::{Value, json};
 use std::cell::Cell;
@@ -217,7 +219,7 @@ fn click(e: Event) {
             }
         }
         "top" => win().scroll_to_with_x_and_y(0., 0.),
-        "bookmark" => go("/login"),
+        "bookmark" => account::bookmark(button, true),
         a if a.starts_with("reader-") => reader::apply(a),
         _ if button.closest("#slides").ok().flatten().is_some() => slides::act(&action),
         _ if button.closest("#search").ok().flatten().is_some() => search::action(&action, &button),
@@ -293,6 +295,9 @@ fn key(e: Event) {
 }
 #[wasm_bindgen(start)]
 pub fn start() -> Result<(), JsValue> {
+    if find("#study-support").is_some() {
+        return study::init();
+    }
     listen(&doc(), "click", click)?;
     listen(&doc(), "keydown", key)?;
     if let Some(d) = drawer() {
@@ -327,6 +332,7 @@ pub fn start() -> Result<(), JsValue> {
         slides::init()?
     }
     article_history();
+    account::init()?;
     reader::init()?;
     documents::init()?;
     discover::init()?;

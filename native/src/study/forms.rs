@@ -1,0 +1,89 @@
+use super::*;
+
+const FOCUS: &str = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600";
+const LABEL: &str = "grid min-w-0 gap-1.5 text-sm font-medium text-slate-700";
+fn control() -> String {
+    format!(
+        "min-h-12 w-full min-w-0 rounded-lg border border-slate-500 bg-white px-3 py-2 text-base text-slate-900 placeholder:text-slate-500 hover:border-slate-600 {FOCUS}"
+    )
+}
+pub fn button(primary: bool) -> String {
+    let color = if primary {
+        "bg-blue-600 text-white enabled:hover:bg-blue-700"
+    } else {
+        "border border-slate-300 bg-white text-slate-700 enabled:hover:border-blue-400 enabled:hover:text-blue-700"
+    };
+    format!(
+        "inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 {FOCUS} {color}"
+    )
+}
+fn options(items: &[(&str, &str)], current: &str) -> Markup {
+    html! {@for (key,title) in items{option value=(key) selected[*key==current]{(title)}}}
+}
+fn cancel() -> Markup {
+    html! {button type="button" class=(button(false)) data-action="cancel"{"取消"}}
+}
+pub fn record(i: usize, t: &Value, date: &str) -> Markup {
+    let track = field(t, "track");
+    html! {div id=(format!("record-{i}")) class="col-span-full [&>form]:mt-1" data-editor{
+        form method="post" data-record=(i) class="mt-7 rounded-xl border border-slate-200 bg-white p-4 sm:p-6" aria-label="新增记录"{
+            h2 class="mb-5 text-xl font-bold tracking-tight"{"新增记录"}
+            fieldset class="min-w-0 space-y-4"{
+                label class=(LABEL){"学习内容（必填）" input name="title" required maxlength="160" value=(field(t,"title")) class=(control());}
+                div class="grid min-w-0 gap-4 min-[390px]:grid-cols-2 md:grid-cols-4"{
+                    label class=(LABEL){"日期" input name="date" type="date" required min="1000-01-01" max="9999-12-31" class=(control()) value=(date);}
+                    label class=(LABEL){"方向" select name="track" class=(control()){(options(&TRACKS,if track=="balanced"{"other"}else{track}))}}
+                    label class=(LABEL){"用时（分钟）" input name="minutes" type="number" required min="1" max="600" value=(t["minutes"].as_i64().unwrap_or(30).min(600)) class=(control());}
+                    label class=(LABEL){"学习结果" select name="outcome" required class=(control()){option value="" disabled selected{"选择结果"} (options(&OUTCOMES,""))}}
+                }
+                label class=(LABEL){"笔记（选填）" textarea name="note" rows="3" maxlength="4000" class=(control()){}}
+                div class="flex flex-wrap items-center justify-between gap-3"{
+                    label class="inline-flex min-h-12 cursor-pointer items-center gap-2 text-sm font-medium"{
+                        input name="review" type="checkbox" class="h-4 w-4 accent-blue-700" checked[t["review"]==true||t["practice"]==true]; "这次是复习"
+                    }
+                    div class="flex flex-wrap gap-2"{(cancel()) button type="submit" class=(button(true)){"保存记录"}}
+                }
+            }
+        }
+    }}
+}
+pub fn edit(day: &Value) -> Markup {
+    html! {div id="edit-day" data-editor class="border-t border-slate-200"{
+        form aria-label="调整当日计划" method="post" class="px-4 py-5 sm:px-6"{
+            fieldset class="min-w-0"{
+                div class="grid gap-3 sm:grid-cols-3"{
+                    label class=(LABEL){"可用时间（分钟）" input name="minutes" type="number" min="0" max="1440" placeholder="使用日常预算" class=(control()) value=[day["minutes"].as_i64()];}
+                    label class=(LABEL){"学习模式" select name="mode" class=(control()){(options(&[("normal","标准"),("busy","忙碌（最多 30 分钟）"),("rest","休息")],field(day,"mode")))}}
+                    label class=(LABEL){"优先方向" select name="focus" class=(control()){
+                        option value="balanced"{"按原计划"} (options(&TRACKS[..5],field(day,"focus")))
+                    }}
+                }
+                div class="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]"{
+                    label class=(LABEL){"自定义任务（选填）" input name="extra-title" maxlength="120" placeholder="例如阅读 STM32 GPIO 手册" value=(field(&day["extra"],"title")) class=(control());}
+                    label class=(LABEL){"任务时长（分钟）" input name="extra-minutes" type="number" min="1" max="1440" value=(day["extra"]["minutes"].as_i64().unwrap_or(20)) class=(control());}
+                }
+                div class="mt-4 flex flex-wrap items-center gap-2"{
+                    button type="submit" class=(button(true)){"保存这一天"} (cancel()) button type="button" class=(button(false)) data-action="reset-day"{"恢复日常安排"}
+                }
+            }
+        }
+    }}
+}
+pub fn history(records: &Value) -> Markup {
+    html! {dialog class="dialog" id="study-history" aria-label="历史记录"{
+        header{h2{"历史记录"}button aria-label="关闭" data-action="close-history"{(icon("x","size-5"))}}
+        div class="history"{
+            input id="history-search" type="search" aria-label="查找历史记录" placeholder="按日期或关键词查找";
+            p id="no-results" hidden[!rows(records).is_empty()]{"暂无历史记录。"}
+            @for row in rows(records){
+                section{h3{(field(row,"date"))}
+                    div class="log"{(icon("circle-check","")) div{
+                        b{(field(row,"title"))}
+                        small{(row["minutes"].as_i64().unwrap_or(0))" 分钟 · "(label(&OUTCOMES,field(row,"outcome")))}
+                        @if !field(row,"note").is_empty(){p{(field(row,"note"))}}
+                    }}
+                }
+            }
+        }
+    }}
+}

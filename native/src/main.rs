@@ -1,8 +1,12 @@
+mod account;
 mod data;
 mod layout;
 mod likes;
 mod pages;
 mod routes;
+mod session;
+mod study;
+mod workspace;
 
 use axum::{
     Json, Router,
@@ -73,6 +77,7 @@ fn asset_version(root: &Path) -> std::io::Result<String> {
         "work.css",
         "print.css",
         "skill.css",
+        "desk.css",
     ] {
         let data = std::fs::read(root.join("dist").join(name))?;
         hash.update(data.len().to_be_bytes());
@@ -116,6 +121,50 @@ fn app(pool: PgPool, root: &Path) -> Router {
         .route("/skills/{slug}", get(pages::skill))
         .route("/api/trending", get(routes::trending))
         .route("/search", get(pages::search))
+        .route(
+            "/api/auth/register",
+            axum::routing::post(session::identity::register),
+        )
+        .route("/api/auth/verify", get(session::identity::verify))
+        .route(
+            "/api/user/forgot-password",
+            axum::routing::post(session::identity::password).patch(session::identity::password),
+        )
+        .route(
+            "/api/user/password",
+            axum::routing::post(session::identity::password).patch(session::identity::password),
+        )
+        .route("/account-menu", get(session::pages::menu))
+        .route("/login", get(session::pages::login))
+        .route("/register", get(session::pages::register))
+        .route("/verify", get(session::pages::verify))
+        .route("/admin/login", get(session::github::login))
+        .route(
+            "/api/auth/signin/github",
+            axum::routing::post(session::github::start),
+        )
+        .route("/api/auth/callback/github", get(session::github::callback))
+        .route("/api/auth/session", get(session::session))
+        .route("/api/auth/signout", axum::routing::post(session::logout))
+        .route(
+            "/api/auth/callback/credentials",
+            axum::routing::post(session::credentials),
+        )
+        .route("/study", get(study::page))
+        .merge(workspace::routes())
+        .merge(account::routes())
+        .route(
+            "/admin/study-records",
+            get(|| async { Redirect::temporary("/study") }),
+        )
+        .route(
+            "/study/notes",
+            get(|| async { Redirect::temporary("/notes") }),
+        )
+        .route(
+            "/admin/questions",
+            get(|| async { Redirect::temporary("/study/questions") }),
+        )
         .route("/api/search", get(routes::search))
         .route(
             "/api/public",
@@ -148,7 +197,7 @@ fn app(pool: PgPool, root: &Path) -> Router {
             let headers=r.headers_mut();
             headers.insert(header::X_CONTENT_TYPE_OPTIONS,HeaderValue::from_static("nosniff"));
             headers.insert(header::REFERRER_POLICY,HeaderValue::from_static("strict-origin-when-cross-origin"));
-            headers.insert(header::CONTENT_SECURITY_POLICY,HeaderValue::from_static("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; form-action 'self'"));
+            headers.entry(header::CONTENT_SECURITY_POLICY).or_insert(HeaderValue::from_static("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; form-action 'self'"));
             headers.entry(header::CACHE_CONTROL).or_insert(HeaderValue::from_static("no-store"));
             r
         }))
@@ -194,7 +243,9 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let addr = env::var("MINDSTACK_BIND").unwrap_or_else(|_| "127.0.0.1:3898".into());
     let listener = tokio::net::TcpListener::bind(&addr).await?;
     println!("MindStack http://{}", listener.local_addr()?);
-    let service = app(pool, &root).layer(axum::Extension(likes::Writer::from_env().await?));
+    let service = app(pool, &root)
+        .layer(axum::Extension(session::Auth::from_env().await?))
+        .layer(axum::Extension(likes::Writer::from_env().await?));
     axum::serve(
         listener,
         service.into_make_service_with_connect_info::<std::net::SocketAddr>(),

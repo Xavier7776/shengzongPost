@@ -9,8 +9,11 @@ members=["browser"]
 resolver="3"
 
 [dependencies]
-mindstack={path="../rust",features=["server","web","panels"]}
+mindstack={path="../rust",features=["server","web","panels","planner"]}
 axum="0.8"
+ring="0.17"
+base64="0.22"
+bcrypt="0.17"
 tokio={version="1",features=["macros","rt-multi-thread","net","signal","time"]}
 tower-http={version="0.6",features=["fs","compression-gzip","trace"]}
 serde_json="1"

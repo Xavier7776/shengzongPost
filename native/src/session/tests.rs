@@ -1,0 +1,343 @@
+use super::*;
+use axum::{
+    body::{Body, to_bytes},
+    http::Request,
+};
+use tower::ServiceExt;
+const ORIGIN: &str = "https://native.example.invalid";
+const RECORDS: &str = "/api/admin/study-records";
+const PLAN: &str = "/api/admin/study-plan";
+const SYNC: &str = "/api/admin/study-sync";
+const MOBILE: &str = "/api/study-sync";
+fn config(db: PgPool) -> Config {
+    Config {
+        db,
+        origin: ORIGIN.into(),
+        secret: "isolated-fixture-for-session-tests".into(),
+        throttle: B64.encode(random::<32>().ok().unwrap()),
+    }
+}
+#[tokio::test]
+async fn cookie_validation() {
+    let c = config(
+        PgPoolOptions::new()
+            .connect_lazy("postgres://localhost:1/unused")
+            .unwrap(),
+    );
+    let now = Utc::now().timestamp();
+    let data = json!({"exp":now+60,"dbId":"1"});
+    let token = c.encode(&data).ok().unwrap();
+    assert_eq!(c.decode(&token), Some(data));
+    assert!(c.decode(&(token + "x")).is_none());
+    for v in [
+        json!({}),
+        json!({"exp":now-1}),
+        json!({"exp":now+60,"nbf":now+10}),
+    ] {
+        assert!(c.decode(&c.encode(&v).ok().unwrap()).is_none())
+    }
+    let mut headers = HeaderMap::new();
+    headers.insert(header::COOKIE, HeaderValue::from_static("a=1; a=2"));
+    assert_eq!(cookie(&headers, "a"), None);
+    assert!(c.guard(&headers).is_err());
+}
+struct Client {
+    site: Router,
+    token: String,
+}
+impl Client {
+    async fn request(&self, method: &str, path: &str, payload: Value, status: u16) -> String {
+        let mut builder = Request::builder().method(method).uri(path);
+        if path == MOBILE {
+            if !self.token.is_empty() {
+                builder = builder.header(header::AUTHORIZATION, format!("Bearer {}", self.token))
+            }
+        } else {
+            builder = builder
+                .header(header::COOKIE, &self.token)
+                .header(header::ORIGIN, ORIGIN)
+        }
+        let reply = self
+            .site
+            .clone()
+            .oneshot(builder.body(Body::from(payload.to_string())).unwrap())
+            .await
+            .unwrap();
+        assert!(
+            reply.headers()[header::CACHE_CONTROL]
+                .to_str()
+                .unwrap()
+                .contains("no-store")
+        );
+        let actual = reply.status();
+        let text = String::from_utf8(
+            to_bytes(reply.into_body(), 2 * 1024 * 1024)
+                .await
+                .unwrap()
+                .to_vec(),
+        )
+        .unwrap();
+        assert_eq!(
+            actual,
+            status,
+            "{method} {path} {}",
+            text.chars().take(100).collect::<String>()
+        );
+        text
+    }
+    async fn post(&self, path: &str, data: Value, status: u16) -> Value {
+        serde_json::from_str(&self.request("POST", path, data, status).await).unwrap()
+    }
+}
+#[tokio::test]
+#[ignore = "isolated PostgreSQL fixture only"]
+async fn accounts_records_workbook_and_devices() {
+    let db = PgPool::connect(&env::var("MINDSTACK_TEST_DATABASE_URL").unwrap())
+        .await
+        .unwrap();
+    let c = Arc::new(config(db.clone()));
+    let site = app(db.clone(), Path::new(env!("CARGO_MANIFEST_DIR")))
+        .layer(Extension(Auth(Some(c.clone()))))
+        .layer(Extension(ConnectInfo(
+            "127.0.0.1:5200".parse::<SocketAddr>().unwrap(),
+        )));
+    let client = |id: i32| {
+        Client{site:site.clone(),token:format!("{}={}",c.name(),c.encode(&json!({"dbId":id.to_string(),"role":"admin",
+        "exp":Utc::now().timestamp()+120,"email":format!("qa{id}@example.invalid"),"passwordStamp":c.stamp(id,"fixture")})).ok().unwrap())}
+    };
+    for id in [901, 902] {
+        sqlx::query("INSERT INTO users(id,name,email,password,role) VALUES($1,'fixture',$2,'fixture','admin')")
+            .bind(id).bind(format!("qa{id}@example.invalid")).execute(&db).await.unwrap();
+    }
+    let a = client(901);
+    let b = client(902);
+    account_actions(&a, &b, &db).await;
+    let guest = Client {
+        site: site.clone(),
+        token: String::new(),
+    };
+    guest.request("GET", "/study", Value::Null, 307).await;
+    guest
+        .request("GET", "/admin/login?from=study", Value::Null, 200)
+        .await;
+    guest
+        .request(
+            "GET",
+            "/api/auth/callback/github?code=fixture&state=wrong",
+            Value::Null,
+            401,
+        )
+        .await;
+    guest
+        .request("GET", "/api/auth/verify?token=bad", Value::Null, 307)
+        .await;
+    guest
+        .post(
+            "/api/auth/register",
+            json!({"email":"bad","name":"fixture","password":"a"}),
+            400,
+        )
+        .await;
+    guest
+        .post(
+            "/api/user/forgot-password",
+            json!({"email":"missing-fixture@example.invalid"}),
+            200,
+        )
+        .await;
+    let token = "a".repeat(64);
+    sqlx::query(
+        "UPDATE users SET verify_token=$1,token_expires=now()+interval '1 hour' WHERE id=902",
+    )
+    .bind(identity::token_hash(&c, &token))
+    .execute(&db)
+    .await
+    .unwrap();
+    guest
+        .request(
+            "GET",
+            &format!("/api/auth/verify?token={token}"),
+            Value::Null,
+            307,
+        )
+        .await;
+    assert!(
+        sqlx::query_scalar::<_, bool>(
+            "SELECT verified AND verify_token IS NULL FROM users WHERE id=902"
+        )
+        .fetch_one(&db)
+        .await
+        .unwrap()
+    );
+    guest.request("GET", RECORDS, Value::Null, 401).await;
+    let html = a.request("GET", "/study", Value::Null, 200).await;
+    assert!(
+        html.contains("data-study-banner")
+            && html.contains("data-upcoming")
+            && !html.contains("data-confetti")
+    );
+    let entry = json!({"id":"web:original","title":"私人学习","minutes":30,"outcome":"independent","date":"2026-12-20","note":"<script>private</script>","track":"other","review":false,"recordedAt":40});
+    a.post(
+        RECORDS,
+        json!({"type":"create","actor":902,"entry":entry}),
+        200,
+    )
+    .await;
+    let read = a.request("GET", RECORDS, Value::Null, 200).await;
+    assert!(read.contains("私人学习"));
+    assert!(
+        !b.request("GET", RECORDS, Value::Null, 200)
+            .await
+            .contains("私人学习")
+    );
+    let patch = json!({"type":"update","id":"web:original","revision":1,"entry":entry});
+    b.post(RECORDS, patch.clone(), 409).await;
+    a.post(RECORDS, patch.clone(), 200).await;
+    a.post(RECORDS, patch, 409).await;
+    a.post(
+        RECORDS,
+        json!({"type":"delete","id":"web:original","revision":2}),
+        200,
+    )
+    .await;
+    let plan = json!({"snapshot":{"startDate":"2026-12-20","weekdayMinutes":90,"weekendMinutes":150,"sundayRest":false,"days":{}},"revision":0});
+    a.request("PUT", PLAN, plan.clone(), 200).await;
+    a.request("PUT", PLAN, plan, 409).await;
+    let sheet = json!({"snapshot":{"id":"sheet","name":"book","sheetOrder":["tab"],"sheets":{"tab":{"id":"tab","columnCount":2,"rowCount":3}}},"revision":0});
+    let path = "/api/research/workbook";
+    a.request("PUT", path, sheet.clone(), 200).await;
+    a.request("PUT", path, sheet, 409).await;
+    assert!(
+        b.request("GET", path, Value::Null, 200)
+            .await
+            .contains("null")
+    );
+    let code = a.post(SYNC, json!({"action":"pair"}), 200).await;
+    let claim = json!({"action":"pair","code":code["code"],"name":"测试手机"});
+    let token = guest.post(MOBILE, claim.clone(), 200).await;
+    guest.post(MOBILE, claim, 401).await;
+    let phone = Client {
+        site: site.clone(),
+        token: field(&token, "token").into(),
+    };
+    let batch = json!({"action":"records","records":[{"unitId":"java-1-read","id":"mobile","timestamp":95,"date":"2026-12-20","outcome":"INDEPENDENT","minutes":30,"note":"","review":false}]});
+    assert_eq!(phone.post(MOBILE, batch.clone(), 200).await["inserted"], 1);
+    assert_eq!(phone.post(MOBILE, batch.clone(), 200).await["inserted"], 0);
+    a.post(
+        RECORDS,
+        json!({"type":"delete","id":"android:mobile","revision":1}),
+        200,
+    )
+    .await;
+    assert_eq!(phone.post(MOBILE, batch.clone(), 200).await["inserted"], 0);
+    assert!(
+        a.request("GET", SYNC, Value::Null, 200)
+            .await
+            .contains("测试手机")
+    );
+    a.post(SYNC, json!({"action":"revoke"}), 200).await;
+    phone.post(MOBILE, batch, 401).await;
+    sqlx::query("UPDATE users SET role='user' WHERE id=901")
+        .execute(&db)
+        .await
+        .unwrap();
+    a.request("GET", RECORDS, Value::Null, 401).await;
+    a.request("GET", path, Value::Null, 200).await;
+    sqlx::query(
+        "UPDATE users SET verify_token=$1,token_expires=now()+interval '5 minutes' WHERE id=901",
+    )
+    .bind(identity::token_hash(&c, "123456"))
+    .execute(&db)
+    .await
+    .unwrap();
+    let update =
+        json!({"email":"qa901@example.invalid","code":"123456","newPassword":"fixture-password"});
+    guest
+        .request("PATCH", "/api/user/forgot-password", update.clone(), 200)
+        .await;
+    guest
+        .request("PATCH", "/api/user/forgot-password", update, 400)
+        .await;
+    a.request("GET", path, Value::Null, 401).await;
+    sqlx::query("DELETE FROM users WHERE id IN(901,902)")
+        .execute(&db)
+        .await
+        .unwrap();
+}
+
+async fn account_actions(a: &Client, b: &Client, pool: &PgPool) {
+    let id:String=sqlx::query_scalar("INSERT INTO notifications(user_id,title,content) VALUES(901,'测试通知','内容') RETURNING id::text").fetch_one(pool).await.unwrap();
+    assert!(
+        a.request("GET", "/notifications", Value::Null, 200)
+            .await
+            .contains("测试通知")
+    );
+    assert!(
+        !b.request("GET", "/notifications", Value::Null, 200)
+            .await
+            .contains("测试通知")
+    );
+    let read = json!({"notification_id":id});
+    assert_eq!(
+        b.post("/api/notifications", read.clone(), 200).await["updated"],
+        false
+    );
+    assert_eq!(
+        a.post("/api/notifications", read, 200).await["updated"],
+        true
+    );
+    a.post("/api/notifications/read-all", json!({}), 200).await;
+    assert!(
+        a.request("GET", "/api/notifications/unread-count", Value::Null, 200)
+            .await
+            .contains("\"count\":0")
+    );
+    let mark = "/api/bookmarks";
+    a.post(mark, json!({"slug":"ci-draft"}), 404).await;
+    for expected in [true, false, true] {
+        assert_eq!(
+            a.post(mark, json!({"slug":"ci-public"}), 200).await["bookmarked"],
+            expected
+        );
+    }
+    let likes = "/api/reactions";
+    assert_eq!(
+        a.post(likes, json!({"slug":"ci-public","type":"like"}), 200)
+            .await["likes"],
+        1
+    );
+    assert!(
+        a.request("GET", "/api/user/liked-posts?userId=901", Value::Null, 200)
+            .await
+            .contains("ci-public")
+    );
+    assert_eq!(
+        a.post(likes, json!({"slug":"ci-public","type":"dislike"}), 200)
+            .await["userReaction"],
+        "dislike"
+    );
+    let points = a.request("GET", "/api/points", Value::Null, 200).await;
+    let value: Value = serde_json::from_str(&points).unwrap();
+    assert_eq!(value["points"], 0);
+    assert_eq!(rows(&value["history"]).len(), 4);
+    assert_eq!(
+        a.post("/api/follows", json!({"targetId":902}), 200).await["isFollowing"],
+        true
+    );
+    assert_eq!(
+        b.post("/api/follows", json!({"targetId":901}), 200).await["isMutual"],
+        true
+    );
+    for path in [
+        "/api/notifications?page=1",
+        "/api/bookmarks",
+        "/api/bookmarks?slug=ci-public",
+        "/api/follows?userId=901&list=following",
+        "/api/follows?userId=901&list=followers",
+        "/api/user/posts?userId=1",
+        "/api/reactions?slug=ci-public",
+        "/api/research/points",
+    ] {
+        a.request("GET", path, Value::Null, 200).await;
+    }
+}
