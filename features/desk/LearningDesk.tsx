@@ -1,6 +1,6 @@
 'use client'
 import { View as RustView } from '@/shared/rust/View'
-import IntentLink from '@/components/ui/IntentLink'
+import { web } from '@/shared/rust/web'
 import { useBank, useNotes, usePrepare } from './useDeskData'
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { ArrowLeft, CalendarDays, History as HistoryIcon, Mountain, NotebookText, PencilLine } from 'lucide-react'
@@ -74,16 +74,17 @@ export default function LearningDesk({owner,bank:initial,start,today,tasks,recor
       }).catch(()=>{ /* Retry on the next sync. */ })
     return ()=>c.abort()
   },[links,owner,bank,questions,update])
-  function navigate(next:Target) {
+  function navigate(next:Target, from?:View) {
     openHistory(false)
     show(next)
-    if(bankViews.includes(next.view))remember(next.view)
+    const route=web<{url:string;bank:boolean;refresh:boolean}>('desk.navigate',{next:next.view,current:from})
+    if(route.bank)remember(next.view)
     visit(prev=>prev.includes(next.view)?prev:[...prev,next.view])
+    return route
   }
   const go:Go=(view,data)=>{
-    navigate({view,...data})
-    if(view!=='home' && target.view!==view)void refresh()
-    const url=view==='home'?'/study':'/study?view='+view
+    const {url,refresh:reload}=navigate({view,...data},target.view)
+    if(reload)void refresh()
     if(location.pathname+location.search+location.hash!==url)history.pushState(null,'',url)
     if(window.scrollY)window.scrollTo({top:0,behavior:'instant'})
   }
@@ -100,48 +101,42 @@ export default function LearningDesk({owner,bank:initial,start,today,tasks,recor
     今日已刷 <strong>{stats?.count??'–'}</strong> 道，答对 <strong>{stats?.correct??'–'}</strong> 道
     {pending>0 && <small>{pending} 条待同步</small>}
   </span>
-  return <div className={s.shell}>
-    <header className={s.bar}>
-      <div className={s.brand}><Mountain/><span>知屿</span></div>
-      <RustView view="ui.learning" state={{current:view,last:lastBank}} slots={icons}
-        onPrepare={id=>prepareView(parseView(id))} onAction={id=>go(parseView(id))}/>
-      <div className={s.utilities}>
-        <button aria-label="历史记录" title="历史记录" onClick={()=>openHistory(true)}><HistoryIcon/><span>历史记录</span></button>
-        <IntentLink href="/" aria-label="返回博客" title="返回博客"><ArrowLeft/><span>返回博客</span></IntentLink>
-      </div>
-    </header>
-    <main className={s.content} data-view={view}>
-      {failed && <p role="alert">关联和刷题统计暂未同步，联网后将自动重试。<button onClick={()=>void refresh()}>重试</button></p>}
-      {error && view!=='home' && <p role="alert">笔记读取失败 · {error} <button onClick={retry}>重试</button></p>}
-      <div className={s.tasks} hidden={view!=='home'}>{tasks(t=>{assign(t);go('bank',{task:true})})}</div>
-      {(seen.includes('notes') || (prepared && Notes!==LazyNotes)) && <div className={s.notesFrame} hidden={!notesActive}>
-        <Suspense fallback={<p role="status">正在打开笔记…</p>}>
+  return <RustView view="ui.desk"
+    state={{classes:s,current:view,seen,prepared,failed,error,stale,ready:bank,
+      notesReady:Notes!==LazyNotes,bankReady:Bank!==LazyBank}}
+    onAction={action=>{
+      if(action==='history')openHistory(true)
+      if(action==='refresh')void refresh()
+      if(action==='retry')retry()
+      if(action==='reload')location.reload()
+    }}
+    slots={{
+      logo:<Mountain/>,historyIcon:<HistoryIcon/>,back:<ArrowLeft/>,
+      navigation:<RustView view="ui.learning" state={{current:view,last:lastBank}} slots={icons}
+        onPrepare={id=>prepareView(parseView(id))} onAction={id=>go(parseView(id))}/>,
+      tasks:tasks(t=>{assign(t);go('bank',{task:true})}),
+      notebook:<Suspense fallback={<p role="status">正在打开笔记…</p>}>
           {session?<WorkspaceDialogs><Notes {...session} desk={{target,active:notesActive&&!convert&&!historyOpen,go,
             setEntries,add:(note,text,index)=>draft({note,text,index}),linked:id=>questions.filter(q=>links[q.id]===id)}}/></WorkspaceDialogs>
             :!error && <p role="status">正在打开笔记…</p>}
-        </Suspense>
-      </div>}
-      {bank && (seen.some(v=>bankViews.includes(v)) || (prepared && Bank!==LazyBank)) && <div hidden={!bankActive}>
-        <Suspense fallback={<p role="status">正在打开题库…</p>}>
+        </Suspense>,
+      questions:<Suspense fallback={<p role="status">正在打开题库…</p>}>
           <Bank initial={questions} owner={owner} startPractice={false} update={update}
             desk={{active:bankActive&&!pair&&!historyOpen,target,go,task,summary,clearTask:()=>assign(undefined),grade,link,
               linked:id=>links[id]?{id:links[id],title:entries?.find(n=>n.id===links[id])?.title}:undefined}}/>
-        </Suspense>
-      </div>}
-      {bank===undefined && bankActive && <p role="status">正在打开题库…</p>}
-      {stale && bank && bankActive && <p role="status">正在使用本地题库，暂未同步。</p>}
-      {bank===false && bankActive && <p role="alert">题库暂时不可用。<button onClick={()=>location.reload()}>重新加载</button></p>}
-    </main>
-    {historyOpen && <History owner={owner} records={records} entries={entries} questions={bank?questions:null} view={view}
-      notesError={error} close={()=>openHistory(false)} go={go}/>}
-    {pair && <Dialog title="关联笔记" close={()=>link(undefined)}>
-      <LinkNote entries={entries} item={pair} current={links[pair.id]} select={async id=>{
-        await associate(pair.id,id)
-        link(undefined)
-      }}/>
-    </Dialog>}
-    {convert && <NewQuestion source={convert} owner={owner} enabled={!!bank} close={()=>draft(undefined)} saved={row=>{
-      update(prev=>[row,...prev]);void refresh();draft(undefined);go('bank',{id:row.id})
-    }}/>}
-  </div>
+        </Suspense>,
+      dialogs:<>
+        {historyOpen && <History owner={owner} records={records} entries={entries} questions={bank?questions:null} view={view}
+          notesError={error} close={()=>openHistory(false)} go={go}/>}
+        {pair && <Dialog title="关联笔记" close={()=>link(undefined)}>
+          <LinkNote entries={entries} item={pair} current={links[pair.id]} select={async id=>{
+            await associate(pair.id,id)
+            link(undefined)
+          }}/>
+        </Dialog>}
+        {convert && <NewQuestion source={convert} owner={owner} enabled={!!bank} close={()=>draft(undefined)} saved={row=>{
+          update(prev=>[row,...prev]);void refresh();draft(undefined);go('bank',{id:row.id})
+        }}/>}
+      </>,
+    }}/>
 }

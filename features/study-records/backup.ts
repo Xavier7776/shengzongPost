@@ -1,38 +1,14 @@
-import { isObject, parseIdentifiedEntry, webBackupFormat, type EntryWithId, type Outcome, type Track } from './model'
+import { planner } from '@/shared/rust/planner'
+import { isObject, parseIdentifiedEntry, webBackupFormat, type EntryWithId } from './model'
 import { studyPilotTitles } from './study-pilot-titles'
 
-const androidOutcomes: Readonly<Partial<Record<string, Outcome>>> = {
-  INDEPENDENT: 'independent', HINTED: 'hinted', AGAIN: 'again',
-}
-
-const stages: Readonly<Partial<Record<string, string>>> = {
-  read: '理解', lab: '验证', recall: '复述',
-}
-
 export function parseAndroidRecord(row: unknown): EntryWithId | null {
-  if (!isObject(row) || typeof row.id !== 'string' || typeof row.unitId !== 'string'
-    || typeof row.outcome !== 'string' || !Object.hasOwn(androidOutcomes, row.outcome)) return null
+  if (!isObject(row) || typeof row.unitId !== 'string') return null
   const [kind, number, stage] = row.unitId.split('-')
-  const baseId = kind === 'java' && stage ? 'java-' + number : row.unitId
-  const name = Object.hasOwn(studyPilotTitles, baseId) ? studyPilotTitles[baseId] : undefined
-  const suffix = kind === 'java' && stage && Object.hasOwn(stages, stage) ? stages[stage] : undefined
-  let track: Track = 'other'
-  if (kind === 'lc') track = 'algorithm'
-  if (kind === 'hw') track = 'hardware'
-  if (kind === 'project') track = 'project'
-  if (kind === 'java') track = number === '23' || number === '27' ? 'ai' : 'backend'
-  if (kind === 'project' && (number === '8' || number === '9')) track = 'ai'
-  return parseIdentifiedEntry({
-    id: 'android:' + row.id,
-    recordedAt: row.timestamp,
-    title: name && suffix ? name + ' · ' + suffix : name ?? row.unitId,
-    track,
-    date: row.date,
-    minutes: row.minutes,
-    outcome: androidOutcomes[row.outcome],
-    note: row.note,
-    review: row.review,
-  })
+  const base = kind === 'java' && stage ? 'java-' + number : row.unitId
+  const name = Object.hasOwn(studyPilotTitles, base) ? studyPilotTitles[base] : undefined
+  try { return planner<EntryWithId | null>('study.android', { row, name }) }
+  catch { return null }
 }
 
 export function decodeBackup(text: string): EntryWithId[] {

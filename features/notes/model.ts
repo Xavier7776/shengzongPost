@@ -1,3 +1,4 @@
+import { planner } from '@/shared/rust/planner'
 import { studyFolder } from './categories'
 import type { JSONContent } from '@tiptap/core'
 import { isRecord } from '@/features/questions/model'
@@ -18,20 +19,10 @@ const present = (v: unknown, limit: number): v is string => textOK(v, limit) && 
 const validQuiz = (v: unknown): v is Quiz[] => Array.isArray(v) && v.length <= 100 &&
   v.every(q => isRecord(q) && present(q.question, 500) && present(q.answer, 1600))
 
-// Only persist schema nodes supported by this editor. No HTML, remote links or media nodes.
-function validNode(v: unknown, depth = 0): boolean {
-  if (!isRecord(v) || depth > 20 || typeof v.type !== 'string') return false
-  if (depth === 0 ? v.type !== 'doc' : !['paragraph', 'text', 'heading', 'blockquote', 'bulletList', 'orderedList',
-    'listItem', 'hardBreak', 'codeBlock', 'horizontalRule'].includes(v.type)) return false
-  if (v.type === 'text' && (!textOK(v.text, 150000) || !v.text)) return false
-  if (v.attrs !== undefined && (!isRecord(v.attrs) || !Object.values(v.attrs).every(a =>
-    a === null || typeof a === 'number' || textOK(a, 80)))) return false
-  if (v.marks !== undefined && (!Array.isArray(v.marks) || !v.marks.every(m => isRecord(m) &&
-    typeof m.type === 'string' && ['bold', 'italic', 'code', 'strike', 'underline'].includes(m.type) && !m.attrs))) return false
-  return (depth > 0 && v.content === undefined) || (Array.isArray(v.content) && v.content.every(n => validNode(n, depth + 1)))
-}
-export function isDraft(v: unknown): v is Draft {
-  return isRecord(v) && textOK(v.title, 120) && textOK(v.folder, 60) && validNode(v.body) && validQuiz(v.quiz)
+export function isDraft(value: unknown): value is Draft {
+  // Invalid backup documents can exceed the JSON parser's recursion limit.
+  try { return planner<boolean>('note.draft', value) }
+  catch { return false }
 }
 
 export function parseAnalysis(raw: string, classify=false): Analysis | null {

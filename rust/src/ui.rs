@@ -16,6 +16,8 @@ pub mod reading;
 pub mod results;
 #[cfg(feature = "panels")]
 pub mod shop;
+#[cfg(feature = "web")]
+pub mod workspace;
 use crate::Reply;
 use serde::Serialize;
 use serde_json::{Value, json};

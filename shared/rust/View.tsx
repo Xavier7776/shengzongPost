@@ -10,7 +10,7 @@ type Tree = string | { slot: string } | {
   children: Tree[]
 }
 export type ViewProps = {
-  view: 'ui.hero' | 'ui.pagination' | 'ui.day' | 'ui.shell' | 'ui.nav' | 'ui.learning' | 'ui.search' | 'ui.results'
+  view: 'ui.desk' | 'ui.hero' | 'ui.pagination' | 'ui.day' | 'ui.shell' | 'ui.nav' | 'ui.learning' | 'ui.search' | 'ui.results'
 
   state: unknown
   slots?: Record<string, ReactNode>

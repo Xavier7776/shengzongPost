@@ -11,8 +11,12 @@ mod calendar;
 mod desk;
 #[cfg(feature = "server")]
 mod http;
+#[cfg(any(feature = "planner", feature = "server", test))]
+mod notebook;
 #[cfg(feature = "planner")]
 mod planner;
+#[cfg(feature = "server")]
+mod private;
 #[cfg(any(feature = "web", feature = "server", test))]
 mod search;
 #[cfg(feature = "server")]
@@ -38,6 +42,12 @@ pub fn dispatch(op: &str, data: &Value) -> Reply {
         "study.plan" => Ok(study::plan(data).unwrap_or(Value::Null)),
         #[cfg(any(feature = "planner", feature = "server"))]
         "study.day" => Ok(study::day(data).unwrap_or(Value::Null)),
+        #[cfg(any(feature = "planner", feature = "server"))]
+        "study.android" => Ok(notebook::android(data).unwrap_or(Value::Null)),
+        #[cfg(any(feature = "planner", feature = "server"))]
+        "question.draft" => Ok(notebook::question(data).unwrap_or(Value::Null)),
+        #[cfg(any(feature = "planner", feature = "server"))]
+        "note.draft" => Ok(notebook::draft(data).into()),
         #[cfg(any(feature = "planner", feature = "server"))]
         "study.entry" => Ok(study::entry(data, false).unwrap_or(Value::Null)),
         #[cfg(any(feature = "planner", feature = "server"))]
@@ -81,6 +91,10 @@ pub fn dispatch(op: &str, data: &Value) -> Reply {
         #[cfg(feature = "web")]
         "ui.learning" => ui::learning(data),
         #[cfg(feature = "web")]
+        "ui.desk" => ui::workspace::render(data),
+        #[cfg(feature = "web")]
+        "desk.navigate" => ui::workspace::navigate(data),
+        #[cfg(feature = "web")]
         "desk.view" => Ok(desk::view(data.as_str().unwrap_or_default()).into()),
         #[cfg(feature = "web")]
         "search.history" => web::history(data),
@@ -122,6 +136,12 @@ pub fn dispatch(op: &str, data: &Value) -> Reply {
         "desk.sync" => http::sync(data),
         #[cfg(feature = "server")]
         "desk.read" => http::read(data),
+        #[cfg(feature = "server")]
+        "private.request" => private::request(data),
+        #[cfg(feature = "server")]
+        "private.read" => private::read(data),
+        #[cfg(feature = "server")]
+        "private.device" => private::device(data),
         #[cfg(feature = "server")]
         "search.plan" => server::search_plan(data),
         #[cfg(feature = "server")]
