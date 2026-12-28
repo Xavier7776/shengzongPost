@@ -269,9 +269,18 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let addr = env::var("MINDSTACK_BIND").unwrap_or_else(|_| "127.0.0.1:3898".into());
     let listener = tokio::net::TcpListener::bind(&addr).await?;
     println!("MindStack http://{}", listener.local_addr()?);
+    let preview = env::var("MINDSTACK_PREVIEW_READONLY").as_deref() == Ok("1");
+    let auth = session::Auth::from_env(preview.then_some(&pool)).await?;
+    if preview {
+        // Test schema compatibility without fetching a user record.
+        sqlx::query("SELECT n.tags,w.revision,r.sync_removed FROM study_live_notes n, research_workbooks w, study_records r WHERE false").execute(&pool).await?;
+    }
     let mut service = app(pool, &root)
-        .layer(axum::Extension(session::Auth::from_env().await?))
+        .layer(axum::Extension(auth))
         .layer(axum::Extension(likes::Writer::from_env().await?));
+    if preview {
+        service = service.layer(axum::middleware::from_fn(preview_only));
+    }
     // Only accept edge metadata in the dedicated Vercel entrypoint.
     // A directly exposed Axum listener must keep using its TCP peer.
     if env::var("MINDSTACK_EDGE").as_deref() == Ok("vercel")
@@ -297,6 +306,18 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+async fn preview_only(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    if !matches!(
+        *req.method(),
+        axum::http::Method::GET | axum::http::Method::HEAD
+    ) || matches!(
+        req.uri().path(),
+        "/api/auth/verify" | "/api/auth/callback/github"
+    ) {
+        return (StatusCode::FORBIDDEN, Json(json!({"error":"预览环境只读"}))).into_response();
+    }
+    next.run(req).await
+}
 async fn edge_peer(mut request: axum::extract::Request, next: axum::middleware::Next) -> Response {
     if let Some(ip) = edge_ip(request.headers()) {
         request

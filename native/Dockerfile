@@ -1,13 +1,14 @@
-FROM rust:1.101.0-bookworm AS builder
+FROM rust:1.100.1-bookworm AS builder
 WORKDIR /app
-ENV CARGO_TARGET_DIR=/build
-RUN rustup target add wasm32-unknown-unknown && \
+ENV CARGO_TARGET_DIR=/build RUSTUP_TOOLCHAIN=1.101.0
+RUN rustup toolchain install 1.101.0 --profile minimal --target wasm32-unknown-unknown && rustup default 1.101.0 && \
     curl -fsSL --retry 3 https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.108/wasm-bindgen-0.2.108-x86_64-unknown-linux-musl.tar.gz -o /tmp/bindgen.tar.gz && \
     echo "d15d7e476feec78d0ec9edc27b8f77279ec7a3e6227756e7036e5cd2066800f4  /tmp/bindgen.tar.gz" | sha256sum -c - && \
     tar -xzf /tmp/bindgen.tar.gz --strip-components=1 -C /usr/local/bin --wildcards '*/wasm-bindgen'
 COPY native/ native/
 COPY rust/Cargo.toml rust/Cargo.lock rust/
 COPY rust/src/ rust/src/
+COPY shared/ui/focusTimer.module.css shared/ui/
 COPY features/desk/desk.module.css features/desk/
 COPY features/notes/*.css features/notes/
 COPY features/questions/bank.module.css features/questions/
