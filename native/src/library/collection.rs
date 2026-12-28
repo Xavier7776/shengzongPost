@@ -3,7 +3,7 @@ pub(super) async fn trash(db: &PgPool, uid: i32) -> Result<Vec<Value>> {
     Ok(sqlx::query_scalar("SELECT jsonb_build_object('id',id,'revision',revision,'folder',folder,'title',title,'deleted',date_trunc('milliseconds',deleted_at),'images',(SELECT count(*) FROM study_note_images i WHERE i.user_id=n.user_id AND i.note_id=n.id))
  FROM study_notes n WHERE user_id=$1 AND deleted_at IS NOT NULL ORDER BY deleted_at DESC").bind(uid).fetch_all(db).await?)
 }
-fn plain(n: &Value, body: &mut String) {
+pub(super) fn plain(n: &Value, body: &mut String) {
     if let Some(s) = n["text"].as_str() {
         body.push_str(s)
     }

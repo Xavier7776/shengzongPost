@@ -13,6 +13,8 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use sha2::{Digest, Sha256};
 use std::{collections::HashMap, net::SocketAddr};
 mod collection;
+mod desk;
+mod inbox;
 mod pages;
 mod storage;
 type Params = Query<HashMap<String, String>>;
@@ -20,8 +22,14 @@ const VISITOR: &str = "study-visitor";
 pub fn routes() -> Router<PgPool> {
     Router::new()
         .route("/notes", get(pages::notes))
+        .route("/api/admin/desk-read", post(desk::read))
+        .route("/api/admin/desk-sync", post(desk::sync))
         .route("/study/questions", get(pages::questions))
         .route("/study/questions/experiments", get(pages::questions))
+        .route(
+            "/api/admin/notes/inbox",
+            get(inbox::read).post(inbox::write),
+        )
         .route("/api/admin/notes/session", post(start))
         .route("/api/admin/notes/recovery", post(collection::handle))
         .route("/api/admin/notes/library", post(collection::handle))

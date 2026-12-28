@@ -73,17 +73,21 @@ pub fn history(records: &Value) -> Markup {
     html! {dialog class="dialog" id="study-history" aria-label="历史记录"{
         header{h2{"历史记录"}button aria-label="关闭" data-action="close-history"{(icon("x","size-5"))}}
         div class="history"{
+            div.switches{@for (tab,label) in [("tasks","任务"),("notes","笔记"),("questions","刷题")]{button data-action=(format!("archive/{tab}")) aria-pressed=(tab=="tasks"){(label)}}}
             input id="history-search" type="search" aria-label="查找历史记录" placeholder="按日期或关键词查找";
+            p id="history-info" role="status" hidden{}
             p id="no-results" hidden[!rows(records).is_empty()]{"暂无历史记录。"}
-            @for row in rows(records){
-                section{h3{(field(row,"date"))}
+            @for group in rows(records).chunk_by(|a,b|a["date"]==b["date"]){
+                section data-log="tasks" data-day=(field(&group[0],"date")){h3{(field(&group[0],"date"))}
+                @for row in group{
                     div class="log"{(icon("circle-check","")) div{
                         b{(field(row,"title"))}
                         small{(row["minutes"].as_i64().unwrap_or(0))" 分钟 · "(label(&OUTCOMES,field(row,"outcome")))}
                         @if !field(row,"note").is_empty(){p{(field(row,"note"))}}
                     }}
-                }
+                }}
             }
+            button.text id="history-more" data-action="more-history" hidden{"查看更早记录"}
         }
     }}
 }

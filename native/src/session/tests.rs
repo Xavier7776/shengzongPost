@@ -454,6 +454,7 @@ async fn library_actions(a: &Client, b: &Client, guest: &Client) {
             && html.contains("&lt;script&gt;")
             && !html.contains("<script>attack")
     );
+    inbox_actions(a, b, id, save.clone()).await;
     let q = json!({"type":"save","owner":901,"id":qid,"revision":0,"noteId":id,"item":{"q":"个人测试题","a":"42","project":"计划"}});
     let mut foreign = q.clone();
     foreign["owner"] = json!(902);
@@ -478,10 +479,11 @@ async fn library_actions(a: &Client, b: &Client, guest: &Client) {
             visible
         );
     }
-    a.post(BANK, cmd("delete", 4), 200).await;
+    desk_actions(a, b, qid, id).await;
+    a.post(BANK, cmd("delete", 5), 200).await;
     a.post(
         NOTES,
-        json!({"type":"delete","id":id,"owner":901,"revision":2}),
+        json!({"type":"delete","id":id,"owner":901,"revision":7}),
         200,
     )
     .await;
@@ -855,4 +857,101 @@ async fn service_actions(a: &Client, b: &Client, guest: &Client, db: &PgPool) {
     guest
         .request("GET", "/api/download", Value::Null, 400)
         .await;
+}
+
+async fn inbox_actions(a: &Client, b: &Client, id: &str, mut draft: Value) {
+    const PATH: &str = "/api/admin/notes/inbox";
+    const NOTES: &str = "/api/admin/notes";
+    let path = format!("{PATH}?history={id}&includeRemoved=1");
+    draft["revision"] = 2.into();
+    draft["draft"]["title"] = "新版".into();
+    a.post(NOTES, draft, 200).await;
+    let hidden = b.request("GET", &path, Value::Null, 200).await;
+    assert!(!hidden.contains("私人笔记"));
+    let cmd = json!({"owner":901,"type":"restore","target":id,"revision":3,"version":2});
+    b.post(PATH, cmd.clone(), 401).await;
+    assert_eq!(a.post(PATH, cmd.clone(), 200).await["revision"], 4);
+    a.post(PATH, cmd, 409).await;
+    let versions = a.request("GET", &path, Value::Null, 200).await;
+    assert!(versions.contains("新版"));
+    let img = "c212ee92-8b5d-45ae-9e3a-1bb4f122eeb7";
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::new_rgba8(2, 2)
+        .write_to(&mut png, image::ImageFormat::Png)
+        .unwrap();
+    let data = format!(
+        "data:image/png;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(png.into_inner())
+    );
+    let stage = json!({"type":"stage","owner":901,"image":data,"imageId":img});
+    for _ in 0..2 {
+        assert_eq!(a.post(PATH, stage.clone(), 200).await["pending"]["id"], img)
+    }
+    let mut keep =
+        json!({"type":"keep","owner":901,"imageId":img,"target":id,"revision":3,"folder":""});
+    a.post(PATH, keep.clone(), 409).await;
+    assert!(a.request("GET", PATH, Value::Null, 200).await.contains(img));
+    assert!(!b.request("GET", PATH, Value::Null, 200).await.contains(img));
+    keep["revision"] = 4.into();
+    assert_eq!(a.post(PATH, keep, 200).await["note"]["revision"], 5);
+    assert!(!a.request("GET", PATH, Value::Null, 200).await.contains(img));
+    assert_eq!(a.post(PATH, stage, 200).await["duplicate"]["id"], id);
+    let detach = json!({"owner":901,"id":id,"type":"detach","revision":5,"imageId":img});
+    assert_eq!(a.post(NOTES, detach, 200).await["revision"], 6);
+    let history: Value =
+        serde_json::from_str(&a.request("GET", &path, Value::Null, 200).await).unwrap();
+    assert_eq!(history["removed"], 1);
+    let recover = json!({"owner":901,"type":"restoreImages","target":id,"revision":6});
+    assert_eq!(a.post(PATH, recover, 200).await["revision"], 7);
+    assert!(
+        a.request("GET", &format!("{NOTES}?id={id}"), Value::Null, 200)
+            .await
+            .contains(img)
+    );
+}
+
+async fn desk_actions(a: &Client, b: &Client, qid: &str, id: &str) {
+    let read = "/api/admin/desk-read";
+    let sync = "/api/admin/desk-sync";
+    let bank = json!({"owner":901,"view":"bank","known":{qid:4}});
+    b.post(read, bank.clone(), 401).await;
+    let data = a.post(read, bank, 200).await;
+    assert_eq!(data["data"]["order"][0], qid);
+    assert_eq!(data["data"]["changes"], json!([]));
+    let note = json!({"owner":901,"view":"note","note":id,"revision":7});
+    assert!(a.post(read, note, 200).await["data"]["note"].is_null());
+    a.post(read, json!({"owner":901,"view":"home"}), 200).await;
+    let query = json!({"owner":901,"type":"questions","ids":[qid]});
+    assert_eq!(
+        a.post(sync, query.clone(), 200).await["items"][0]["id"],
+        qid
+    );
+    let mut unlink = json!({"owner":901,"type":"link","question":qid,"note":null,"previous":null});
+    a.post(sync, unlink.clone(), 409).await;
+    unlink["previous"] = id.into();
+    a.post(sync, unlink, 200).await;
+    let batch = json!({"owner":901,"type":"sync","grades":[{"id":qid,"count":1,"correct":1,"day":"2026-11-20"}],"links":{qid:id}});
+    b.post(sync, batch.clone(), 401).await;
+    for _ in 0..2 {
+        assert!(a.post(sync, batch.clone(), 200).await["links"][qid].is_null())
+    }
+    assert_eq!(a.post(sync, query, 200).await["items"], json!([]));
+    let grade = json!({"owner":901,"id":qid,"type":"mistake","revision":4,"recordPractice":true});
+    a.post("/api/admin/questions", grade.clone(), 200).await;
+    a.post("/api/admin/questions", grade, 409).await;
+    let result = a
+        .post(
+            sync,
+            json!({"owner":901,"type":"history","archive":true}),
+            200,
+        )
+        .await;
+    assert_eq!(result["questions"][0]["id"], qid);
+    assert_eq!(
+        rows(&result["practice"])
+            .iter()
+            .map(|r| r["count"].as_i64().unwrap())
+            .sum::<i64>(),
+        2
+    );
 }
