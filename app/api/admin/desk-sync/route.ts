@@ -2,7 +2,8 @@ import { getAdminAccountId } from '@/lib/auth'
 import { withWriteGuard } from '@/lib/security/write-guard'
 import { chinaDate } from '@/lib/learn/document'
 import { listNightlyReviews } from '@/lib/db/study-nightly'
-import { practiceHistory, linkedQuestions, linkQuestion, readStudySync, syncBatch } from '@/lib/db/desk-sync'
+import { isPlanDate } from '@/features/study-plan/model'
+import { practiceAttempts, practiceHistory, linkedQuestions, linkQuestion, readStudySync, syncBatch } from '@/lib/db/desk-sync'
 import { isRecord, validId } from '@/features/questions/model'
 import { validBatch } from '@/features/desk/sync-model'
 
@@ -13,12 +14,20 @@ export const POST=withWriteGuard(async request=>{
   const input:unknown=await request.json()
   if(!owner || !isRecord(input) || input.owner!==owner)return reply({error:'请重新登录当前账号。'},401)
   if(input.type==='history'){
-    const [practice,reviews]=await Promise.all([practiceHistory(owner),listNightlyReviews(owner,null)])
+    const query=input.query??''
+    if(typeof query!=='string' || query.length>160 || query.includes('\0'))return invalid()
+    const [practice,reviews]=await Promise.all([practiceHistory(owner,query),listNightlyReviews(owner,null)])
     return reply({practice,reviews})
+  }
+  if(input.type==='attempts'){
+    if(!isPlanDate(input.day))return invalid()
+    return reply({attempts:await practiceAttempts(owner,input.day)})
   }
   if(input.type==='questions'){
     if(!Array.isArray(input.ids) || input.ids.length>50 || !input.ids.every(validId))return invalid()
-    return reply({items:await linkedQuestions(owner,input.ids)})
+    const event=input.event
+    if(event!==undefined && !validId(event))return invalid()
+    return reply({items:await linkedQuestions(owner,input.ids,event)})
   }
   if(input.type==='link'){
     const {question,note,previous}=input

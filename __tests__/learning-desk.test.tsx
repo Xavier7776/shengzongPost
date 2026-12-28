@@ -75,10 +75,34 @@ it('keeps local history until acknowledged and reuses import keys for retries',(
 it('groups past activity by China date and keeps archived questions distinct from practice counts',()=>{
   const note={id:'x',title:'旧笔记',folder:'',updated:'2026-11-22T17:02:00.000Z'}
   const archived={...item,archived:true,createdDay:'2026-11-21'}
-  const stats={day:'2026-11-22',count:12,correct:8}
+  const stats={day:'2026-11-22',count:12,correct:8,detailed:0}
   const days=daysOfHistory([],[note],[archived],{reviews:[],practice:[stats]})
   expect(days.map(([date])=>date)).toEqual([today,stats.day,archived.createdDay])
   expect(days[0][1].notes).toEqual([note])
   expect(days[1][1]).toMatchObject({stats,questions:[]})
   expect(days[2][1].questions).toEqual([archived])
+})
+
+it('bounds offline uploads by bytes, validates timestamps and keeps every attempt until acknowledged',()=>{
+  const grade={id:'30000000-0000-4000-8000-000000000001',day:today,count:1,correct:0,
+    question:'20000000-0000-4000-8000-000000000001',title:'题'.repeat(240),answeredAt:Date.parse(today+'T08:00:00Z')}
+  for(const invalid of [{question:'invalid'},{title:''},{answeredAt:0},{day:'2026-11-24'},{count:2}]){
+    expect(validBatch({grades:[{...grade,...invalid}],links:{}})).toBe(false)
+  }
+  for(let i=0;i<150;i++){
+    const id=crypto.randomUUID()
+    localStorage.setItem('zhiyu.pending.2.'+id,JSON.stringify({...grade,id}))
+  }
+  let sent=0
+  while(sent<150){
+    const {batch,acknowledge,more}=pendingBatch(2,new Map())
+    expect(validBatch(batch)).toBe(true)
+    expect(batch.grades.length).toBeGreaterThan(0)
+    expect(new TextEncoder().encode(JSON.stringify({owner:2,type:'sync',...batch})).length).toBeLessThan(64000)
+    sent+=batch.grades.length
+    expect(more).toBe(sent<150)
+    acknowledge()
+  }
+  expect(sent).toBe(150)
+  expect(localStorage.length).toBe(0)
 })

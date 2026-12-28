@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { chinaDate } from '@/lib/learn/document'
-import { validId } from '../questions/model'
+import { validId, type Question } from '../questions/model'
 import { practiceStats } from './model'
-import { validGrade, type Grade, type SyncData } from './sync-model'
+import { titleLimit, validGrade, type Grade, type SyncData } from './sync-model'
 
 async function request(owner:number, body:object):Promise<SyncData> {
   const response=await fetch('/api/admin/desk-sync',{
@@ -43,8 +43,16 @@ export function pendingBatch(owner:number, memory:Map<string,Grade>) {
     const saved=JSON.parse(localStorage.getItem(linkKey)??'{}')
     for(const [q,n] of Object.entries(saved))if(validId(q)&&validId(n))links[q]=n
   }catch{ /* Continue with in-memory events when browser storage is unavailable. */ }
-  const batch={grades:[...grades.values()].slice(0,200),links:Object.fromEntries(Object.entries(links).slice(0,200))}
-  return {batch,more:grades.size>200||Object.keys(links).length>200,acknowledge(){
+  // Leave space for the owner, links and envelope under the route's 64 KB limit.
+  const batch={grades:[] as Grade[],links:Object.fromEntries(Object.entries(links).slice(0,200))}
+  const encoder=new TextEncoder()
+  let bytes=encoder.encode(JSON.stringify(batch.links)).length
+  for(const grade of grades.values()){
+    bytes+=encoder.encode(JSON.stringify(grade)).length+1
+    if(bytes>63000 || batch.grades.length===200)break
+    batch.grades.push(grade)
+  }
+  return {batch,more:grades.size>batch.grades.length||Object.keys(links).length>200,acknowledge(){
     for(const grade of batch.grades){
       memory.delete(grade.id)
       try{localStorage.removeItem(keys.get(grade.id)??prefix+grade.id)}catch{}
@@ -105,8 +113,12 @@ export function useStudySync(owner:number,today:string){
     }
   },[today,refresh])
 
-  function grade(correct:boolean){
-    const event={id:crypto.randomUUID(),day:chinaDate(),count:1,correct:Number(correct)}
+  function grade(question:Question,correct:boolean){
+    const answeredAt=Date.now()
+    const prompt=question.q.trim() || ['图片题',question.project,question.c].filter(Boolean).join(' · ')
+    const title=prompt.replace(/\s+/g,' ').slice(0,titleLimit).replace(/[\uD800-\uDBFF]$/,'')
+    const event={id:crypto.randomUUID(),day:chinaDate(new Date(answeredAt)),count:1,correct:Number(correct),
+      question:question.id,title,answeredAt}
     memory.current.set(event.id,event)
     setPending(memory.current.size)
     try{localStorage.setItem(queueKey(owner,event.id),JSON.stringify(event))}catch{}
