@@ -87,6 +87,7 @@ pub(super) fn begin(op: &str, uid: Option<u64>, data: &Value) -> Value {
         return private(error(
             401,
             match op {
+                "study.device.get" | "study.device.write" => "请使用管理员账号登录。",
                 "workbook.get" => "请先登录后使用研究表格",
                 "workbook.save" => "登录已失效，请重新登录后保存",
                 _ => "请重新登录管理员账号。",
@@ -95,6 +96,7 @@ pub(super) fn begin(op: &str, uid: Option<u64>, data: &Value) -> Value {
     };
     let read = match op {
         "workbook.get" => Some(("getResearchWorkbook", "workbook")),
+        "study.device.get" => Some(("studyDevice", "device")),
         "study.plan.get" => Some(("loadStudyPlan", "plan")),
         "study.records.get" => Some(("listStudyRecords", "records")),
         _ => None,
@@ -106,6 +108,11 @@ pub(super) fn begin(op: &str, uid: Option<u64>, data: &Value) -> Value {
         return json!({"read":if op=="workbook.save"{"workbook"}else{"json"}});
     };
     match op {
+        "study.device.write" => match body["action"].as_str() {
+            Some("pair") => json!({"calls":[["createStudyPairing",[uid]]],"context":"pair"}),
+            Some("revoke") => call("revokeStudyDevice", json!([uid])),
+            _ => invalid("无效操作。"),
+        },
         "study.records.write" => {
             records(uid, body).unwrap_or_else(|| invalid("学习记录格式无效。"))
         }
@@ -127,6 +134,8 @@ pub(super) fn finish(op: &str, value: &Value, ctx: &Value) -> Value {
     let ok = |body| private(super::response(body));
     let conflict = |msg| private(error(409, msg));
     match op {
+        "study.device.write" if ctx == "pair" => ok(json!({"code":value,"expiresInMinutes":10})),
+        "study.device.write" => ok(json!({"disconnected":true})),
         "study.records.write" if ctx == "import" => {
             ok(json!({"inserted":value.as_array().map_or(0,Vec::len)}))
         }
@@ -149,6 +158,7 @@ pub(super) fn failure(op: &str) -> Value {
     private(error(
         500,
         match op {
+            "study.device.get" => "暂时无法读取设备状态。",
             "study.plan.get" => "暂时无法读取计划。",
             "study.records.get" => "暂时无法读取学习记录，请重试。",
             "workbook.get" => "读取表格失败，请重试",

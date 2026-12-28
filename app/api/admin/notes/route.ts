@@ -4,8 +4,7 @@ import { duplicateImage } from '@/lib/db/study-captures'
 import { noteOwner } from '@/lib/db/note-space'
 import { withWriteGuard } from '@/lib/security/write-guard'
 import { allowAuthAttempt } from '@/lib/auth-rate-limit'
-import { isDraft } from '@/features/notes/model'
-import { validId } from '@/features/questions/model'
+import { server } from '@/lib/rust'
 import { attachImage, loadNote, readImage, removeImage, removeNote, writeNote } from '@/lib/db/study-notes'
 
 const headers = { 'Cache-Control': 'private, no-store' }
@@ -19,13 +18,13 @@ export async function GET(request: Request) {
   const owner = await noteOwner(request)
   if (!owner) return denied()
   const query = new URL(request.url).searchParams
-  const id = query.get('id'), imageId = query.get('imageId')
-  if (!validId(id)) return invalid()
-  if (imageId === null) {
+  const id = query.get('id') ?? '', imageId = query.get('imageId') ?? undefined
+  const read = server<{ type: 'note' | 'image' | 'invalid' }>('private.read', { target: 'notes', query: { id, imageId } })
+  if (read.type === 'note') {
     const note = await loadNote(owner, id)
     return note ? reply(note) : missing()
   }
-  if (!validId(imageId)) return invalid()
+  if (read.type !== 'image' || !imageId) return invalid()
   const data = await readImage(owner, id, imageId)
   if (!data) return missing()
   const [prefix, payload] = data.split(',')
@@ -50,14 +49,16 @@ export async function GET(request: Request) {
 export const POST = withWriteGuard(async request => {
   const owner = await noteOwner(request)
   if (!owner) return denied()
-  const data = await request.json()
-  const { id, revision, type, draft, imageId, image } = data
-  if (data.owner !== owner) return denied()
-  if (!validId(id)) return invalid()
+  const body = await request.json()
+  // Keep base64 outside Wasm. The existing decoder still checks every attachment.
+  const { type } = server<{ type: 'denied' | 'invalid' | 'attach' | 'detach' | 'delete' | 'save' }>('private.request', {
+    target: 'notes', owner, body: { ...body, image: undefined }, length: JSON.stringify(body?.draft)?.length,
+  })
+  if (type === 'denied') return denied()
+  if (type === 'invalid') return invalid()
+  const { id, revision, draft, imageId, image } = body
   if (type === 'attach' || type === 'detach') {
-    if (!validId(imageId)) return invalid()
     if (type === 'detach') {
-      if (!Number.isInteger(revision) || revision<1) return invalid()
       const result=await removeImage(owner,id,imageId,revision)
       return result?reply(result):conflict()
     }
@@ -70,9 +71,8 @@ export const POST = withWriteGuard(async request => {
     if (duplicate) return reply({ duplicate })
     return await attachImage(owner, id, imageId, image, hash) ? reply({ ok: true }) : conflict()
   }
-  if (!Number.isInteger(revision) || revision < 0 || revision >= 2147483647) return invalid()
-  if (type === 'delete' && revision > 0) return await removeNote(owner, id, revision) ? reply({ ok: true }) : conflict()
-  if (type !== 'save' || !isDraft(draft) || JSON.stringify(draft).length > 600000) return invalid()
+  if (type === 'delete') return await removeNote(owner, id, revision) ? reply({ ok: true }) : conflict()
+  if (type !== 'save') return invalid()
   const saved = await writeNote(owner, id, revision, draft)
   return saved ? reply(saved) : conflict()
 })

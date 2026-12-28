@@ -1,6 +1,5 @@
 import { noteOwner } from '@/lib/db/note-space'
-import { isRecord,validId } from '@/features/questions/model'
-import { digestPattern,partSize } from '@/features/notes/backup-model'
+import { server } from '@/lib/rust'
 import { withWriteGuard } from '@/lib/security/write-guard'
 import { allowAuthAttempt } from '@/lib/auth-rate-limit'
 import { listNotes } from '@/lib/db/study-notes'
@@ -14,12 +13,15 @@ const stale=()=>reply({error:'数据已变动，操作未完成。请刷新后�
 export const POST=withWriteGuard(async request=>{
   const owner=await noteOwner(request)
   const data=await request.json()
-  if(!owner || !isRecord(data) || owner!==data.owner) return reply({error:'空间已切换，请刷新后重试。'},401)
-  const {type,items,transfer,hash,previous,index,parts,chunk}=data
+  const {type}=server<{type:'denied'|'invalid'|'stale'|'trash'|'restore'|'purge'|'export'|'release'|'read'|'write'|'replace'}>(
+    'private.request',{owner,target:'recovery',body:data})
+  if(!owner||type==='denied')return reply({error:'空间已切换，请刷新后重试。'},401)
+  if(type==='invalid')return invalid()
+  if(type==='stale')return stale()
+  const {items,transfer,hash,previous,index,parts,chunk}=data
   if(type==='trash') return reply(await trash(owner))
   if(type==='restore' || type==='purge') {
-    if(!Array.isArray(items) || !items.length || !items.every(i=>isRecord(i) && validId(i.id) &&
-      Number.isInteger(i.revision) && typeof i.deleted==='string' && Number.isFinite(Date.parse(i.deleted))))return stale()
+    if(!items.every((item:{deleted:string})=>Number.isFinite(Date.parse(item.deleted))))return stale()
     if(!await recycle(owner,items,type==='purge')) return stale()
     return reply({entries:await listNotes(owner),trash:await trash(owner)})
   }
@@ -27,21 +29,17 @@ export const POST=withWriteGuard(async request=>{
     if(!await allowAuthAttempt(request,'note-backup',String(owner)))return reply({error:'备份操作频繁，请稍后再试。'},429)
     return reply(await snapshot(owner))
   }
-  if(!validId(transfer))return invalid()
   if(type==='release') {await cleanup(owner,transfer);return reply({ok:true})}
   if(type==='read' || type==='write') {
-    if(typeof index!=='number'||!Number.isSafeInteger(index)||index<0||index>=1024)return invalid()
     if(type==='read') {
       const part=await readPart(owner,transfer,index)
       return part?reply({chunk:part}):stale()
     }
-    if(typeof chunk!=='string'||!chunk.length||chunk.length>partSize)return invalid()
     if(!await allowAuthAttempt(request,'note-part',String(owner)))return reply({error:'备份分段过多，请稍后再试。'},429)
     await storePart(owner,transfer,index,chunk)
     return reply({ok:true})
   }
-  if(type!=='replace'||typeof hash!=='string'||!digestPattern.test(hash)||typeof previous!=='string'||!digestPattern.test(previous)||
-    typeof parts!=='number'||!Number.isSafeInteger(parts)||parts<1||parts>1024)return invalid()
+  if(type!=='replace')return invalid()
   try {
     const counts=await validateParts(owner,transfer,parts,hash)
     if(!counts)return invalid()

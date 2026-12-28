@@ -1,3 +1,5 @@
+import { planner } from '@/shared/rust/planner'
+
 export const experimentProject = '实验结果对比'
 
 export type Images = { q: string[]; a: string[] }
@@ -26,28 +28,10 @@ export const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typ
 export const validId = (v: unknown): v is string =>
   typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)
 
-function validText(v: unknown, limit: number): v is string {
-  return typeof v === 'string' && v.length <= limit && !v.includes('\0')
-}
-
-function imageList(v: unknown): v is string[] {
-  return Array.isArray(v) && v.length <= maxImages && v.every(s =>
-    typeof s === 'string' && s.length <= maxImageChars && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(s))
-}
-
-// Accept the original offline JSON fields, including its optional category and favorite.
-export function parseDraft(v: unknown): Draft | null {
-  if (!isRecord(v)) return null
-  const { q, a, c = '', project = '', fav = false, archived = false, mistakes = 0, images = emptyImages() } = v
-  if (!validText(q, 8000) || !validText(a, 32000) || !validText(c, 50) || !validText(project, 80) ||
-    typeof mistakes !== 'number' || !Number.isInteger(mistakes) || mistakes < 0 || mistakes > 2147483647 ||
-    typeof fav !== 'boolean' || typeof archived !== 'boolean' || !isRecord(images) ||
-    !imageList(images.q) || !imageList(images.a)) return null
-  const all = [...images.q, ...images.a]
-  if ((!q.trim() && !images.q.length) || (!a.trim() && !images.a.length) ||
-    all.length > maxImages || all.reduce((size, img) => size + img.length, 0) > maxImageChars) return null
-  return { q: q.trim(), a: a.trim(), c: c.trim() || '未分类', project: project.trim(),
-    fav, archived, mistakes, images: { q: images.q, a: images.a } }
+// Both the editor and offline backups use the server's normalization rules.
+export function parseDraft(value: unknown): Draft | null {
+  try { return planner<Draft | null>('question.draft', value) }
+  catch { return null }
 }
 
 export function parseBackup(data: unknown) {
