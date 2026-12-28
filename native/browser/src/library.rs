@@ -160,7 +160,13 @@ pub fn init() -> Outcome<()> {
             && target(&e).is_some_and(|x| x.closest("#note-editor").ok().flatten().is_some())
         {
             e.prevent_default();
-            notes::text(&data.get_data("text/plain").unwrap_or_default());
+            if let Some(html) = crate::clipboard::content(&data, false) {
+                let _ = doc()
+                    .unchecked_into::<web_sys::HtmlDocument>()
+                    .exec_command_with_show_ui_and_value("insertHTML", false, &html);
+            } else {
+                notes::text(&data.get_data("text/plain").unwrap_or_default());
+            }
         }
     })?;
     listen(&doc(), "dragover", |e| e.prevent_default())?;

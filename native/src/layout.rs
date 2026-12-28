@@ -222,8 +222,8 @@ pub fn page(path: &str, title: &str, content: Markup) -> Result<axum::response::
                 @if path=="/study"{meta name="robots" content="noindex,nofollow";link rel="stylesheet" href=(asset_path("desk.css"));}
                 @if path.starts_with("/skills/"){link rel="stylesheet" href=(asset_path("skill.css"));}
                 @if path.starts_with("/work/"){link rel="stylesheet" href=(asset_path("work.css"));}
-                link rel="preload" href=(asset_path("site_bg.wasm")) type="application/wasm" as="fetch" crossorigin;
-                script type="module" src=(asset_path("site.js")){}
+                link rel="preload" href=(asset_path(if path=="/skills/research"{"research_bg.wasm"}else{"site_bg.wasm"})) type="application/wasm" as="fetch" crossorigin;
+                script type="module" src=(asset_path(if path=="/skills/research"{"research.js"}else{"site.js"})){}
             }
             body class="overflow-x-hidden"{(body)}
         }

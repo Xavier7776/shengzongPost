@@ -76,6 +76,9 @@ fn asset_version(root: &Path) -> std::io::Result<String> {
     let mut hash = Sha256::new();
     for name in [
         "site.js",
+        "research.js",
+        "research_bg.wasm",
+        "research.css",
         "site_bg.wasm",
         "site.css",
         "fonts.css",
@@ -266,19 +269,57 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let addr = env::var("MINDSTACK_BIND").unwrap_or_else(|_| "127.0.0.1:3898".into());
     let listener = tokio::net::TcpListener::bind(&addr).await?;
     println!("MindStack http://{}", listener.local_addr()?);
-    let service = app(pool, &root)
+    let mut service = app(pool, &root)
         .layer(axum::Extension(session::Auth::from_env().await?))
         .layer(axum::Extension(likes::Writer::from_env().await?));
+    // Only accept edge metadata in the dedicated Vercel entrypoint.
+    // A directly exposed Axum listener must keep using its TCP peer.
+    if env::var("MINDSTACK_EDGE").as_deref() == Ok("vercel")
+        && env::var("VERCEL").as_deref() == Ok("1")
+    {
+        service = service.layer(axum::middleware::from_fn(edge_peer));
+    }
     axum::serve(
         listener,
         service.into_make_service_with_connect_info::<std::net::SocketAddr>(),
     )
     .with_graceful_shutdown(async {
+        #[cfg(unix)]
+        if let Ok(mut term) =
+            tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        {
+            tokio::select! {_ = term.recv()=>{}, _=tokio::signal::ctrl_c()=>{}}
+            return;
+        }
         let _ = tokio::signal::ctrl_c().await;
     })
     .await?;
     Ok(())
 }
 
+async fn edge_peer(mut request: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    if let Some(ip) = edge_ip(request.headers()) {
+        request
+            .extensions_mut()
+            .insert(axum::extract::ConnectInfo(std::net::SocketAddr::new(ip, 0)));
+    }
+    next.run(request).await
+}
+fn edge_ip(headers: &axum::http::HeaderMap) -> Option<std::net::IpAddr> {
+    let mut values = headers.get_all("x-vercel-forwarded-for").iter();
+    let address = values.next()?.to_str().ok()?.trim().parse().ok()?;
+    values.next().is_none().then_some(address)
+}
+#[cfg(test)]
+#[test]
+fn edge_only_accepts_one_vercel_address() {
+    let mut h = axum::http::HeaderMap::new();
+    h.insert("x-forwarded-for", "203.0.113.8".parse().unwrap());
+    assert_eq!(edge_ip(&h), None);
+    h.insert("x-vercel-forwarded-for", "2001:db8::3".parse().unwrap());
+    assert_eq!(edge_ip(&h), Some("2001:db8::3".parse().unwrap()));
+    h.append("x-vercel-forwarded-for", "203.0.113.8".parse().unwrap());
+    assert_eq!(edge_ip(&h), None);
+}
 #[cfg(test)]
 mod tests;

@@ -59,13 +59,24 @@ fn serialize(node: &Node, marks: &[Value], depth: usize) -> Outcome<Vec<Value>> 
                     "CODE" => "code",
                     _ => "",
                 };
-                if !mark.is_empty() {
+                if !mark.is_empty() && !m.iter().any(|v| v["type"] == mark) {
                     m.push(json!({"type":mark}))
                 }
                 ""
             }
         }
     };
+    for style in crate::clipboard::styles(e) {
+        let kind = match style {
+            "strong" => "bold",
+            "em" => "italic",
+            "u" => "underline",
+            _ => "strike",
+        };
+        if !m.iter().any(|mark| mark["type"] == kind) {
+            m.push(json!({"type":kind}))
+        }
+    }
     let mut children = vec![];
     if kind == "codeBlock" {
         let t = e.text_content().unwrap_or_default();

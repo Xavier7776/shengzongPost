@@ -16,9 +16,15 @@ for path in \
     native/README.md \
     native/tests \
     native/sql \
+    native/container.sh \
+    native/Dockerfile \
     native/build.sh \
     native/rust-toolchain.toml \
     native/export.sh \
+    docs/data/neon-public-baseline.sql \
+    supabase/migrations/05[789]_*.sql \
+    supabase/migrations/06[0-9]_*.sql \
+    supabase/migrations/07[01]_*.sql \
     rust/src \
     rust/rust-toolchain.toml \
     rust/Cargo.toml \

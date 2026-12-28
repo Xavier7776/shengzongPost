@@ -97,7 +97,7 @@ pub(super) async fn page(
  section data-section="sheets" hidden[menu!="sheets"]{
  div.options{h2{"研究表格"}button data-task="previous"{"上一页"}button data-task="next"{"下一页"}button data-task="left"{"向左"}button data-task="right"{"向右"}button data-task="backup"{"下载副本"}button.primary data-task="save"{"保存表格"}}
  div.options role="toolbar" aria-label="表格工具"{
- @for (task,label) in [("undo","撤销"),("redo","重做"),("bold","加粗"),("italic","斜体"),("center","居中"),("addrow","添加行"),("addcol","添加列"),("addsheet","新建工作表"),("rename","重命名")]{button data-task=(task){(label)}}
+ @for (task,label) in [("undo","撤销"),("redo","重做"),("bold","加粗"),("italic","斜体"),("center","居中"),("merge","合并单元格"),("unmerge","取消合并"),("addrow","添加行"),("addcol","添加列"),("addsheet","新建工作表"),("rename","重命名")]{button data-task=(task){(label)}}
  }
  div id="sheets"{}div id="formula-bar"{span id="address"{"A1"}label for="formula"{"fx"} input id="formula" aria-label="公式栏" placeholder="输入值或公式";}div id="cells"{}
  }

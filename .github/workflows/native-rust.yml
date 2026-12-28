@@ -43,6 +43,6 @@ jobs:
       - name: Run native and database tests
         env:
           MINDSTACK_TEST_DATABASE_URL: postgresql://postgres:local-fixture-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/fixture?sslmode=disable
-        run: cargo test --workspace --locked -- --include-ignored
+        run: cargo test --workspace --all-features --locked -- --include-ignored
       - name: Build browser WebAssembly
-        run: cargo build --locked -p mindstack-browser --target wasm32-unknown-unknown --release
+        run: cargo build --locked -p mindstack-browser --features spreadsheet --target wasm32-unknown-unknown --release

@@ -1,10 +1,8 @@
+mod layout;
 use super::learn::{data, f, list};
 use super::*;
 use maud::html;
-use std::{
-    cell::RefCell,
-    collections::{BTreeMap, HashMap},
-};
+use std::{cell::RefCell, collections::HashMap};
 type Point = (f64, f64);
 #[derive(Default)]
 struct Graph {
@@ -17,6 +15,15 @@ struct Graph {
     offset: HashMap<String, Point>,
     drag: Option<(String, Point, Point)>,
     moved: bool,
+    anchor: String,
+    map: layout::Layout,
+    followers: Vec<layout::Follower>,
+    fit: f64,
+    delta: Point,
+    frame: bool,
+    last: f64,
+    pointer: i32,
+    instant: bool,
 }
 thread_local! {static MAP:RefCell<Graph>=RefCell::new(Graph::default());}
 fn connected(g: &Graph, id: &str) -> bool {
@@ -28,35 +35,39 @@ fn draw(fit: bool) -> Outcome<()> {
     let canvas = el("#graph-canvas")?;
     let filter = value("#graph-folder");
     MAP.with_borrow_mut(|g|{
-let mut groups:BTreeMap<&str,Vec<&Value>>=BTreeMap::new();
-for n in &g.nodes{if (filter=="*"||n["folder"]==filter)&&(!g.near||n["id"]==g.focus||connected(g,f(n,"id"))){groups.entry(f(n,"folder")).or_default().push(n)}}
-let mut layout:HashMap<String,Point>=HashMap::new();let mut items=vec![];let mut links=vec![];
-let mut top=0.;
-for (folder,group) in groups{
-let hub=format!("folder:{folder}");let rows=group.len().div_ceil(4) as f64;
-let (x,y)=g.offset.get(&hub).copied().unwrap_or_default();
-layout.insert(hub.clone(),(x,top+y));items.push((hub.clone(),if folder.is_empty(){"未分类"}else{folder},true));
-let cols=group.len().min(4) as f64;
-for (i,n) in group.into_iter().enumerate(){
-let id=f(n,"id");let (x,y)=g.offset.get(id).copied().unwrap_or_default();
-layout.insert(id.into(),((i%4) as f64*182.-(cols-1.)*91.+x,top+104.+(i/4) as f64*105.+y));
-items.push((id.to_string(),f(n,"title"),false));links.push((hub.clone(),id.into(),false))
+g.followers.clear();
+let mut groups=Vec::<(&str,Vec<(&str,&str)>)>::new();
+let mut indices=HashMap::new();
+let mut neighbors=std::collections::HashSet::new();
+for e in &g.edges{
+ if e["a"]==g.anchor{neighbors.insert(f(e,"b"));}else if e["b"]==g.anchor{neighbors.insert(f(e,"a"));}
 }
-top+=rows*105.+147.
+for n in &g.nodes {
+ let (folder,id)=(f(n,"folder"),f(n,"id"));
+ if (filter=="*"||filter==format!("={folder}"))&&(!g.near||id==g.anchor||neighbors.contains(id)){
+ let i=*indices.entry(folder).or_insert_with(||{groups.push((folder,vec![]));groups.len()-1});
+ groups[i].1.push((id,f(n,"title")));
+ }
 }
-for e in &g.edges{links.push((f(e,"a").to_owned(),f(e,"b").to_owned(),true))}
-if fit{
-let mut bounds=(0f64,0f64,0f64,0f64);for &(x,y) in layout.values(){bounds=(bounds.0.min(x-90.),bounds.1.min(y-35.),bounds.2.max(x+90.),bounds.3.max(y+77.))}
-let rect=canvas.get_bounding_client_rect();g.scale=(rect.width()/(bounds.2-bounds.0)).min(rect.height()/(bounds.3-bounds.1)).clamp(0.12,1.2);
-g.pan=(-(bounds.0+bounds.2)*0.5*g.scale,-(bounds.1+bounds.3)*0.5*g.scale)
+let rect=canvas.get_bounding_client_rect();
+let mut map=layout::Layout::pack(groups,rect.width()<620.);
+let count=map.links.len();
+for e in &g.edges{
+ let (a,b)=(f(e,"a"),f(e,"b"));
+ if map.points.contains_key(a)&&map.points.contains_key(b){map.links.push((a.into(),b.into(),true))}
 }
+caption("#knowledge .meta small",&format!("{} 篇笔记 · {} 条关联",count,map.links.len()-count));
+g.fit=(rect.width()/map.size.0).min(rect.height()/map.size.1).clamp(0.001,1.25);
+if fit{g.scale=g.fit;g.pan=(0.,0.)}
 let world=el("#graph-world")?;
-set(&world,"style",format!("transform:translate({}px,{}px) scale({})",g.pan.0,g.pan.1,g.scale));
-world.set_inner_html(&html!{svg aria-hidden="true"{
-@for (a,b,strong) in links{@if let (Some(p),Some(q))=(layout.get(&a),layout.get(&b)){line x1=(p.0) y1=(p.1) x2=(q.0) y2=(q.1) stroke=(if strong{"#526a60"}else{"#94a79d"}) stroke-width=(if strong{2}else{1}) stroke-dasharray=(if strong{"none"}else{"5 5"}){}}}}
-@for (key,title,hub) in items{
-@let point=layout[&key];button data-map="select" data-node=(key) class=(if hub{"hub"}else{"dot"}) aria-pressed=(g.focus==key) data-near=(connected(g,&key)) style=(format!("left:{}px;top:{}px",point.0,point.1)){i{@if hub{"▤"}}span{(title)}}}
+world.set_inner_html(&html!{svg aria-hidden="true" width="1" height="1"{
+@for (a,b,strong) in &map.links{
+path fill="none" stroke=(if !strong{"#aab8b0"}else if a==&g.focus||b==&g.focus{"#314c40"}else{"#778c81"}) stroke-width=(if *strong{2.}else{1.2}) stroke-dasharray=(if *strong{"none"}else{"4 6"}) vector-effect="non-scaling-stroke"{}
+}}
+@for (key,title,hub) in &map.nodes{
+button data-map="select" data-node=(key) title=(title) class=(if *hub{"hub"}else{"dot"}) aria-pressed=(g.focus==*key) data-near=(connected(g,key)){i{@if *hub{svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"{path d="M3 5h7l2 3h9v12H3z"{}}}}span{(title)}}}
 }.into_string());
+g.map=map; render(g);
 if let Some(current)=g.nodes.iter().find(|n|n["id"]==g.focus){
 el("#graph-detail")?.set_inner_html(&html!{
 small{(f(current,"folder"))}h2{(f(current,"title"))}
@@ -71,28 +82,135 @@ set(&el("[data-map=near]")?,"aria-pressed",g.near);
 Ok(())
 })
 }
-fn zoom(factor: f64) {
-    MAP.with_borrow_mut(|g| {
-        let next = (g.scale * factor).clamp(0.08, 3.5);
-        g.pan.0 *= next / g.scale;
-        g.pan.1 *= next / g.scale;
-        g.scale = next
+fn transform(g: &Graph) {
+    if let Some(world) = find("#graph-world") {
+        set(
+            &world,
+            "style",
+            format!(
+                "transform:translate({}px,{}px) scale({})",
+                g.pan.0, g.pan.1, g.scale
+            ),
+        )
+    }
+}
+fn render(g: &Graph) {
+    transform(g);
+    show("[data-map=reset]", !g.offset.is_empty());
+    let Ok(world) = el("#graph-world") else {
+        return;
+    };
+    let buttons = world.get_elements_by_tag_name("button");
+    for (i, (k, _, _)) in g.map.nodes.iter().enumerate() {
+        if let Some(button) = buttons.item(i as u32) {
+            let (x, y) = g.map.shifted(k, &g.offset);
+            set(&button, "style", format!("left:{x}px;top:{y}px"));
+        }
+    }
+    let Some(svg) = world.first_element_child() else {
+        return;
+    };
+    let arcs = svg.children();
+    for (i, (a, b, strong)) in g.map.links.iter().enumerate() {
+        if let Some(path) = arcs.item(i as u32) {
+            let (x, y) = g.map.shifted(a, &g.offset);
+            let (u, v) = g.map.shifted(b, &g.offset);
+            set(
+                &path,
+                "d",
+                if *strong {
+                    format!("M{x} {y} Q{} {} {u} {v}", (x + u) / 2., (y + v) / 2. - 58.)
+                } else {
+                    format!("M{x} {y} L{u} {v}")
+                },
+            );
+        }
+    }
+}
+fn animate() {
+    if MAP.with_borrow_mut(|g| std::mem::replace(&mut g.frame, true)) {
+        return;
+    }
+    let cb = wasm_bindgen::closure::Closure::once_into_js(move |now: f64| {
+        let again = MAP.with_borrow_mut(|g| {
+            g.frame = false;
+            let dt = if g.last == 0. { 16. } else { now - g.last };
+            g.last = now;
+            let mut active = false;
+            for n in &mut g.followers {
+                active |= n.step(g.delta, dt, g.instant, &mut g.offset);
+            }
+            render(g);
+            active
+        });
+        if again {
+            animate()
+        }
     });
-    let _ = draw(false);
+    let _ = win().request_animation_frame(cb.unchecked_ref());
+}
+fn zoom(factor: f64, (x, y): Point) {
+    MAP.with_borrow_mut(|g| {
+        if g.drag.is_some() {
+            return;
+        }
+        let next = (g.scale * factor).clamp(0.45 * g.fit, (3. * g.fit).max(1.6));
+        g.pan = (
+            x + (g.pan.0 - x) * next / g.scale,
+            y + (g.pan.1 - y) * next / g.scale,
+        );
+        g.scale = next;
+        transform(g)
+    });
+}
+fn fit_view() -> Outcome<()> {
+    let rect = el("#graph-canvas")?.get_bounding_client_rect();
+    MAP.with_borrow_mut(|g| {
+        g.followers.clear();
+        g.scale = g.fit;
+        g.pan = (0., 0.);
+        if !g.offset.is_empty() && !g.map.nodes.is_empty() {
+            let (mut left, mut top, mut right, mut bottom) = (
+                f64::INFINITY,
+                f64::INFINITY,
+                f64::NEG_INFINITY,
+                f64::NEG_INFINITY,
+            );
+            for k in g.map.points.keys() {
+                let (x, y) = g.map.shifted(k, &g.offset);
+                left = left.min(x - 90.);
+                right = right.max(x + 90.);
+                top = top.min(y - 40.);
+                bottom = bottom.max(y + 90.)
+            }
+            g.scale = (rect.width() / (right - left))
+                .min(rect.height() / (bottom - top))
+                .min(1.25);
+            g.pan = (
+                -(left + right) * g.scale / 2.,
+                -(top + bottom) * g.scale / 2.,
+            );
+        }
+        transform(g)
+    });
+    Ok(())
 }
 pub(super) async fn action(b: &Element) -> Outcome<()> {
     let op = attr(b, "data-map");
     let key = attr(b, "data-node");
     match op.as_str() {
-        "plus" => zoom(1.25),
-        "minus" => zoom(0.8),
-        "fit" => draw(true)?,
+        "plus" => zoom(1.25, (0., 0.)),
+        "minus" => zoom(0.8, (0., 0.)),
+        "fit" => fit_view()?,
         "reset" => {
             MAP.with_borrow_mut(|g| g.offset.clear());
             draw(true)?
         }
         "near" => {
-            MAP.with_borrow_mut(|g| g.near = !g.near);
+            MAP.with_borrow_mut(|g| {
+                g.anchor = g.focus.clone();
+                g.near = !g.near
+            });
             el("#graph-folder")?
                 .dyn_into::<HtmlSelectElement>()?
                 .set_value("*");
@@ -100,20 +218,35 @@ pub(super) async fn action(b: &Element) -> Outcome<()> {
         }
         "select" => {
             if let Some(folder) = key.strip_prefix("folder:") {
-                el("#graph-folder")?
-                    .dyn_into::<HtmlSelectElement>()?
-                    .set_value(folder)
+                let sel = el("#graph-folder")?.dyn_into::<HtmlSelectElement>()?;
+                sel.set_value(&format!("={folder}"));
+                sel.dispatch_event(&Event::new("change")?)?;
             } else {
-                MAP.with_borrow_mut(|g| g.focus = key);
-                if b.closest("#graph-matches")?.is_some() {
+                let outside = b.closest("#graph-world")?.is_none();
+                let reset = MAP.with_borrow_mut(|g| {
+                    g.focus = key.clone();
+                    if !g.map.points.contains_key(&key) {
+                        g.near = false;
+                        return true;
+                    }
+                    if outside || g.scale < 0.65 {
+                        let (x, y) = g.map.shifted(&key, &g.offset);
+                        g.scale = g.scale.max(0.9);
+                        g.pan = (-x * g.scale, -y * g.scale);
+                    }
+                    false
+                });
+                if reset {
                     el("#graph-folder")?
                         .dyn_into::<HtmlSelectElement>()?
-                        .set_value("*");
+                        .set_value("*")
+                }
+                if outside {
                     assign("#graph-search", "");
                     show("#graph-matches", false)
                 }
+                draw(reset)?
             }
-            draw(b.closest("#graph-world")?.is_none() || b.class_list().contains("hub"))?
         }
         "link" | "unlink" => {
             let other = if op == "link" {
@@ -155,6 +288,9 @@ pub(super) fn init() -> Outcome<()> {
         nodes: list(&nodes).to_vec(),
         edges: list(&data(&graph, "data-edges")).to_vec(),
         scale: 1.,
+        instant: win()
+            .match_media("(prefers-reduced-motion: reduce)")?
+            .is_some_and(|m| m.matches()),
         ..Graph::default()
     });
     draw(true)?;
@@ -162,10 +298,15 @@ pub(super) fn init() -> Outcome<()> {
         MAP.with_borrow_mut(|g| {
             g.near = false;
             let folder = value("#graph-folder");
-            if let Some(n) = g
-                .nodes
-                .iter()
-                .find(|n| folder == "*" || n["folder"] == folder)
+            if folder != "*"
+                && !g
+                    .nodes
+                    .iter()
+                    .any(|n| n["id"] == g.focus && format!("={}", f(n, "folder")) == folder)
+                && let Some(n) = g
+                    .nodes
+                    .iter()
+                    .find(|n| format!("={}", f(n, "folder")) == folder)
             {
                 g.focus = f(n, "id").to_owned()
             }
@@ -176,14 +317,23 @@ pub(super) fn init() -> Outcome<()> {
         let s = value("#graph-search").to_lowercase();
         show("#graph-matches", !s.is_empty());
         if let Some(m) = find("#graph-matches") {
-            MAP.with_borrow(|g|m.set_inner_html(&html!{@for n in g.nodes.iter().filter(|n|f(n,"title").to_lowercase().contains(&s)).take(15){button data-map="select" data-node=(f(n,"id")){(f(n,"title"))}}}.into_string()))
+            MAP.with_borrow(|g|m.set_inner_html(&html!{@for n in g.nodes.iter().filter(|n|format!("{} {}",f(n,"title"),f(n,"folder")).to_lowercase().contains(s.trim())).take(15){button data-map="select" data-node=(f(n,"id")){(f(n,"title"))}}}.into_string()))
         }
     })?;
     let canvas = el("#graph-canvas")?;
     listen(&canvas, "wheel", |e| {
         if let Some(w) = e.dyn_ref::<web_sys::WheelEvent>() {
             e.prevent_default();
-            zoom(if w.delta_y() > 0. { 0.9 } else { 1.1 })
+            if let Some(c) = find("#graph-canvas") {
+                let r = c.get_bounding_client_rect();
+                zoom(
+                    if w.delta_y() > 0. { 0.87 } else { 1.15 },
+                    (
+                        w.client_x() as f64 - r.left() - r.width() / 2.,
+                        w.client_y() as f64 - r.top() - r.height() / 2.,
+                    ),
+                )
+            }
         }
     })?;
     listen(&canvas, "pointerdown", |e| {
@@ -198,6 +348,19 @@ pub(super) fn init() -> Outcome<()> {
             .map(|t| attr(&t, "data-node"))
             .unwrap_or_default();
         MAP.with_borrow_mut(|g| {
+            g.pointer = p.pointer_id();
+            g.last = 0.;
+            g.delta = (0., 0.);
+            g.followers = if key.is_empty() {
+                vec![]
+            } else {
+                layout::followers(&key, &g.map, &g.offset)
+            };
+            if let Some(t) =
+                target(&e).and_then(|t| t.closest("[data-node],#graph-canvas").ok().flatten())
+            {
+                let _ = t.set_pointer_capture(p.pointer_id());
+            }
             let base = if key.is_empty() {
                 g.pan
             } else {
@@ -212,35 +375,77 @@ pub(super) fn init() -> Outcome<()> {
             return;
         };
         if MAP.with_borrow_mut(|g| {
+            if p.pointer_id() != g.pointer {
+                return false;
+            }
             let Some((key, start, base)) = &g.drag else {
                 return false;
             };
             let (x, y) = (p.client_x() as f64 - start.0, p.client_y() as f64 - start.1);
-            if !g.moved && x.abs() + y.abs() < 4. {
+            if !g.moved && x.hypot(y) < 4. {
                 return false;
             }
             g.moved = true;
             if key.is_empty() {
-                g.pan = (base.0 + x, base.1 + y)
+                g.pan = (base.0 + x, base.1 + y);
+                transform(g);
+                return false;
             } else {
+                g.delta = (x / g.scale, y / g.scale);
                 g.offset
                     .insert(key.clone(), (base.0 + x / g.scale, base.1 + y / g.scale));
             }
             true
         }) {
-            let _ = draw(false);
+            animate();
         }
     })?;
-    for name in ["pointerup", "pointercancel"] {
-        listen(&win(), name, |_| MAP.with_borrow_mut(|g| g.drag = None))?
+    listen(&canvas, "click", |e| {
+        if MAP.with_borrow(|g| g.moved)
+            && e.dyn_ref::<web_sys::MouseEvent>()
+                .is_some_and(|m| m.detail() != 0)
+        {
+            e.prevent_default();
+            e.stop_propagation()
+        }
+    })?;
+    for name in ["pointerup", "pointercancel", "lostpointercapture"] {
+        listen(&win(), name, |e| {
+            MAP.with_borrow_mut(|g| {
+                if e.dyn_ref::<web_sys::PointerEvent>()
+                    .is_some_and(|p| p.pointer_id() == g.pointer)
+                {
+                    g.drag = None
+                }
+            })
+        })?
     }
     listen(&win(), "resize", |_| {
         let _ = draw(true);
     })?;
     listen(&doc(), "keydown", |e| {
-        if e.dyn_ref::<KeyboardEvent>()
-            .is_some_and(|k| k.key() == "Escape")
+        let Some(k) = e.dyn_ref::<KeyboardEvent>() else {
+            return;
+        };
+        if k.is_composing() {
+            return;
+        }
+        if target(&e).is_some_and(|t| t.id() == "graph-search")
+            && !value("#graph-search").is_empty()
         {
+            if k.key() == "Escape" {
+                e.prevent_default();
+                assign("#graph-search", "");
+                show("#graph-matches", false);
+                return;
+            }
+            if k.key() == "Enter"
+                && let Some(b) = find("#graph-matches button")
+            {
+                b.unchecked_into::<HtmlElement>().click()
+            }
+        }
+        if k.key() == "Escape" {
             go("/notes")
         }
     })
