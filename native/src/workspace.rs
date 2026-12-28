@@ -65,6 +65,11 @@ async fn handle(
         }
         Err(e) => return Err(e),
     };
+    if h.get("x-account-id")
+        .is_some_and(|v| v != user.id.to_string().as_str())
+    {
+        return Err(session::denied());
+    }
     if write
         && h.get("x-study-owner")
             .is_some_and(|v| v != user.id.to_string().as_str())

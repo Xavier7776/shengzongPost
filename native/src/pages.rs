@@ -6,7 +6,7 @@ use axum::{
 use maud::{Markup, PreEscaped, html};
 
 mod article;
-mod asset;
+pub(crate) mod asset;
 mod gallery;
 pub use gallery::gallery;
 mod skills;

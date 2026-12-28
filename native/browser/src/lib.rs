@@ -1,12 +1,14 @@
 //! Single page-level event delegation. No React hydration or JavaScript application state.
 mod account;
 mod admin;
+mod community;
 mod discover;
 mod documents;
 mod exams;
 mod gallery;
 mod library;
 mod reader;
+mod research;
 mod search;
 mod shop;
 mod slides;
@@ -299,6 +301,10 @@ fn key(e: Event) {
 }
 #[wasm_bindgen(start)]
 pub fn start() -> Result<(), JsValue> {
+    if find("#research-host").is_some() {
+        return research::init();
+    }
+    community::init()?;
     admin::init()?;
     library::init()?;
     exams::init()?;

@@ -65,7 +65,7 @@ async fn invalid_input_does_not_need_database() {
     for path in ["/api/projects?admin=1", "/api/slides?admin=1"] {
         request(&site, "GET", path, 401).await;
     }
-    request(&site, "POST", "/api/comments", 405).await;
+    request(&site, "POST", "/api/comments", 401).await;
     request(&site, "GET", "/static/../Cargo.toml", 404).await;
     request(&site, "GET", "/api/search?q=", 200).await;
 }

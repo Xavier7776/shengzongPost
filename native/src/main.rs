@@ -1,5 +1,6 @@
 mod account;
 mod admin;
+mod community;
 mod data;
 mod exams;
 mod layout;
@@ -186,7 +187,7 @@ fn app(pool: PgPool, root: &Path) -> Router {
             get(|| async { Redirect::temporary("/api/posts/public") }),
         )
         .route("/api/posts/public", get(routes::posts))
-        .route("/api/comments", get(routes::comments))
+        .merge(community::routes())
         .route("/api/skills", get(routes::skills))
         .route("/api/skills/{slug}", get(routes::skill))
         .route("/api/gallery", get(routes::gallery))

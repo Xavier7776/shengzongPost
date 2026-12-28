@@ -49,9 +49,21 @@ fn mail_key() -> Result<String> {
         .ok_or_else(send_error)
 }
 async fn send(key: &str, to: &str, subject: &str, markup: maud::Markup) -> Result<()> {
+    deliver(key, to, subject, markup, None).await
+}
+async fn deliver(
+    key: &str,
+    to: &str,
+    subject: &str,
+    markup: maud::Markup,
+    reply_to: Option<&str>,
+) -> Result<()> {
     let from =
         env::var("EMAIL_FROM").unwrap_or_else(|_| "MindStack <noreply@zshengzong.top>".to_owned());
-    let data = json!({"from":from,"to":[to],"subject":subject,"html":markup.into_string()});
+    let mut data = json!({"from":from,"to":[to],"subject":subject,"html":markup.into_string()});
+    if let Some(email) = reply_to {
+        data["reply_to"] = json!(email)
+    }
     let response = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(10))
@@ -263,4 +275,38 @@ pub async fn password(
     let (local, domain) = target.split_once('@').unwrap_or_default();
     let masked = format!("{}***@{domain}", local.chars().take(2).collect::<String>());
     Ok(Json(json!({"ok":true,"email":masked})).into_response())
+}
+
+pub async fn contact(
+    Extension(auth): Extension<Auth>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    raw: Body,
+) -> Result<Json<Value>> {
+    let c = auth.config()?;
+    c.guard(&h)?;
+    let mut b = body(raw, 65536).await?;
+    let invalid = || Failure(StatusCode::BAD_REQUEST, "请填写所有必填字段");
+    let email = address(field(&b, "email")).ok_or_else(invalid)?;
+    b["email"] = json!(email);
+    let d = run("site.contact", &b)?;
+    let name = field(&d, "name");
+    if d.is_null() || name.chars().any(char::is_control) {
+        return Err(invalid());
+    }
+    likes::attempts(
+        &c.db,
+        &c.throttle,
+        "contact",
+        &email,
+        &peer.ip().to_string(),
+        3,
+        8,
+        3600,
+    )
+    .await?;
+    deliver(&mail_key()?,"1808571411@qq.com",&format!("[ARC Portfolio] 新消息来自 {name}"),html!{
+ h1{"收到一条新消息"}h2{(name)}p{(email)}pre style="white-space:pre-wrap"{(field(&d,"message"))}
+ },Some(&email)).await?;
+    Ok(Json(json!({"success":true})))
 }

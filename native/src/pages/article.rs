@@ -38,10 +38,12 @@ pub async fn article(
     let comments = data::comments(&pool, &slug).await?;
     let discussion = view("ui.discussion", Value::Null, |slot| match slot {
         "navigation" => nav.clone(),
-        "comments" => html! {section id="comments"{
+        "comments" => html! {section id="comments" data-article=(slug){
             h2 class="text-lg font-black mb-6"{"评论 ("(rows(&comments).len())")"}
-            @for c in rows(&comments){article class="py-4 border-b border-gray-100"{strong{(field(c,"user_name"))} p class="text-sm text-gray-600"{(field(c,"content"))}}}
-            a href="/login" class="text-sm text-blue-600"{"登录后发表评论"}
+            @for c in rows(&comments){article class="py-4 border-b border-gray-100"{strong{(field(c,"user_name"))} p class="text-sm text-gray-600"{(field(c,"content"))}button type="button" class="mt-2 text-gray-400 hover:text-blue-600 text-xs font-bold" data-comment-like=(c["id"]){"赞 · "(c["likes"])}}}
+            a id="comment-login" href="/login" class="text-sm text-blue-600"{"登录后发表评论"}
+            form id="comment" hidden class="mt-4"{textarea required maxlength="1000" name="content" rows="3" class="rounded-xl px-4 py-3 w-full border mb-2" placeholder="写下你的评论…"{}
+            button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-bold"{"发表评论"}p role="status" class="mt-2 text-sm"{}}
         }},
         _ => empty(),
     })?;

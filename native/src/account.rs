@@ -19,7 +19,7 @@ pub fn routes() -> Router<PgPool> {
         .route("/api/follows", get(handle).post(handle))
         .route("/api/reactions", get(handle).post(handle))
         .route("/api/points", get(handle))
-        .route("/api/research/points", get(handle))
+        .route("/api/research/points", get(handle).post(handle))
         .route("/api/user/posts", get(handle))
         .route("/api/user/liked-posts", get(handle))
 }
@@ -45,6 +45,7 @@ async fn handle(
         ("/api/follows", false) => "follow.get",
         ("/api/follows", true) => "follow.toggle",
         ("/api/points", false) => "points",
+        ("/api/research/points", true) => "research.charge",
         ("/api/research/points", false) => "research.points",
         ("/api/user/posts", false) => "user.posts",
         ("/api/user/liked-posts", false) => "user.likes",
@@ -76,7 +77,18 @@ async fn handle(
     }
     let mut plan = run("api.begin", &input)?;
     if write {
-        if plan["read"] == "json" {
+        if plan["read"] == "optional-charge" {
+            let bytes = axum::body::to_bytes(body, 4096)
+                .await
+                .map_err(|_| Failure(StatusCode::PAYLOAD_TOO_LARGE, "请求体过大"))?;
+            input["body"] = if bytes.is_empty() {
+                json!({"requestId":sqlx::query_scalar::<_,String>("SELECT gen_random_uuid()::text").fetch_one(pool).await?})
+            } else {
+                serde_json::from_slice(&bytes)
+                    .map_err(|_| Failure(StatusCode::BAD_REQUEST, "无效 JSON"))?
+            };
+            plan = run("api.begin", &input)?;
+        } else if plan["read"] == "json" {
             input["body"] = workspace::body(body, 4 * 1024 * 1024).await?;
             plan = run("api.begin", &input)?;
         } else {
@@ -114,6 +126,7 @@ async fn handle(
             "markNotificationAsRead"=>json!(sqlx::query("UPDATE notifications SET is_read=true WHERE user_id=$1 AND id::text=$2 AND NOT is_read")
                 .bind(social::int(a,1)?).bind(a[0].as_str()).execute(pool).await?.rows_affected()==1),
             "markAllNotificationsAsRead"=>json!(sqlx::query("UPDATE notifications SET is_read=true WHERE user_id=$1 AND NOT is_read").bind(id()?).execute(pool).await?.rows_affected()),
+            "chargeResearch"=>charge(pool,id()?,a[1].as_str().ok_or_else(missing)?,social::int(a,2)?).await?,
             "getPoints"=>json!(sqlx::query_scalar::<_,i32>("SELECT coalesce(points,0) FROM users WHERE id=$1").bind(id()?).fetch_optional(pool).await?.unwrap_or(0)),
             "getPointHistory"=>Value::Array(sqlx::query_scalar("SELECT to_jsonb(p) FROM point_transactions p WHERE user_id=$1 ORDER BY created_at DESC LIMIT 30").bind(id()?).fetch_all(pool).await?),
             _=>social::execute(pool,key,a).await?
@@ -127,6 +140,28 @@ async fn handle(
         "api.finish",
         &json!({"op":op,"context":plan["context"],"values":values}),
     )?)
+}
+async fn charge(pool: &PgPool, uid: i32, request: &str, cost: i32) -> Result<Value> {
+    let mut tx = pool.begin().await?;
+    let slug = format!("research_{uid}_{request}");
+    let mut remaining =
+        sqlx::query_scalar::<_, i32>("SELECT coalesce(points,0) FROM users WHERE id=$1 FOR UPDATE")
+            .bind(uid)
+            .fetch_one(&mut *tx)
+            .await?;
+    let mut paid=sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT 1 FROM point_transactions WHERE user_id=$1 AND reason='deep_research' AND ref_slug=$2)").bind(uid).bind(&slug).fetch_one(&mut *tx).await?;
+    if !paid && remaining >= cost {
+        remaining =
+            sqlx::query_scalar("UPDATE users SET points=points-$2 WHERE id=$1 RETURNING points")
+                .bind(uid)
+                .bind(cost)
+                .fetch_one(&mut *tx)
+                .await?;
+        sqlx::query("INSERT INTO point_transactions(user_id,amount,reason,ref_slug) VALUES ($1,$2,'deep_research',$3)").bind(uid).bind(-cost).bind(&slug).execute(&mut *tx).await?;
+        paid = true;
+    }
+    tx.commit().await?;
+    Ok(json!({"paid":paid,"remaining":remaining,"refSlug":slug}))
 }
 async fn list(
     pool: &PgPool,
