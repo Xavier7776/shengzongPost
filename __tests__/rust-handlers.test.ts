@@ -8,6 +8,8 @@ import { NextRequest } from 'next/server'
 const { session, admin, calls } = vi.hoisted(() => ({
   session: vi.fn(), admin: vi.fn(),
   calls: Object.fromEntries([
+      'createComment', 'getApprovedComments', 'toggleCommentLike', 'updateCommentStatus', 'deleteComment',
+      'getEditRequestsByUser', 'getEditRequestById',
       'chargeResearch', 'createCursorEffect', 'createFrame', 'createHeroSlide', 'createProject',
       'createResearchReport', 'deleteCursorEffect', 'deleteFrame', 'deleteGalleryImage', 'deleteHeroSlide',
       'deleteProject', 'deleteResearchReport', 'equipCursorEffect', 'equipFrame', 'getAllCommentsAdmin',
@@ -173,5 +175,46 @@ describe('Rust HTTP adapters', () => {
     expect(result.headers.get('cache-control')).toContain('s-maxage=300')
     expect(await result.json()).toMatchObject({ total: 1, crawledAt: 'today', languages: ['Rust'] })
     expect((await request('trending?period=other')).status).toBe(400)
+  })
+})
+
+describe('discussion and review endpoints', () => {
+  it('keeps anonymous comments readable, with no anonymous mutations', async () => {
+    session.mockResolvedValue(null)
+    calls.getApprovedComments.mockResolvedValue([{ id: 2 }])
+    expect(await (await request('comments?slug=example')).json()).toEqual([{ id: 2 }])
+    expect(calls.getApprovedComments).toHaveBeenCalledWith('example', null)
+    expect((await request('comments', 'PATCH', { commentId: 2 })).status).toBe(401)
+    expect(calls.toggleCommentLike).not.toHaveBeenCalled()
+  })
+  it('ignores author and moderation fields supplied by the commenter', async () => {
+    session.mockResolvedValue({ user: { id: '7', name: 'Reader' } })
+    const response = await request('comments', 'POST', {
+      post_slug: 'example', content: '  reply  ', parent_id: '5', user_id: 1, user_name: 'other', status: 'approved',
+    })
+    expect(await response.json()).toMatchObject({ pending: true })
+    expect(calls.createComment).toHaveBeenCalledWith({
+      post_slug: 'example', content: 'reply', parent_id: 5, user_id: 7, user_name: 'Reader',
+    })
+    await request('comments', 'PATCH', { commentId: 2, user_id: 3 })
+    expect(calls.toggleCommentLike).toHaveBeenCalledWith(2, 7)
+  })
+  it('maps moderation decisions and requires administrator permission for deletion', async () => {
+    await request('comments/[id]', 'PATCH', { action: 'reject' })
+    expect(calls.updateCommentStatus).toHaveBeenCalledWith(9, 'rejected')
+    calls.updateCommentStatus.mockRejectedValueOnce(new Error('Comment not found'))
+    expect((await request('comments/[id]', 'PATCH', { action: 'approve' })).status).toBe(404)
+    admin.mockResolvedValueOnce(null)
+    expect((await request('comments/[id]', 'DELETE')).status).toBe(401)
+    expect(calls.deleteComment).not.toHaveBeenCalled()
+    expect(await (await request('comments/[id]', 'DELETE')).json()).toEqual({ ok: true })
+    expect(calls.deleteComment).toHaveBeenCalledWith(9)
+  })
+  it('checks the owner before returning an individual submission', async () => {
+    calls.getEditRequestById.mockResolvedValue({ user_id: 1 })
+    expect((await request('edit-requests/my/[id]')).status).toBe(403)
+    expect((await request('edit-requests/all/[id]')).status).toBe(200)
+    await request('edit-requests')
+    expect(calls.getEditRequestsByUser).toHaveBeenCalledWith(7)
   })
 })

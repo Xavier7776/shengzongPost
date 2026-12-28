@@ -3,14 +3,14 @@ import Link from 'next/link'
 import IntentLink from '@/components/ui/IntentLink'
 import { web } from './web'
 
-type Tag = 'section' | 'header' | 'h1' | 'h2' | 'h3' | 'ol' | 'ul' | 'li' | 'a' | 'main' | 'div' | 'nav' | 'p' | 'button' | 'span' | 'link' | 'route'
+type Tag = 'time' | 'article' | 'strong' | 'img' | 'section' | 'header' | 'h1' | 'h2' | 'h3' | 'ol' | 'ul' | 'li' | 'a' | 'main' | 'div' | 'nav' | 'p' | 'button' | 'span' | 'link' | 'route'
 type Tree = string | { slot: string } | {
   tag: Tag
   props: { key?: string; href?: string; action?: string; className?: string; 'aria-current'?: 'page' }
   children: Tree[]
 }
 export type ViewProps = {
-  view: 'ui.pagination' | 'ui.day' | 'ui.shell' | 'ui.nav' | 'ui.learning' | 'ui.search' | 'ui.results'
+  view: 'ui.hero' | 'ui.pagination' | 'ui.day' | 'ui.shell' | 'ui.nav' | 'ui.learning' | 'ui.search' | 'ui.results'
 
   state: unknown
   slots?: Record<string, ReactNode>
@@ -32,6 +32,7 @@ export function TreeView({ view, state, slots, onAction, onPrepare, invoke }: Om
     if ('slot' in node) return <Fragment key={node.slot}>{slots?.[node.slot]}</Fragment>
     const { key, action, ...attrs } = node.props
     const id = key ?? attrs.href ?? action ?? ('position-' + index)
+    if (node.tag === 'img') return createElement('img', { ...attrs, key: id })
     const children = node.children.map(render)
     const onClick = action && onAction ? () => onAction(action) : undefined
     const prepare = action && onPrepare ? () => onPrepare(action) : undefined

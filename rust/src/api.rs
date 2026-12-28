@@ -6,6 +6,7 @@ mod account;
 mod admin;
 mod catalog;
 mod content;
+mod publication;
 mod workspace;
 fn workspace_op(op: &str) -> bool {
     op.starts_with("study.") || op.starts_with("workbook.")
@@ -45,7 +46,10 @@ pub fn access(data: &Value) -> Reply {
         "posts.list" | "user.posts" | "user.likes" | "skills.list" | "skills.detail"
         | "trending" => "public",
         "points" if nonempty(&data["query"]["userId"]).is_some() => "public",
-        "comments.all" | "edits.all" => "admin",
+        "comments.all" | "edits.all" | "comment.review" | "comment.delete" | "edit.review"
+        | "edit.admin" | "article.create" | "article.patch" | "article.delete"
+        | "article.batch" => "admin",
+        "comment.list" => "optional",
         "newsletter" | "gallery.like" => "public",
         "content.gallery" => "public",
         "content.projects" | "content.slides" if data["query"]["admin"] != "1" => "public",
@@ -64,11 +68,15 @@ pub fn begin(data: &Value) -> Reply {
     }
     let access = access(data)?;
     if access == "admin" && data["admin"] != true {
+        if op == "article.batch" {
+            return Ok(error(403, "无管理员权限"));
+        }
         return Ok(error(
             401,
             match op {
                 "admin.stats" => "未授权",
-                "comments.all" | "edits.all" => "无权限",
+                "comments.all" | "edits.all" | "edit.admin" | "edit.review" | "comment.review"
+                | "comment.delete" => "无权限",
                 name if name.starts_with("content.projects")
                     || name.starts_with("content.slides") =>
                 {
@@ -80,6 +88,9 @@ pub fn begin(data: &Value) -> Reply {
     }
     if access == "account" && uid.is_none() {
         if !data["actor"].is_null() {
+            if op == "article.read" {
+                return Ok(error(401, "无效的用户身份"));
+            }
             return Ok(error(400, "用户信息异常"));
         }
         let msg = if op.starts_with("research.") || op == "points" {
@@ -88,6 +99,9 @@ pub fn begin(data: &Value) -> Reply {
             "请先登录"
         };
         return Ok(error(401, msg));
+    }
+    if publication::handles(op) {
+        return Ok(publication::begin(op, data, uid));
     }
     if data.get("body").is_none() {
         match op {
@@ -141,6 +155,9 @@ pub fn finish(data: &Value) -> Reply {
     let values = &data["values"];
     let first = &values[0];
     let context = &data["context"];
+    if publication::handles(op) {
+        return Ok(publication::finish(op, first, context));
+    }
     Ok(match op {
         "posts.list" | "skills.list" | "skills.detail" | "trending" => {
             catalog::finish(op, values, context)
@@ -214,6 +231,9 @@ pub fn finish(data: &Value) -> Reply {
 pub fn failure(data: &Value) -> Reply {
     let op = data["op"].as_str().unwrap_or_default();
     let cause = data["cause"].as_str().unwrap_or_default();
+    if publication::handles(op) {
+        return Ok(publication::failure(op, cause, data));
+    }
     Ok(match op {
         "frames.buy" | "cursors.buy" | "frames.equip" | "cursors.equip" => error(
             400,

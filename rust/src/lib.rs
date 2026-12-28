@@ -19,7 +19,7 @@ mod search;
 mod server;
 #[cfg(any(feature = "planner", feature = "server", test))]
 mod study;
-#[cfg(any(feature = "web", feature = "panels"))]
+#[cfg(any(feature = "web", feature = "panels", feature = "server"))]
 mod ui;
 #[cfg(feature = "web")]
 mod web;
@@ -50,6 +50,24 @@ pub fn dispatch(op: &str, data: &Value) -> Reply {
         "blog.select" => ui::blog::select(data),
         #[cfg(feature = "web")]
         "ui.pagination" => ui::blog::pagination(data),
+        #[cfg(feature = "server")]
+        "ui.home" => ui::reading::home(),
+        #[cfg(feature = "server")]
+        "ui.section" => ui::reading::section(data),
+        #[cfg(feature = "server")]
+        "ui.reader" => ui::reading::reader(data),
+        #[cfg(feature = "server")]
+        "ui.header" => ui::reading::header(data),
+        #[cfg(feature = "server")]
+        "ui.discussion" => ui::reading::discussion(),
+        #[cfg(feature = "server")]
+        "ui.adjacent" => ui::reading::adjacent(data),
+        #[cfg(feature = "web")]
+        "ui.hero" => ui::hero::render(data),
+        #[cfg(feature = "web")]
+        "hero.action" => ui::hero::action(data),
+        #[cfg(feature = "web")]
+        "reader.key" => ui::blog::shortcut(data),
         #[cfg(feature = "server")]
         "blog.stats" => articles::stats(data),
         #[cfg(feature = "server")]

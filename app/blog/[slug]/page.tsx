@@ -2,7 +2,7 @@ import { isLearnSlug } from '@/lib/reading-stats'
 // 路径：app/blog/[slug]/page.tsx
 import { notFound } from 'next/navigation'
 import { cache, Suspense } from 'react'
-import Link from 'next/link'
+import { ServerView } from '@/lib/ServerView'
 import { ChevronRight } from 'lucide-react'
 import { getPostBySlug as readPublishedPost, getAdjacentPosts } from '@/lib/db'
 import ReadingProgressBar from '@/components/sections/ReadingProgressBar'
@@ -111,23 +111,17 @@ export default async function BlogPostPage({ params }: PageProps) {
     <KeyboardShortcuts prevSlug={prev?.slug} nextSlug={next?.slug} />
     <ReadingHistory slug={slug} title={post.title} />
 
-    <div className="technical-reader-page">
-      <LearnToc study={isLearnPost} />
-      <div className="technical-reader-layout">
-        <div className="reader-article-column" id="blog-reader-root">
-          <nav className="reader-breadcrumb" aria-label="文章位置"><Link href="/blog">博客</Link><ChevronRight size={13} aria-hidden="true" /><span>{isLearnPost ? '技术精读' : post.tags[0] || '技术随笔'}</span></nav>
-          <article className={isLearnPost ? 'technical-reader-article is-learn' : 'technical-reader-article'}>
-            <PostHeader post={post} variant={isLearnPost ? 'learn' : 'standard'} />
-            <Suspense fallback={<PostContentSkeleton />}>
-              <PostContent post={post} />
-            </Suspense>
-          </article>
-          <PostComments post={post} prev={prev} next={next} />
-          <p className="reader-correction"><a href={'mailto:1808571411@qq.com?subject='+encodeURIComponent('文章勘误：'+slug)+'&body='+encodeURIComponent('文章：/blog/'+slug+'\n具体段落或数值：\n问题与原始来源：\n建议更正：')}>发现错误 / 提交勘误</a><span>请注明段落、问题和原始依据。</span></p>
-        </div>
-        <ReaderSources />
-      </div>
-    </div>
+    <ServerView view="ui.reader" state={{
+      learn: isLearnPost, tag: post.tags[0],
+      correction: 'mailto:1808571411@qq.com?subject='+encodeURIComponent('文章勘误：'+slug)+'&body='+encodeURIComponent('文章：/blog/'+slug+'\n具体段落或数值：\n问题与原始来源：\n建议更正：'),
+    }} slots={{
+      toc: <LearnToc study={isLearnPost} />,
+      arrow: <ChevronRight size={13} aria-hidden="true" />,
+      header: <PostHeader post={post} variant={isLearnPost ? 'learn' : 'standard'} />,
+      content: <Suspense fallback={<PostContentSkeleton />}><PostContent post={post} /></Suspense>,
+      discussion: <PostComments post={post} prev={prev} next={next} />,
+      sources: <ReaderSources />,
+    }} />
     </>
   )
 }
