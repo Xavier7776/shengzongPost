@@ -38,6 +38,7 @@ for path in \
     features/notes/notes.module.css \
     features/notes/overview.module.css \
     features/questions/bank.module.css \
+    shared/ui/focusTimer.module.css \
     features/desk/desk.module.css \
     public/training \
     public/cursor-effects \

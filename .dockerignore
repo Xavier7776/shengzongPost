@@ -15,6 +15,9 @@ native/target/
 !app/exams/training/
 !app/exams/training/*.json
 !app/exams/training/*.css
+!shared/
+!shared/ui/
+!shared/ui/focusTimer.module.css
 !features/
 !features/notes/
 !features/notes/*.css

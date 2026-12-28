@@ -100,7 +100,11 @@ pub(super) async fn notes(
             return Ok(layout::page(
                 "/notes",
                 "知屿 · 学习笔记",
-                html! {main id="new-visitor" class="p-8"{"正在打开笔记…"}},
+                if std::env::var("MINDSTACK_PREVIEW_READONLY").as_deref() == Ok("1") {
+                    html! {main class="p-8"{"预览环境只读，访客笔记空间仅在正式站开放。"}}
+                } else {
+                    html! {main id="new-visitor" class="p-8"{"正在打开笔记…"}}
+                },
             )?
             .into_response());
         }
@@ -120,7 +124,7 @@ pub(super) async fn notes(
         storage::note(&c.db, uid, id).await?
     };
     let editing = selected.is_some() || p.contains_key("new");
-    let browse = p.contains_key("list");
+    let browse = p.contains_key("list") || p.get("view").is_some_and(|v| v == "library");
     let trash = p.contains_key("trash");
     let recycled = if trash {
         collection::trash(&c.db, uid).await?
@@ -132,6 +136,25 @@ pub(super) async fn notes(
         .map(|i| field(i, "folder"))
         .filter(|s| !s.is_empty())
         .collect();
+    let standard = [
+        "Java 学习",
+        "LeetCode 算法学习",
+        "论文实验结果",
+        "论文答辩 / 开题答辩",
+        "论文答辩 / 正式答辩",
+        "待定",
+    ];
+    let directory = standard
+        .iter()
+        .copied()
+        .chain(
+            folders
+                .iter()
+                .copied()
+                .filter(|name| !standard.contains(name)),
+        )
+        .collect::<Vec<_>>();
+    let active_folder = p.get("folder").map(String::as_str).unwrap_or_default();
     let mode = p.get("view").map(String::as_str).unwrap_or("知识总结");
     let graph = p.contains_key("graph");
     let summary = if !graph && !editing && !browse && !trash {
@@ -158,21 +181,29 @@ pub(super) async fn notes(
  style{(PreEscaped(css(include_str!("../../../features/notes/notes.module.css"))))
  (PreEscaped(include_str!("../../../features/notes/overview.module.css")))
  (PreEscaped(include_str!("learning.css")))
+ (PreEscaped(include_str!("../../../shared/ui/focusTimer.module.css")))
+ (PreEscaped(include_str!("notebook.css")))
  @if graph{(PreEscaped(format!("@scope (.graph) {{ {} }}",include_str!("../../../features/notes/graph.module.css").replace(".graph",":scope"))))}
  ".root [hidden]{display:none!important}.root .navRow a{flex:1;justify-content:start;padding:6px 10px;overflow:hidden}.root .navRow a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.root .navRow[data-current=true] a{background:var(--tint);color:var(--accent)}.root #folder{min-width:0;width:25%;border:0}.root .meta .state{margin-left:auto}.root .tools{overflow:auto}.root .tools button{flex:none}.root .content .title{field-sizing:content}.root .index a{justify-content:start;padding:5px 10px}.root .index a small{margin-left:auto}.root .thumb img{max-height:180px;object-fit:contain}"}
- main.root id="notes-host" data-nodes=(json!(nodes)) data-summary=(summary) data-owner=(uid) data-id=(id) data-revision=(n["revision"]) data-quiz=(n["quiz"]) data-body=(n["body"]) data-left="true" data-right=(if graph{"false"}else{"true"}) data-embedded="false"{
+ main.root id="notes-host" data-nodes=(json!(nodes)) data-summary=(summary) data-owner=(uid) data-id=(id) data-revision=(n["revision"]) data-quiz=(n["quiz"]) data-body=(n["body"]) data-left="true" data-right=(editing&&!graph) data-embedded="false"{
  aside.side aria-label="笔记目录"{
  header{a.brand href="/notes" aria-label="知屿，返回学习主页"{(icon("mountain",""))"知屿"}button data-panel="left" title="收起目录"{(icon("chevrons-left",""))}}
- a.primary href="/notes?new" title="新建笔记"{(icon("plus",""))"新建笔记"}
+ a.primary href=(format!("/notes?new&folder={}",layout::segment(active_folder))) title="新建笔记"{(icon("plus",""))"新建笔记"}
  a.search href="/notes?list"{(icon("search",""))"全文搜索" kbd{"/"}}
  div.index{
- a href="/notes"{(icon("book-open",""))"学习主页"}
- a href="/notes?graph"{(icon("network",""))"知识图谱"}
- button data-tab="问答"{(icon("message-square",""))"AI 问答"}
+ a href="/notes" aria-current=(!editing&&!graph&&!browse&&!trash){(icon("book-open",""))"学习主页"}
  button data-panel="images"{(icon("image-plus",""))"截图整理"}
- h2{"目录"}
- a href="/notes?list"{(icon("notebook",""))"全部笔记" small{(items.len())}}
- @for f in &folders{a href=(format!("/notes?list&folder={}",layout::segment(f))){(icon("folder",""))span{(f)}}}
+ button data-format-dialog="open"{(icon("clipboard-pen-line",""))"AI 文字排版"}
+ button data-tab="问答"{(icon("message-square",""))"AI 问答"}
+ a href="/notes?graph" aria-current=(graph){(icon("network",""))"知识图谱"}
+ h2{"目录" button id="new-folder" title="新建目录" aria-label="新建目录"{(icon("plus",""))}}
+ a href="/notes?list" aria-current=(browse&&active_folder.is_empty()){(icon("notebook",""))"全部笔记" small{(items.len())}}
+ @for f in &directory{
+ @if f==&standard[3]{button.branch id="defense-folders" aria-expanded="true"{(icon("chevron-down",""))span{"论文答辩"}}}
+ @let count=items.iter().filter(|n|field(n,"folder")==*f).count();
+ a href=(format!("/notes?list&folder={}",layout::segment(f))) title=(f) data-directory=(f) aria-current=(browse&&active_folder==*f) class=(if f.starts_with("论文答辩 / "){"child"}else{""}){(icon("folder",""))span{(f.trim_start_matches("论文答辩 / "))}@if count>0{small{(count)}}}
+ }
+ div id="local-folders"{}
  h2{"最近编辑"}
  @for i in items.iter().take(20){div.navRow data-current=(i["id"]==id){a href=(format!("/notes?id={}",field(i,"id"))){(icon("file-text",""))span{(title(i))}}}}
  @if items.is_empty(){p{"还没有笔记"}}
@@ -193,21 +224,29 @@ pub(super) async fn notes(
  }
  }@else{
  article.paper{
- div.meta{
+ div.meta data-list=(browse){
  button.openLeft data-panel="left" title="笔记目录"{(icon("panel-left",""))}
  @if editing||browse||trash{a.returnHome href="/notes" title="返回学习主页"{(icon("arrow-left",""))}}
  @if editing{
  input id="folder" value=(field(&n,"folder")) maxlength="60" list="folders" placeholder="未分类" aria-label="目录";
- datalist id="folders"{@for f in &folders{option value=(f){}}}
+ datalist id="folders"{@for f in &directory{option value=(f){}}}
  button.state id="save" title="保存笔记 (Ctrl+S)" aria-live="polite"{(if id.is_empty(){"尚未保存"}else{"已保存"})}
  button.versionButton id="versions" title="历史版本" hidden[id.is_empty()]{(icon("history",""))"历史版本"}
  button.readToggle id="read-note"{(icon("book-open",""))"阅读"}
  button.focus data-panel="focus" title="专注模式"{(icon("maximize",""))}
- }@else{b{(if trash{"回收站"}else if browse{"笔记管理"}else{"学习主页"})}a.primary href="/notes?new" style="margin-left:auto"{(icon("plus",""))"新建笔记"}}
- button.openRight title="AI 助手" data-panel="right"{(icon("panel-right",""))}
+ }@else{
+ b{(if trash{"回收站"}else if browse{"笔记管理"}else{"学习主页"})}
+ span.identity{(if uid<0{"访客空间 · 仅此浏览器"}else{"私人空间"})}
+ }
+ @if !browse&&!trash{button.compact id="open-clock" title="窗景专注"{(icon("timer",""))span id="clock-text"{"30:00"}}}
+ @if !editing{
+ @if !browse&&!trash{a.newMobile.manage href="/notes?list"{(icon("notebook",""))"笔记管理"}}
+ a.newMobile.create href=(format!("/notes?new&folder={}",layout::segment(active_folder))){(icon("plus",""))"新建笔记"}
+ }
+ button.openRight title="AI 助手" data-panel="right"{(icon("panel-right",""))span{"AI 助手"}}
  }
  p.error id="notice" role="alert" hidden{}
- div.scroll{
+ div.scroll data-home=(!editing&&!browse&&!trash){
  @if editing{
  div.content{
  textarea.title id="note-title" rows="1" maxlength="120" placeholder="未命名笔记"{(field(&n,"title"))}
@@ -250,6 +289,24 @@ pub(super) async fn notes(
  }
  div.inside id="learn-panel" hidden{}
  }
+ dialog.window id="timer-window" aria-label="窗景专注" style="background-image:url(/study-window.webp)"{
+ button.close id="close-clock"{(icon("arrow-down-right",""))"收起窗景"}
+ div.glass{p role="status" id="clock-status"{"准备专注"}div role="timer" id="clock-full"{"30:00"}
+ div.controls{select id="clock-duration" aria-label="专注时长"{@for n in [15,25,30,45,60]{option value=(n) selected[n==30]{(n)" 分钟"}}}
+ button id="clock-toggle"{"开始专注"}button id="clock-reset" title="重置计时"{(icon("rotate-ccw",""))}}}}
+ dialog.modal.history id="format-dialog" aria-label="AI 文字排版"{
+ header{"AI 文字排版" button data-format-dialog="close" aria-label="关闭文字排版"{(icon("x",""))}}
+ div.formatBody{
+ p.hint{"文字留在本地。选择 AI 排版后才会发送给模型。"}
+ div.actions{button data-format-dialog="raw"{"原文"}button data-format-dialog="preview"{"排版预览"}}
+ textarea id="format-source" maxlength="16000" aria-label="待排版文字" placeholder="在这里粘贴答辩题、问答记录或学习资料…" {}
+ section id="format-preview" hidden aria-label="排版预览"{}
+ p.hint id="format-status" role="status"{}
+ div.actions{label{"目录" select id="format-folder" aria-label="排版目录"{option value=""{"自动归档"}@for f in &directory{option value=(f) selected[active_folder==*f]{(f)}}}}
+ @if editing{select id="format-method" aria-label="保存方式"{option value="new"{"新建笔记"}option value="append"{"追加到当前笔记"}}}}
+ div.actions{@if uid>0||std::env::var("NOTES_GUEST_AI").as_deref()==Ok("true"){button data-format-dialog="ai"{"AI 排版"}}
+ button.primary data-format-dialog="commit" id="format-commit"{"预览排版"}}
+ }}
  dialog.modal.history id="backup-panel" aria-label="完整备份"{
 header{"完整备份" button data-backup="close" aria-label="关闭窗口"{(icon("x",""))}}
 div style="padding:20px;display:grid;gap:16px"{

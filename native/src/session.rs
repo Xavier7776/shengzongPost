@@ -43,8 +43,11 @@ pub fn random<const N: usize>() -> Result<[u8; N]> {
     Ok(out)
 }
 impl Auth {
-    pub async fn from_env() -> std::result::Result<Self, Box<dyn std::error::Error>> {
-        let Ok(db) = env::var("MINDSTACK_ACCOUNT_DATABASE_URL") else {
+    pub async fn from_env(
+        preview: Option<&PgPool>,
+    ) -> std::result::Result<Self, Box<dyn std::error::Error>> {
+        let db = env::var("MINDSTACK_ACCOUNT_DATABASE_URL").ok();
+        if preview.is_none() && db.is_none() {
             return Ok(Self(None));
         };
         let origin = env::var("MINDSTACK_ORIGIN")?;
@@ -61,11 +64,15 @@ impl Auth {
         if secret.trim().len() < 32 || throttle.trim().is_empty() {
             return Err("Invalid account secrets".into());
         }
-        let db = PgPoolOptions::new()
-            .max_connections(5)
-            .acquire_timeout(Duration::from_secs(5))
-            .connect(&db)
-            .await?;
+        let db = if let Some(pool) = preview {
+            pool.clone()
+        } else {
+            PgPoolOptions::new()
+                .max_connections(5)
+                .acquire_timeout(Duration::from_secs(5))
+                .connect(&db.ok_or("Missing account database")?)
+                .await?
+        };
         Ok(Self(Some(Arc::new(Config {
             db,
             origin,

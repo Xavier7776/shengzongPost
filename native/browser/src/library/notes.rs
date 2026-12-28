@@ -3,6 +3,7 @@ mod backup;
 mod compose;
 mod graph;
 mod history;
+mod home;
 mod inbox;
 mod learn;
 use web_sys::{HtmlDocument, HtmlElement, Node};
@@ -267,6 +268,15 @@ pub(super) async fn attach(url: String) -> Outcome<()> {
 }
 async fn action(button: Element) -> Outcome<()> {
     let host = el("#notes-host")?;
+    if let Some(op) = button.get_attribute("data-format-dialog") {
+        if let Err(e) = home::format(&op).await {
+            caption("#format-status", &e.as_string().unwrap_or_default());
+        }
+        return Ok(());
+    }
+    if home::click(&button)? {
+        return Ok(());
+    }
     if button.has_attribute("data-inbox") {
         return inbox::action(&button).await;
     }
@@ -397,6 +407,7 @@ async fn action(button: Element) -> Outcome<()> {
     Ok(())
 }
 pub fn init() -> Outcome<()> {
+    home::init()?;
     backup::init()?;
     graph::init()?;
     learn::init()?;

@@ -1,0 +1,16 @@
+.root .scroll[data-home=true]{background:var(--rail)}
+.root .side .index>a,.root #local-folders a{gap:11px;font-weight:450;padding:0 12px;min-height:35px;margin:1px 0}
+.root .index>a[aria-current=true]{background:var(--tint);color:var(--accent);box-shadow:inset 3px 0 var(--accent);font-weight:600}
+.root .side .index>a.child{padding-left:36px;font-size:13px}
+.root .index>a.child svg{width:14px;height:14px}
+.root .meta .newMobile{min-height:35px}
+.root .meta .openRight span{font-weight:500}
+.root .formatBody{padding:18px;display:grid;gap:12px}
+.root .formatBody :is(textarea,section){width:100%;min-height:30vh;max-height:45vh;resize:vertical;overflow:auto;white-space:pre-wrap;border:1px solid var(--line);border-radius:10px;padding:15px}
+.root .formatBody h3{font-size:18px;font-weight:700}
+.root .formatBody .actions{display:flex;justify-content:space-between;gap:8px}
+.root .formatBody select{max-width:160px}
+.root .formatBody button.primary{padding:6px 12px}
+.root #timer-window[open]{display:grid}
+@media(min-width:900px){.root .meta[data-list=false] .create{display:none}}
+@media(max-width:899px){.root .meta .manage,.root .meta .openRight span{display:none}}

@@ -8,6 +8,7 @@ RUN rustup toolchain install 1.101.0 --profile minimal --target wasm32-unknown-u
 COPY native/ native/
 COPY rust/Cargo.toml rust/Cargo.lock rust/
 COPY rust/src/ rust/src/
+COPY shared/ui/focusTimer.module.css shared/ui/
 COPY features/desk/desk.module.css features/desk/
 COPY features/notes/*.css features/notes/
 COPY features/questions/bank.module.css features/questions/
