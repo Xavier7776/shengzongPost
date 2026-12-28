@@ -1,6 +1,9 @@
 'use client'
 
 import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { readNote } from '../desk/read'
+import { cached, remember as cacheNote } from '../desk/cache'
+import { canPrefetch } from '@/shared/prefetch'
 import More from '../desk/More'
 import type { NotesBridge } from '../desk/model'
 import type { Editor } from '@tiptap/react'
@@ -24,8 +27,8 @@ import { imageUrl, thumbnailUrl, message, request, useNotebook } from './client'
 import { useCapture } from './useCapture'
 import s from './notes.module.css'
 
-const NoteReader=lazy(()=>import('./NoteReader'))
-const NoteEditor=lazy(()=>import('./NoteEditor'))
+const LazyReader=lazy(()=>import('./NoteReader'))
+const LazyEditor=lazy(()=>import('./NoteEditor'))
 const Graph=lazy(()=>import('./KnowledgeGraph'))
 const Ask=lazy(()=>import('./Ask').then(m=>({default:m.Ask})))
 const Related=lazy(()=>import('./LearningPanel').then(m=>({default:m.Related})))
@@ -264,9 +267,35 @@ export default function Notes({ desk, owner, entries, initial, aiAvailable, pend
     }
   }, [active, embedded])
 
+  // A refreshed directory may arrive after selecting an item from the cache.
+  // Never change the document beneath a writer or an open editor.
+  const [NoteEditor, prepareEditor] = useState<typeof import('./NoteEditor').default | typeof LazyEditor>(() => LazyEditor)
+  const [NoteReader, prepareReader] = useState<typeof import('./NoteReader').default | typeof LazyReader>(() => LazyReader)
+  const [directory, setDirectory] = useState(entries)
+  if (desk && directory !== entries) {
+    setDirectory(entries)
+    if (!locked && (status === '已保存' || status === '新笔记')) {
+      setItems(previous => {
+        const newer = new Map(previous.map(row => [row.id, row]))
+        return entries.map(row => {
+          const local = newer.get(row.id)
+          return local && (local.revision ?? 0) > (row.revision ?? 0) ? local : row
+        })
+      })
+      if (lib.active && initial && initial.id === note.id && initial.revision > note.revision) show(initial)
+    }
+  }
+  useEffect(() => {
+    if (!embedded || !home || !canPrefetch()) return
+    let active = true
+    void import('./NoteEditor').then(m => { if (active) prepareEditor(() => m.default) }).catch(() => {})
+    void import('./NoteReader').then(m => { if (active) prepareReader(() => m.default) }).catch(() => {})
+    return () => { active = false }
+  }, [embedded, home])
+
   function jump(id:string, quote?:string) {
     locate(quote ? { id,quote } : null)
-    if (id === note.id) {
+    if (id === note.id && (!desk || items.find(item => item.id === id)?.revision === note.revision)) {
       if(defenseFolders.includes(note.folder))setReading(true)
       setGraph(false)
       setHighlighted(id)
@@ -328,7 +357,21 @@ export default function Notes({ desk, owner, entries, initial, aiAvailable, pend
         setItems(list => list.filter(i => i.id !== n.id))
         setFilter('')
       }
-      const next = id ? await request<Saved>('?id=' + id) : { ...blank(), folder: deleting ? '' : filter }
+      const local = id && desk ? await cached<Saved>(owner, 'note:' + id) : undefined
+      const hit = local && local.id === id && local.revision === items.find(row => row.id === id)?.revision
+      const next = !id ? { ...blank(), folder: deleting ? '' : filter }
+        : hit ? local : desk ? await readNote(owner, id) : await request<Saved>('?id=' + id)
+      if (!next) throw Error('找不到笔记，请刷新目录。')
+      if (desk && id && !hit) void cacheNote(owner, 'note:' + id, next)
+      if (hit && id && navigator.onLine) {
+        void readNote(owner, id, local.revision).then(fresh => {
+          if (!fresh || fresh.revision <= local.revision) return
+          void cacheNote(owner, 'note:' + id, fresh)
+          setItems(rows => rows.map(row => row.id === id && row.revision === local.revision
+            ? { ...row, title: fresh.title, folder: fresh.folder, revision: fresh.revision } : row))
+          if (current.current === local) warn('其他设备更新了这篇笔记，重新打开可查看新版。')
+        }).catch(err => { if (current.current === local) warn(message(err)) })
+      }
       show(next)
       setGraph(false)
       backToLibrary.current=lib.active

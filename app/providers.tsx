@@ -1,5 +1,6 @@
 'use client'
 
+import DeskSession from '@/features/desk/DeskSession'
 import CursorGlow from '@/components/ui/CursorGlow'
 import CursorFollower from '@/components/ui/CursorFollower'
 import AnalyticsTracker from '@/components/AnalyticsTracker'
@@ -12,6 +13,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
   if (pathname === '/notes') return <>{children}</>
   return (
     <SessionProvider refetchOnWindowFocus={true}>
+      <DeskSession />
       <PointsToastProvider>
         <CursorGlow />
         <CursorFollower />

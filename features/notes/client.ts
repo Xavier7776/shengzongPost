@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { remember } from '../desk/cache'
 import type { Entry, Saved } from './model'
 import { maxImageChars } from '@/features/questions/model'
 
@@ -56,6 +57,7 @@ export function useNotebook(owner: number, entries: Entry[], initial: Saved) {
         const row = await request<{ revision: number; updated: string }>('', {
           owner, id, revision, type: 'save', draft: { title, folder, body, quiz },
         })
+        if (owner > 0) void remember(owner, 'note:' + id, { ...snapshot, revision: row.revision })
         dirty.current = snapshot !== current.current
         current.current = { ...current.current, revision: row.revision }
         setNote(current.current)

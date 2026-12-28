@@ -4,7 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import LearningDesk from '../desk/LearningDesk'
 import type { Question } from '../questions/model'
 import RecordEditor, { type TaskRecordDraft } from '@/features/study-records/RecordEditor'
-import { fetchStudyRecords, writeStudyRecord } from '@/features/study-records/client'
+import { readHome, SessionChanged } from '../desk/read'
+import { remember } from '../desk/cache'
+import { writeStudyRecord } from '@/features/study-records/client'
 import { limits, type Entry, type SavedEntry } from '@/features/study-records/model'
 import { chinaDate } from '@/lib/learn/document'
 import { defaultDay, defaultPlan, type SavedPlan, type StudyPlan } from './model'
@@ -21,13 +23,13 @@ async function apiData(response: Response) {
   return data
 }
 
-export default function StudyWorkspace({ owner, bank, start, initialPlan, initialRecords, today: initialToday, loadFailed }: {
-  owner: number; bank: Question[] | null; start?: string
+export default function StudyWorkspace({ owner, bank, start, initialPlan, initialRecords, today: initialToday, loadFailed, stale = false }: {
+  owner: number; bank?: Question[] | null; stale?: boolean; start?: string
   initialPlan: SavedPlan; initialRecords: SavedEntry[] | undefined; today: string; loadFailed: boolean
 }) {
   const [saved, setSaved] = useState(initialPlan)
   const [recordList, setRecordList] = useState<SavedEntry[] | null | undefined>(initialRecords)
-  const [recordsFailed, setRecordsFailed] = useState(false)
+  const [recordsFailed, setRecordsFailed] = useState(stale)
   const [today, setToday] = useState(initialToday)
   const [editDay, setEditDay] = useState(false)
   const taskDrafts = useRef(new Map<string, TaskRecordDraft>())
@@ -51,25 +53,48 @@ export default function StudyWorkspace({ owner, bank, start, initialPlan, initia
   const daily = useMemo(() => planDay(snapshot, today, recordList ?? noRecords), [snapshot, today, recordList])
   const selectedDay = snapshot.days[date] ?? defaultDay
 
+  // A late refresh must never reset a draft or replace a newer local write.
+  const [source, setSource] = useState({ initialRecords, stale })
+  if (source.initialRecords !== initialRecords || source.stale !== stale) {
+    setSource({ initialRecords, stale })
+    if (!busy && !editDay && !recordDraft && initialPlan.revision >= saved.revision) setSaved(initialPlan)
+    if (!busy && initialRecords) setRecordList(initialRecords)
+    setRecordsFailed(stale)
+  }
+
+  const latest = useRef({ saved, recordList, editDay, recordDraft })
+  useEffect(() => {
+    latest.current = { saved, recordList, editDay, recordDraft }
+  }, [saved, recordList, editDay, recordDraft])
+  useEffect(() => {
+    if (recordList) void remember(owner, 'home', { plan: saved.revision ? saved : null, records: recordList })
+  }, [owner, saved, recordList])
+
   const refreshRecords = useCallback(async () => {
     recordsRead.current?.abort()
     const request = new AbortController()
     recordsRead.current = request
     try {
-      const next = await fetchStudyRecords(request.signal)
+      const { saved, recordList } = latest.current
+      const next = await readHome(owner, { plan: saved, records: recordList ?? [] }, request.signal)
       if (!request.signal.aborted) {
-        setRecordList(next)
+        setRecordList(next.records)
+        if (next.plan && !latest.current.editDay && !latest.current.recordDraft) {
+          const plan = next.plan
+          setSaved(current => plan.revision > current.revision ? plan : current)
+        }
         setRecordsFailed(false)
       }
     } catch (failure) {
       if (request.signal.aborted) return
+      if (failure instanceof SessionChanged) { location.reload(); return }
       setRecordList(current => current ?? null)
       setRecordsFailed(true)
       throw failure
     } finally {
       if (recordsRead.current === request) recordsRead.current = null
     }
-  }, [])
+  }, [owner])
 
   useEffect(() => {
     function refreshWhenVisible() {
@@ -78,9 +103,11 @@ export default function StudyWorkspace({ owner, bank, start, initialPlan, initia
       if (!recordsRead.current && !requestInFlight.current) void refreshRecords().catch(() => undefined)
     }
     if (initialRecords === undefined) refreshWhenVisible()
+    window.addEventListener('online', refreshWhenVisible)
     document.addEventListener('visibilitychange', refreshWhenVisible)
     const interval = window.setInterval(refreshWhenVisible, 60_000)
     return () => {
+      window.removeEventListener('online', refreshWhenVisible)
       window.clearInterval(interval)
       document.removeEventListener('visibilitychange', refreshWhenVisible)
       recordsRead.current?.abort()
@@ -90,6 +117,7 @@ export default function StudyWorkspace({ owner, bank, start, initialPlan, initia
 
   async function run<T>(request: () => Promise<T>) {
     if (requestInFlight.current) return
+    recordsRead.current?.abort()
     requestInFlight.current = true
     setBusy(true)
     setError('')

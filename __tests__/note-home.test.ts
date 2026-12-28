@@ -29,7 +29,7 @@ import { diagnose, parseDigest, recommend, type Attempt } from '@/features/notes
 const {sql,admin}=vi.hoisted(()=>({sql:vi.fn(),admin:vi.fn(async():Promise<number|null>=>null)}))
 vi.mock('@/lib/db/_core',()=>({sql}))
 vi.mock('@/lib/auth',()=>({getAdminAccountId:async()=>null}))
-vi.mock('@/lib/authOptions',()=>({authOptions:{}}))
+vi.mock('@/lib/authOptions',()=>({createAuthOptions:()=>({})}))
 vi.mock('next-auth',()=>({getServerSession:async()=>{
   const id=await admin()
   return id?{user:{id,role:'admin'}}:null
@@ -63,7 +63,7 @@ async function guest() {
 }
 beforeAll(async()=>{
   vi.stubEnv('AUTH_RATE_LIMIT_SECRET','isolated-note-test')
-  await db.exec("CREATE TABLE users(id int PRIMARY KEY,role text DEFAULT 'admin'); INSERT INTO users(id) VALUES (3),(4);")
+  await db.exec("CREATE TABLE users(id int PRIMARY KEY,email text,password text,role text DEFAULT 'admin'); INSERT INTO users(id) VALUES (3),(4);")
   const migrate=(name:string)=>db.exec(readFileSync('supabase/migrations/'+name+'.sql','utf8'))
   await migrate('055_auth_rate_limits')
   for(const file of ['064_study_notes','065_study_captures','066_study_learning','067_study_workspace']) await migrate(file)
