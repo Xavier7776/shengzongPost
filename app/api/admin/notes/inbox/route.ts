@@ -1,3 +1,4 @@
+import { server } from '@/lib/rust'
 import { randomUUID } from 'node:crypto'
 import { noteOwner } from '@/lib/db/note-space'
 import { withWriteGuard } from '@/lib/security/write-guard'
@@ -39,19 +40,21 @@ export async function GET(request: Request) {
 export const POST = withWriteGuard(async request => {
   const owner = await noteOwner(request)
   if (!owner) return denied()
-  const { type, imageId, image, target, revision, version, manual, folder, owner: account } = await request.json()
-  if (account !== owner) return denied()
+  const body = await request.json()
+  const type = server<'denied' | 'invalid' | 'restoreImages' | 'restore' | 'stage' | 'discard' | 'keep' | 'apply'>(
+    'learning.command', { owner, target: 'inbox', body: { ...body, image: undefined } },
+  )
+  if (type === 'denied') return denied()
+  if (type === 'invalid') return invalid()
+  const { imageId, image, target, revision, version, manual, folder } = body
   if (type === 'restoreImages') {
-    if (!validId(target) || !Number.isSafeInteger(revision)) return invalid()
     const saved=await restoreImages(owner,target,revision)
     return saved ? reply(saved) : stale()
   }
   if (type === 'restore') {
-    if (!validId(target) || !Number.isSafeInteger(version) || !Number.isSafeInteger(revision)) return invalid()
     const saved = await restoreVersion(owner, target, revision, version)
     return saved ? reply(saved) : stale()
   }
-  if (!validId(imageId)) return invalid()
   if (type === 'stage') {
     if (!await allowAuthAttempt(request, 'note-upload', String(owner))) return reply({ error: '请稍后再上传。' }, 429)
     const hash = await fingerprint(image)
@@ -67,7 +70,6 @@ export const POST = withWriteGuard(async request => {
     return reply({ ok: true })
   }
   const keep = type === 'keep'
-  if ((!keep && type !== 'apply') || (target !== null && !validId(target))) return invalid()
   const previous = target ? await loadNote(owner, target) : null
   if (target && !previous) return stale()
   let draft

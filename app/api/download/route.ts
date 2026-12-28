@@ -1,3 +1,4 @@
+import { server } from '@/lib/rust'
 import { logFailure } from '@/lib/security/log'
 import { allowedAssetUrl } from '@/lib/security/remote-assets'
 // Only pinned GitHub assets from this repository and allowlisted historical assets.
@@ -7,11 +8,6 @@ export const runtime = 'nodejs'
 const MAX_DOWNLOAD_BYTES = 64 * 1024 * 1024
 const DOWNLOAD_TIMEOUT_MS = 60_000
 
-function contentType(filename: string) {
-  if (/\.md$/i.test(filename)) return 'text/markdown; charset=utf-8'
-  if (/\.pdf$/i.test(filename)) return 'application/pdf'
-  return 'application/octet-stream'
-}
 
 /** Limit downloaded bytes even when the upstream omits Content-Length. */
 function boundedBody(body: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> {
@@ -37,11 +33,13 @@ function boundedBody(body: ReadableStream<Uint8Array>): ReadableStream<Uint8Arra
 
 export async function GET(req: NextRequest) {
   const raw = req.nextUrl.searchParams.get('url')
-  if (!raw) return Response.json({ error: '缺少 url 参数' }, { status: 400 })
-  const target = allowedAssetUrl(raw)
-  if (!target) return Response.json({ error: '只允许本站可信 HTTPS 附件' }, { status: 403 })
-  const requestedName = req.nextUrl.searchParams.get('filename') ?? 'attachment'
-  const filename = requestedName.slice(0, 180).replace(/[\r\n]/g, '').trim() || 'attachment'
+  const target = raw ? allowedAssetUrl(raw) : null
+  const plan = server<{ status: number; error: string } | { filename: string; mime: string }>('site.download', {
+    missing: !raw, trusted: Boolean(target), filename: req.nextUrl.searchParams.get('filename'),
+  })
+  if ('error' in plan) return Response.json({ error: plan.error }, { status: plan.status })
+  if (!target) return new Response(null, { status: 403 })
+  const { filename, mime } = plan
 
   try {
     // redirect:manual is deliberate: never follow a trusted host to an unchecked host/IP.
@@ -61,7 +59,7 @@ export async function GET(req: NextRequest) {
     return new Response(boundedBody(upstream.body), {
       status: 200,
       headers: {
-        'Content-Type': contentType(filename),
+        'Content-Type': mime,
         'Content-Disposition': 'attachment; filename*=UTF-8' + String.fromCharCode(39,39) + encodeURIComponent(filename),
         'Cache-Control': 'private, max-age=3600',
         'X-Content-Type-Options': 'nosniff',

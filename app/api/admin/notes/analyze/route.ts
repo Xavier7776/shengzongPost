@@ -7,8 +7,8 @@ import { candidates, pendingImage, savePlan } from '@/lib/db/study-captures'
 import { studyFolders } from '@/features/notes/categories'
 import { proposal } from '@/features/notes/organize'
 import { readImage } from '@/lib/db/study-notes'
-import { validId } from '@/features/questions/model'
-import { parseAnalysis, styles, textOK } from '@/features/notes/model'
+import { server } from '@/lib/rust'
+import { parseAnalysis, styles } from '@/features/notes/model'
 
 export const maxDuration = 60
 const reply = (data: object, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } })
@@ -35,11 +35,9 @@ export const POST = withWriteGuard(async request => {
   const owner = await noteOwner(request)
   if (!owner) return reply({ error: '请登录管理员账号。' }, 401)
   const data = await request.json()
-  const staged = data.inbox === true
-  if (data.owner !== owner || !validId(data.imageId) || (staged
-    ? ![data.id, data.last].every(id => id === null || validId(id))
-    : !validId(data.id) || !textOK(data.context, 3000)))
-    return reply({ error: '笔记或图片信息无效。' }, 400)
+  const mode = server<string>('learning.command', { target: 'analyze', owner, body: data })
+  if (mode !== 'saved' && mode !== 'staged') return reply({ error: '笔记或图片信息无效。' }, 400)
+  const staged = mode === 'staged'
   const style = styles.find(item => item === data.style)
   if (!style) return reply({ error: '请选择分析模式。' }, 400)
   if (!aiEnabled(owner)) return reply({error:'当前访客空间未开启 AI。'},403)

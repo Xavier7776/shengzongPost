@@ -1,3 +1,4 @@
+import { server } from '@/lib/rust'
 import { logFailure } from '@/lib/security/log'
 import { withWriteGuard } from '@/lib/security/write-guard'
 import { NextRequest, NextResponse } from 'next/server'
@@ -33,11 +34,13 @@ async function handlePATCH(req:NextRequest,{params}:Ctx) {
     if(!payload || typeof payload!=='object' || Array.isArray(payload))return NextResponse.json({error:'修订契约必须为对象'},{status:400})
     const {edition,previousFingerprint}=payload
     const verdict=validateEdition(edition)
-    if(!verdict.ok || edition.version!==2 || slugFor(edition)!==slug || typeof previousFingerprint!=='string' || !/^[a-f0-9]{64}$/.test(previousFingerprint))
+    const status=server<number>('learning.edition',{action:'revise',contract:true,valid:verdict.ok,
+      version:edition?.version,slug,expected:verdict.ok?slugFor(edition):null,previous:previousFingerprint})
+    if(status!==200)
       return NextResponse.json({error:'修订契约不完整',details:verdict.errors},{status:400})
     return NextResponse.json(await reviseEdition(edition as EditionV2,previousFingerprint),{headers:{'Cache-Control':'private, no-store'}})
   } catch(error) {
-    if(error instanceof PublicationError)return NextResponse.json({error:error.category,committed:error.committed,details:error.reasons},{status:error.category==='conflict'?409:error.category==='source_unverified'?422:503})
+    if(error instanceof PublicationError)return NextResponse.json({error:error.category,committed:error.committed,details:error.reasons},{status:server<number>('learning.edition',{action:'failure',revision:true,category:error.category})})
     if(error instanceof SyntaxError)return NextResponse.json({error:'JSON 格式错误'},{status:400})
     logFailure('app/api/admin/learn/[slug]')
     return NextResponse.json({error:'修订失败，请先回读版本，勿盲目重试'},{status:500})

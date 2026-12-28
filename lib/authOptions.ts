@@ -1,4 +1,4 @@
-// lib/authOptions.ts
+import { server } from '@/lib/rust'
 import GitHub from 'next-auth/providers/github'
 import CredentialsProvider from 'next-auth/providers/credentials'
 import type { NextAuthOptions } from 'next-auth'
@@ -42,8 +42,9 @@ export const createAuthOptions = (lookup: AccountLookup = getUserById): NextAuth
         const user = await getUserByEmail(email)
         if (!user) return null
         const valid = await bcrypt.compare(credentials.password, user.password)
-        if (!valid) return null
-        if (!user.verified) return null
+        if (!server<boolean>('identity.session', {
+          operation: 'credentials', passwordMatches: valid, verified: Boolean(user.verified),
+        })) return null
         return {
           id: String(user.id),
           name: user.name,
@@ -56,11 +57,12 @@ export const createAuthOptions = (lookup: AccountLookup = getUserById): NextAuth
   ],
   callbacks: {
     async signIn({ account, profile }) {
-      if (account?.provider === 'github') {
-        const githubProfile = profile as { login?: string }
-        return Boolean(process.env.ADMIN_GITHUB_USERNAME && githubProfile?.login === process.env.ADMIN_GITHUB_USERNAME)
-      }
-      return true
+      const githubProfile = profile as { login?: string }
+      return server<boolean>('identity.session', {
+        operation: 'provider', github: account?.provider === 'github',
+        configured: Boolean(process.env.ADMIN_GITHUB_USERNAME),
+        loginMatches: githubProfile?.login === process.env.ADMIN_GITHUB_USERNAME,
+      })
     },
     async session({ session, token }) {
       if (!token.dbId) { session.user = undefined; return session }
@@ -89,8 +91,11 @@ export const createAuthOptions = (lookup: AccountLookup = getUserById): NextAuth
         const id = Number(token.dbId ?? token.sub)
         if (!Number.isSafeInteger(id) || id <= 0) return {}
         dbUser ??= await lookup(id)
-        if (!dbUser || normalizeEmail(token.email) !== normalizeEmail(dbUser.email)) return {}
-        if (token.passwordStamp && token.passwordStamp !== passwordSessionStamp(id, dbUser.password)) return {}
+        if (!dbUser || !server<boolean>('identity.session', {
+          operation: 'refresh', github: account?.provider === 'github', administrator: dbUser.role === 'admin',
+          emailMatches: normalizeEmail(token.email) === normalizeEmail(dbUser.email),
+          versionMatches: !token.passwordStamp || token.passwordStamp === passwordSessionStamp(id, dbUser.password),
+        })) return {}
         token.dbId = String(dbUser.id)
         token.role = dbUser.role
         // Legacy JWTs have no password version; avoid silently invalidating all existing sessions.

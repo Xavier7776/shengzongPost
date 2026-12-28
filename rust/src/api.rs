@@ -46,9 +46,9 @@ pub fn access(data: &Value) -> Reply {
         "posts.list" | "user.posts" | "user.likes" | "skills.list" | "skills.detail"
         | "trending" => "public",
         "points" if nonempty(&data["query"]["userId"]).is_some() => "public",
-        "comments.all" | "edits.all" | "comment.review" | "comment.delete" | "edit.review"
-        | "edit.admin" | "article.create" | "article.patch" | "article.delete"
-        | "article.batch" => "admin",
+        "images.list" | "images.delete" | "comments.all" | "edits.all" | "comment.review"
+        | "comment.delete" | "edit.review" | "edit.admin" | "article.create" | "article.patch"
+        | "article.delete" | "article.batch" => "admin",
         "comment.list" => "optional",
         "newsletter" | "gallery.like" => "public",
         "content.gallery" => "public",
@@ -75,8 +75,8 @@ pub fn begin(data: &Value) -> Reply {
             401,
             match op {
                 "admin.stats" => "未授权",
-                "comments.all" | "edits.all" | "edit.admin" | "edit.review" | "comment.review"
-                | "comment.delete" => "无权限",
+                "images.list" | "images.delete" | "comments.all" | "edits.all" | "edit.admin"
+                | "edit.review" | "comment.review" | "comment.delete" => "无权限",
                 name if name.starts_with("content.projects")
                     || name.starts_with("content.slides") =>
                 {
@@ -142,6 +142,16 @@ pub fn begin(data: &Value) -> Reply {
                 json!({"quota":"newsletter","key":email,"calls":[["subscribeNewsletter",[email]]]})
             }
         }
+        "images.list" => pass(
+            "getPostImages",
+            data["query"]["slug"]
+                .as_str()
+                .map_or(json!([]), |s| json!([s])),
+        ),
+        "images.delete" => match positive(&data["query"]["id"]) {
+            Some(id) => json!({"calls":[["deletePostImage",[id]]],"asset":"optional"}),
+            None => error(400, "缺少 id"),
+        },
         "comments.all" => pass("getAllCommentsAdmin", json!([])),
         "edits.all" => pass("getAllEditRequests", json!([])),
         "posts.list" | "user.posts" | "user.likes" | "skills.list" | "skills.detail"
@@ -183,6 +193,8 @@ pub fn finish(data: &Value) -> Reply {
             json!({"notifications":first,"page":context["page"],"pageSize":context["pageSize"]}),
         ),
         "notifications.read" | "notifications.all" => response(json!({"ok":true,"updated":first})),
+        "images.delete" if first.is_null() => error(404, "记录不存在"),
+        "images.delete" => response(json!({"ok":true})),
         "notifications.count" => response(json!({"count":first})),
         "points" if values.get(1).is_some() => private(json!({"points":first,"history":values[1]})),
         "points" => private(json!({"points":first})),
@@ -252,7 +264,8 @@ pub fn failure(data: &Value) -> Reply {
         }
         "research.charge" => error(500, "扣费失败，请稍后再试"),
         "research.create" => error(500, "保存失败"),
-        "research.delete" => error(500, "删除失败"),
+        "images.list" => error(500, "查询失败"),
+        "images.delete" | "research.delete" => error(500, "删除失败"),
         "research.points" | "research.list" | "research.detail" | "points" | "user.posts"
         | "edits.all" => error(500, "查询失败"),
         "post.view" => error(500, "记录失败"),

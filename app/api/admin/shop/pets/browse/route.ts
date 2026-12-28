@@ -1,3 +1,4 @@
+import { server } from '@/lib/rust'
 import { logFailure } from '@/lib/security/log'
 import { readPetMetadata } from '@/lib/security/pet-assets'
 // GET /api/admin/shop/pets/browse?page=1&pageSize=20&search=
@@ -21,38 +22,10 @@ export async function GET(req: NextRequest) {
     if (search) apiUrl += `&search=${encodeURIComponent(search)}`
 
     const json = await readPetMetadata(apiUrl)
-    const list: any[] = json.pets || json.data || []
-
-    // 过滤只返回前端需要的字段
-    const pets = list.map(p => ({
-      id: p.id,
-      displayName: p.displayName || p.name || p.id,
-      description: p.description ? String(p.description).slice(0, 150) : '',
-      kind: p.kind || '',
-      tags: (p.tags || []).slice(0, 5),
-      spritesheetUrl: p.spritesheetUrl,
-      posterUrl: p.posterUrl,
-      previewUrl: p.previewUrl,
-      viewCount: p.viewCount ?? 0,
-      likeCount: p.likeCount ?? 0,
-      cellSize: p.validationReport?.cellSize,
-      hasSpritesheet: !!p.spritesheetUrl,
-      hasPoster: !!p.posterUrl,
-      ownerHandle: p.ownerHandle || '',
-      ownerName: p.ownerName || '',
-      ownerAvatarUrl: p.ownerAvatarUrl || null,
-    }))
-
-    return NextResponse.json({
-      pets,
-      total: json.total ?? pets.length,
-      totalPages: json.totalPages ?? 1,
-      page,
-      pageSize,
-    })
+    const result = server<{ pets: unknown[]; total: number; totalPages: number }>('asset.browse', json)
+    return NextResponse.json({ ...result, page, pageSize })
   } catch (err) {
     logFailure('app/api/admin/shop/pets/browse', err)
-    const msg = err instanceof Error ? err.message : '未知错误'
     return NextResponse.json({ error: '操作失败，请稍后再试' }, { status: 500 })
   }
 }

@@ -1,3 +1,4 @@
+import { server } from '@/lib/rust'
 import { logFailure } from '@/lib/security/log'
 import { withWriteGuard } from '@/lib/security/write-guard'
 // app/api/analytics/track/route.ts
@@ -14,21 +15,14 @@ import { trackVisitor } from '@/lib/db'
 async function handlePOST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}))
-    const { path, referrer, sessionId, visitorId } = body as {
-      path?: unknown
-      referrer?: unknown
-      sessionId?: unknown
-      visitorId?: unknown
-    }
-
-    // 参数校验：path 和 sessionId/visitorId 为必填
-    const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-    if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//') || typeof sessionId !== 'string' || !uuid.test(sessionId) || typeof visitorId !== 'string' || !uuid.test(visitorId)) {
-      return new NextResponse(null, { status: 204 })
-    }
-
-    const safePath = new URL(path,'https://analytics.invalid').pathname.slice(0,500)
-    if (/^\/(api|admin|dashboard|profile|login|register|forgot-password|reset-password)(\/|$)/i.test(safePath)) return new NextResponse(null,{status:204})
+    const { path, referrer } = body
+    // Only pass the normalized path to Rust. Drop query, fragments and referrer credentials.
+    if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//')) return new NextResponse(null, { status: 204 })
+    const visit = server<{ path: string; visitorId: string; sessionId: string } | null>('site.visit', {
+      path: new URL(path, 'https://analytics.invalid').pathname, visitorId: body.visitorId, sessionId: body.sessionId,
+    })
+    if (!visit) return new NextResponse(null, { status: 204 })
+    const { visitorId, sessionId, path: safePath } = visit
     if (!await allowAuthAttempt(req,'analytics',visitorId)) return new NextResponse(null,{status:204})
     let safeReferrer: string | null = null
     if (typeof referrer==='string' && referrer) {

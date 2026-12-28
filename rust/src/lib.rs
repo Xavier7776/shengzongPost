@@ -5,12 +5,18 @@ use serde_json::Value;
 mod api;
 #[cfg(feature = "server")]
 mod articles;
+#[cfg(feature = "server")]
+mod assets;
 #[cfg(any(feature = "web", feature = "server", feature = "planner", test))]
 mod calendar;
 #[cfg(any(feature = "web", feature = "server", test))]
 mod desk;
 #[cfg(feature = "server")]
 mod http;
+#[cfg(feature = "server")]
+mod identity;
+#[cfg(feature = "server")]
+mod learning;
 #[cfg(any(feature = "planner", feature = "server", test))]
 mod notebook;
 #[cfg(feature = "planner")]
@@ -21,6 +27,8 @@ mod private;
 mod search;
 #[cfg(feature = "server")]
 mod server;
+#[cfg(feature = "server")]
+mod site;
 #[cfg(any(feature = "planner", feature = "server", test))]
 mod study;
 #[cfg(any(feature = "web", feature = "panels", feature = "server"))]
@@ -142,6 +150,44 @@ pub fn dispatch(op: &str, data: &Value) -> Reply {
         "private.read" => private::read(data),
         #[cfg(feature = "server")]
         "private.device" => private::device(data),
+        #[cfg(feature = "server")]
+        "asset.format" => Ok(assets::kind(data).into()),
+        #[cfg(feature = "server")]
+        "asset.policy" => assets::policy(data),
+        #[cfg(feature = "server")]
+        "asset.upload" => assets::upload(data),
+        #[cfg(feature = "server")]
+        "asset.pet" => assets::pet(data),
+        #[cfg(feature = "server")]
+        "asset.browse" => assets::browse(data),
+        #[cfg(feature = "server")]
+        "site.research" => site::research(data),
+        #[cfg(feature = "server")]
+        "site.profile" => site::profile(data),
+        #[cfg(feature = "server")]
+        "site.reports" => site::reports(data),
+        #[cfg(feature = "server")]
+        "site.visit" => site::visit(data),
+        #[cfg(feature = "server")]
+        "site.download" => site::download(data),
+        #[cfg(feature = "server")]
+        "site.contact" => site::contact(data),
+        #[cfg(feature = "server")]
+        "identity.register" => identity::registration(data),
+        #[cfg(feature = "server")]
+        "identity.verify" => identity::verify(data),
+        #[cfg(feature = "server")]
+        "identity.password" => identity::password(data),
+        #[cfg(feature = "server")]
+        "identity.session" => identity::session(data),
+        #[cfg(feature = "server")]
+        "learning.command" => learning::command(data),
+        #[cfg(feature = "server")]
+        "learning.question" => learning::question(data),
+        #[cfg(feature = "server")]
+        "learning.proposal" => learning::proposal(data),
+        #[cfg(feature = "server")]
+        "learning.edition" => learning::edition(data),
         #[cfg(feature = "server")]
         "search.plan" => server::search_plan(data),
         #[cfg(feature = "server")]

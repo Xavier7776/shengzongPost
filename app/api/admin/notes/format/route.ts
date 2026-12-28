@@ -2,8 +2,7 @@ import { noteCompletion } from '@/lib/ai/note-completion'
 import { noteOwner, aiEnabled } from '@/lib/db/note-space'
 import { withWriteGuard } from '@/lib/security/write-guard'
 import { allowAuthAttempt } from '@/lib/auth-rate-limit'
-import { isRecord } from '@/features/questions/model'
-import { textOK } from '@/features/notes/model'
+import { server } from '@/lib/rust'
 import { studyFolders } from '@/features/notes/categories'
 import { maxLines, maxText, readLayout, sourceLines } from '@/features/notes/text-layout'
 
@@ -18,8 +17,8 @@ folder 必须来自 ${JSON.stringify(studyFolders)}。明确开题或毕业、�
 export const POST=withWriteGuard(async request=>{
   const owner=await noteOwner(request)
   if(!owner)return reply({error:'请重新打开笔记空间。'},401)
-  const data:unknown=await request.json()
-  if(!isRecord(data) || data.owner!==owner || !textOK(data.text,maxText) || !data.text.trim())
+  const data=await request.json()
+  if(server<string>('learning.command',{owner,target:'format',body:data,limit:maxText})!=='format')
     return reply({error:'请检查文字内容和长度。'},400)
   const lines=sourceLines(data.text)
   if(lines.length>maxLines)return reply({error:'文字段落过多，请分批粘贴。'},400)

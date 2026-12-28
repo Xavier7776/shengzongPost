@@ -1,3 +1,4 @@
+import { server } from '@/lib/rust'
 import { safeLink, safePostImageUrl } from '@/shared/markdown/sanitize'
 import { logFailure } from '@/lib/security/log'
 import { withWriteGuard } from '@/lib/security/write-guard'
@@ -66,26 +67,26 @@ async function handlePATCH(req: NextRequest) {
   if (!userId) return NextResponse.json({ error: '用户信息异常' }, { status: 400 })
 
   try {
-    const { name, phone, bio, avatar, location, website, github_url, twitter_url, motto, tech_stack, title } = await req.json()
-    for (const value of [name, phone, bio, location, motto, title]) if (value !== undefined && value !== null && typeof value !== 'string') return NextResponse.json({ error: '资料字段格式无效' }, { status: 400 })
-    if (tech_stack !== undefined && (!Array.isArray(tech_stack) || tech_stack.some(value => typeof value !== 'string' || value.length > 100))) return NextResponse.json({ error: '技术栈格式无效' }, { status: 400 })
-    for (const value of [website, github_url, twitter_url]) if (value !== undefined && value !== null && (typeof value !== 'string' || (value.trim() && !safeLink(value)))) return NextResponse.json({ error: '个人链接需使用安全的 HTTP/HTTPS 地址' }, { status: 400 })
-    if (avatar !== undefined && avatar !== null && (typeof avatar !== 'string' || (avatar && !safePostImageUrl(avatar)))) return NextResponse.json({ error: '头像地址无效' }, { status: 400 })
-    if (!name?.trim()) return NextResponse.json({ error: '昵称不能为空' }, { status: 400 })
-    if (name.trim().length > 30) return NextResponse.json({ error: '昵称不能超过 30 字' }, { status: 400 })
-    if (phone && phone.length > 20) return NextResponse.json({ error: '手机号格式有误' }, { status: 400 })
-    if (bio && bio.length > 200) return NextResponse.json({ error: '简介不能超过 200 字' }, { status: 400 })
-    if (location && location.length > 100) return NextResponse.json({ error: '所在地不能超过 100 字' }, { status: 400 })
-    if (motto && motto.length > 100) return NextResponse.json({ error: '签名不能超过 100 字' }, { status: 400 })
-    if (title && title.length > 100) return NextResponse.json({ error: '职位不能超过 100 字' }, { status: 400 })
-    if (Array.isArray(tech_stack) && tech_stack.length > 30) return NextResponse.json({ error: '技术栈最多 30 项' }, { status: 400 })
-
+    const body = await req.json()
+    const unsafeLink = [body?.website, body?.github_url, body?.twitter_url].some(
+      value => typeof value === 'string' && value.trim() && !safeLink(value),
+    )
+    const result = server<{ error: string } | {
+      name: string; tech_stack: string[]; phone: string | null; bio: string | null; avatar: string | null
+      location: string | null; website: string | null; github_url: string | null; twitter_url: string | null
+      motto: string | null; title: string | null
+    }>('site.profile', {
+      body, unsafeLink,
+      unsafeAvatar: typeof body?.avatar === 'string' && Boolean(body.avatar) && !safePostImageUrl(body.avatar),
+    })
+    if ('error' in result) return NextResponse.json(result, { status: 400 })
+    const { name, phone, bio, avatar, location, website, github_url, twitter_url, motto, tech_stack, title } = result
     await sql`UPDATE users SET
-      name=${name.trim()}, phone=${phone?.trim()??null}, bio=${bio?.trim()??null}, avatar=${avatar??null},
-      location=${location?.trim()??null}, website=${website?.trim()??null},
-      github_url=${github_url?.trim()??null}, twitter_url=${twitter_url?.trim()??null},
-      motto=${motto?.trim()??null}, tech_stack=${Array.isArray(tech_stack)?tech_stack:[]},
-      title=${title?.trim()??null}
+      name=${name}, phone=${phone}, bio=${bio}, avatar=${avatar},
+      location=${location}, website=${website},
+      github_url=${github_url}, twitter_url=${twitter_url},
+      motto=${motto}, tech_stack=${tech_stack},
+      title=${title}
       WHERE id=${userId}`
     return NextResponse.json({ ok: true })
   } catch (err) {
