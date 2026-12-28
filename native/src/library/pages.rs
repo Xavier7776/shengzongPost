@@ -42,7 +42,7 @@ fn document(n: &Value) -> Markup {
         _ => children(),
     }
 }
-fn overview(items: &[Value], mode: &str) -> Result<Markup> {
+fn overview(items: &[Value], mode: &str, data: &Value, ai: bool) -> Result<Markup> {
     let day = Utc::now() + Span::hours(8);
     let date = format!(
         "{}月{}日 · 星期{}",
@@ -56,15 +56,11 @@ fn overview(items: &[Value], mode: &str) -> Result<Markup> {
     {
         styles[k] = json!(k)
     }
-    let points: Vec<_> = items
-        .iter()
-        .take(12)
-        .map(|i| json!({"id":i["id"],"title":i["title"],"point":i["folder"]}))
-        .collect();
+
     layout::view(
         "ui.overview",
         json!({"date":date,"styles":styles,"primary":"primary","count":items.len(),"view":mode,
- "data":{"covered":items.len(),"points":points,"path":[],"weak":[]}}),
+ "data":data,"ai":ai}),
         |s| {
             let name = match s {
                 "calendar" => "calendar-days",
@@ -137,18 +133,42 @@ pub(super) async fn notes(
         .filter(|s| !s.is_empty())
         .collect();
     let mode = p.get("view").map(String::as_str).unwrap_or("知识总结");
-    let home = overview(&items, mode)?;
+    let graph = p.contains_key("graph");
+    let summary = if !graph && !editing && !browse && !trash {
+        learning::overview(&c.db, uid).await?
+    } else {
+        Value::Null
+    };
+    let home = overview(
+        &items,
+        mode,
+        &summary,
+        uid > 0 || std::env::var("NOTES_GUEST_AI").as_deref() == Ok("true"),
+    )?;
+    let nodes: Vec<_> = items
+        .iter()
+        .map(|n| json!({"id":n["id"],"title":title(n),"folder":n["folder"]}))
+        .collect();
+    let edges = if graph {
+        learning::edges(&c.db, uid).await?
+    } else {
+        vec![]
+    };
     Ok(layout::page("/notes","知屿 · 学习笔记",html!{
  style{(PreEscaped(css(include_str!("../../../features/notes/notes.module.css"))))
  (PreEscaped(include_str!("../../../features/notes/overview.module.css")))
+ (PreEscaped(include_str!("learning.css")))
+ @if graph{(PreEscaped(format!("@scope (.graph) {{ {} }}",include_str!("../../../features/notes/graph.module.css").replace(".graph",":scope"))))}
  ".root [hidden]{display:none!important}.root .navRow a{flex:1;justify-content:start;padding:6px 10px;overflow:hidden}.root .navRow a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.root .navRow[data-current=true] a{background:var(--tint);color:var(--accent)}.root #folder{min-width:0;width:25%;border:0}.root .meta .state{margin-left:auto}.root .tools{overflow:auto}.root .tools button{flex:none}.root .content .title{field-sizing:content}.root .index a{justify-content:start;padding:5px 10px}.root .index a small{margin-left:auto}.root .thumb img{max-height:180px;object-fit:contain}"}
- main.root id="notes-host" data-owner=(uid) data-id=(id) data-revision=(n["revision"]) data-quiz=(n["quiz"]) data-body=(n["body"]) data-left="true" data-right="true" data-embedded="false"{
+ main.root id="notes-host" data-nodes=(json!(nodes)) data-summary=(summary) data-owner=(uid) data-id=(id) data-revision=(n["revision"]) data-quiz=(n["quiz"]) data-body=(n["body"]) data-left="true" data-right=(if graph{"false"}else{"true"}) data-embedded="false"{
  aside.side aria-label="笔记目录"{
  header{a.brand href="/notes" aria-label="知屿，返回学习主页"{(icon("mountain",""))"知屿"}button data-panel="left" title="收起目录"{(icon("chevrons-left",""))}}
  a.primary href="/notes?new" title="新建笔记"{(icon("plus",""))"新建笔记"}
  a.search href="/notes?list"{(icon("search",""))"全文搜索" kbd{"/"}}
  div.index{
  a href="/notes"{(icon("book-open",""))"学习主页"}
+ a href="/notes?graph"{(icon("network",""))"知识图谱"}
+ button data-tab="问答"{(icon("message-square",""))"AI 问答"}
  button data-panel="images"{(icon("image-plus",""))"截图整理"}
  h2{"目录"}
  a href="/notes?list"{(icon("notebook",""))"全部笔记" small{(items.len())}}
@@ -160,6 +180,18 @@ pub(super) async fn notes(
  div.safety{a href="/notes?trash"{(icon("trash-2",""))"回收站"}button data-backup="open"{(icon("download",""))"完整备份"}}
  div.exits{@if uid>0{a.back href="/study"{"工作台首页"(icon("arrow-up-right",""))}}a.back href="/"{"博客首页"(icon("arrow-up-right",""))}}
  }
+ @if graph{
+ article.graph id="knowledge" data-edges=(json!(edges)){
+ header.meta{button.openLeft data-panel="left" title="笔记目录"{(icon("panel-left",""))} a href="/notes" aria-label="关闭知识图谱"{(icon("arrow-left",""))}strong{"知识图谱"}small{(items.len())" 篇 · "(edges.len())" 条关联"}button.openRight data-panel="right" title="AI 助手"{(icon("panel-right",""))}}
+ div.grid{section{
+ div.bar{div.search{label{(icon("search",""))input id="graph-search" type="search" aria-label="搜索图谱" placeholder="搜索图谱";}div id="graph-matches" hidden{}}
+ select id="graph-folder" aria-label="图谱目录"{option value="*"{"全部目录"}@for f in &folders{option value=(f){(f)}}option value=""{"未分类"}}
+ button data-map="near" aria-pressed="false"{"仅相邻"}}
+ div.canvas id="graph-canvas"{div.world id="graph-world"{}}
+ footer{small{i{}"双向关联" i{}"同目录"}@for (k,name,sym) in [("minus","缩小","minus"),("reset","恢复自动布局","rotate-ccw"),("fit","适应画布","maximize"),("plus","放大","plus")]{button data-map=(k) title=(name){(icon(sym,""))}}}
+ }aside.detail id="graph-detail"{}}
+ }
+ }@else{
  article.paper{
  div.meta{
  button.openLeft data-panel="left" title="笔记目录"{(icon("panel-left",""))}
@@ -182,6 +214,7 @@ pub(super) async fn notes(
  div.noteActions{div.info{(icon("clock-3",""))(field(&n,"updated").get(..10).unwrap_or("尚未保存")) i{"·"} span id="characters"{}}
  button.delete id="delete-note"{(icon("trash-2",""))(if id.is_empty(){"取消新建"}else{"删除笔记"})}}
  div.tools role="toolbar" aria-label="文字格式"{
+ button data-learn="format" title="AI 排版"{"AI 排版"}
  @for (cmd,name,label) in [("bold","bold","加粗"),("italic","italic","斜体"),("underline","underline","下划线"),("strikeThrough","strikethrough","删除线"),("h2","heading-2","标题"),("insertUnorderedList","list","无序列表"),("insertOrderedList","list-ordered","有序列表"),("blockquote","quote","引用"),("pre","code","代码块"),("undo","undo","撤销"),("redo","redo","重做")]{button data-format=(cmd) title=(label){(icon(name,""))}}
  }
  div.body{div.ProseMirror id="note-editor" contenteditable="true" role="textbox" aria-label="笔记正文" aria-multiline="true"{@if id.is_empty(){p{br;}}@else{(document(&n["body"]))}}}
@@ -201,15 +234,21 @@ pub(super) async fn notes(
  }@else{(home)}
  }
  }
+ }
  aside.assistant aria-label="AI 助手"{
  header{strong{"AI 助手"}button data-panel="right" title="收起助手"{(icon("panel-right",""))}}
- nav.tabs{button aria-pressed="true"{"截图"}}
- div.inside{
+ nav.tabs aria-label="笔记助手功能"{@for tab in ["截图","关联","问答","复习"]{button aria-pressed=(tab=="截图") data-tab=(tab){(tab)}}}
+ div.inside id="captures"{
  input type="file" id="note-upload" accept="image/jpeg,image/png,image/webp" hidden;
  button.drop id="upload-note" aria-label="上传截图"{(icon("image-plus","photos"))"粘贴或拖入截图"}
- p.hint{"仅保存原图，可手动查看"}
+ p.hint{"点击原图查看或分析"}
+ select aria-label="分析模式" id="ai-style"{@for s in ["智能整理","讲透原理","考点速记"]{option{(s)}}}
+ div id="analysis"{}
+ button data-inbox="toggle" aria-expanded="false"{"待处理截图"}
+ div id="inbox" hidden{}
  div id="images"{@for i in rows(&n["images"]){button.thumb data-image=(i.as_str().unwrap_or("")){img loading="lazy" alt="笔记截图" src=(format!("/api/admin/notes?id={id}&imageId={}",i.as_str().unwrap_or("")));}}}
  }
+ div.inside id="learn-panel" hidden{}
  }
  dialog.modal.history id="backup-panel" aria-label="完整备份"{
 header{"完整备份" button data-backup="close" aria-label="关闭窗口"{(icon("x",""))}}
@@ -226,7 +265,7 @@ dialog.modal.history id="note-versions" aria-label="历史版本"{
  header{"历史版本" button id="versions-close" title="关闭" aria-label="关闭"{(icon("x",""))}}
  div id="versions-list"{}
  }
- dialog.modal id="zoom"{img alt="截图原图";footer{button id="detach"{"移除截图"}button id="close-zoom"{"关闭"}}}
+ dialog.modal id="zoom"{img alt="截图原图";footer{button.primary data-learn="analyze"{"AI 分析"}button id="detach"{"移除截图"}button id="close-zoom"{"关闭"}}}
  }
  })?.into_response())
 }
@@ -267,18 +306,33 @@ pub(super) async fn questions(
         "我的题库"
     };
     let practice = p.get("mode").is_some_and(|s| s == "practice");
-    let add =
-        html! {button data-bank="add" data-primary class=(PRIMARY){(icon("plus",""))"添加题目"}};
+    let add = html! {button data-bank="add" data-primary class=(PRIMARY){(icon("plus",""))(if exp{"添加记录"}else{"添加题目"})}};
     Ok(layout::page(uri.path(),title,html!{
  style{(PreEscaped(format!("@scope (main:has(#bank-host)) {{ {} }}",css(include_str!("../../../features/questions/bank.module.css")))))
- "#bank-host [hidden]{display:none!important}#bank-host .prose{white-space:pre-wrap;overflow-wrap:anywhere}#bank-host :is(input:not([type=file]),textarea):is(.field){display:block;width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px}#bank-host .content img{max-width:100%;max-height:420px}.question-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:24px}.question-head h1{font-size:26px;font-weight:700}.question-head>div:first-child{margin-right:auto}.question-head small{color:#64748b;font-size:14px}.bank .pager{display:flex;flex-wrap:wrap}.bank .actions{display:flex;flex-wrap:wrap}.bank .answer .prose{width:100%}.bank .card header{display:flex;justify-content:end}.bank .actions [aria-pressed=true]{color:#1d4ed8}"}
- section.bank id="bank-host" data-layout="list" data-owner=(uid) data-practice=(practice) data-mistakes=(p.get("mode").is_some_and(|s|s=="mistakes")) data-exp=(exp) aria-label="题屿" style="max-width:1220px;margin:auto;padding:clamp(14px,3vw,36px);padding-top:110px"{
- div.question-head{div{h1{(title)}small{ @if records.is_empty(){"仅自己可见"}@else{(records.len())" 道题"}}}
+ "@media(min-width:768px){#bank-host[data-exp=true] .tabs{display:none}}#bank-host [hidden]{display:none!important}#bank-host .prose{white-space:pre-wrap;overflow-wrap:anywhere}#bank-host :is(input:not([type=file]),textarea):is(.field){display:block;width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px}#bank-host .content img{max-width:100%;max-height:420px}.question-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:24px}.question-head h1{font-size:26px;font-weight:700}.question-head>div:first-child{margin-right:auto}.question-head small{color:#64748b;font-size:14px}.bank .pager{display:flex;flex-wrap:wrap}.bank .actions{display:flex;flex-wrap:wrap}.bank .answer .prose{width:100%}.bank .card header{display:flex;justify-content:end}.bank .actions [aria-pressed=true]{color:#1d4ed8}"}
+ section.bank id="bank-host" data-layout=(if exp{"split"}else{"list"}) data-directory="false" data-owner=(uid) data-practice=(practice) data-mistakes=(p.get("mode").is_some_and(|s|s=="mistakes")) data-exp=(exp) aria-label="题屿" style="max-width:1220px;margin:auto;padding:clamp(14px,3vw,36px);padding-top:110px"{
+ div.question-head{div{h1{(title)}small{ @if exp{(records.len())" 条记录 · "(records.iter().map(|n|field(n,"c")).collect::<BTreeSet<_>>().len())" 个分类"}@else if records.is_empty(){"仅自己可见"}@else{(records.len())" 道题"}}}
  a.back href="/study"{(icon("arrow-left",""))"学习计划"}
  @if exp{a.back href="/study/questions"{"我的题库"}}@else{a.back href="/study/questions/experiments"{(icon("chart-column",""))"实验结果对比"}}
- @if !records.is_empty(){button.practice data-bank="practice"{(icon("shuffle",""))"刷题模式"}(add)}
+ input type="file" id="question-import" accept=".json,application/json" hidden;button data-bank="import"{"导入"}button data-bank="export" disabled[records.is_empty()]{"导出"}
+ @if exp{(add)}@else if !records.is_empty(){button.practice data-bank="practice"{(icon("shuffle",""))"刷题模式"}(add)}
  }
- @if records.is_empty(){
+ @if exp{
+ @if records.is_empty(){p class="py-16 text-center text-slate-500"{"暂无实验记录"}}@else{
+ div.tabs class="md:hidden"{span id="experiment-count"{}button data-bank="toc" aria-label="实验目录" aria-expanded="false"{"实验目录"}}
+ div.content class="md:mt-6"{
+ aside.toc aria-label="实验目录"{h2{"实验目录 " small{(records.len())" 条"}}@for (idx,i) in records.iter().enumerate(){button data-jump=(idx) aria-pressed=(idx==0){small{(format!("{:02}",idx+1))}span{(if i["q"]==""{field(i,"c")}else{field(i,"q")})}}}}
+ div.reader{
+ @for (idx,i) in records.iter().enumerate(){
+ article.card data-item=(i) data-index=(idx) hidden[idx>0]{
+ @for side in ["q","a"]{div class=(if side=="q"{"cover"}else{"answer"}){
+ @if side=="q"{header{span{(field(i,"c"))}button data-bank="edit"{(icon("pencil",""))"编辑"}}h2.prose{(if i["q"]==""{field(i,"c")}else{field(i,"q")})}}@else{div.prose{(field(i,"a"))}}
+ @for index in 0..i[format!("{side}Count")].as_u64().unwrap_or_default(){img loading="lazy" data-picture=(index) alt="实验配图" src=(format!("/api/admin/questions?id={}&revision={}&side={side}&index={index}",field(i,"id"),i["revision"]));}
+ }}
+ }}
+ footer.pager{button data-bank="prev"{(icon("arrow-left",""))"上一条"}span id="position"{}button data-bank="next"{"下一条"(icon("arrow-right",""))}}
+ }}}
+ }@else if records.is_empty(){
  div.welcome{div.paper{(icon("book-open",""))}h2{"添加第一道题"}p{"把截图拖到这里，或直接粘贴剪贴板里的图片。"}(add)}
  }@else{
  div.filters{label.search{(icon("search",""))input id="question-search" placeholder="搜索题目或答案" aria-label="搜索题目或答案";kbd{"/"}}
@@ -307,15 +361,16 @@ pub(super) async fn questions(
  }
  }
  p id="notice" role="alert" class="text-red-700" hidden{}
+ dialog id="picture-zoom" style="max-width:94vw;max-height:94vh;margin:auto" {img alt="配图预览" style="max-height:84vh";button data-bank="close-zoom"{"关闭预览"}}
  dialog.editor id="question-form" aria-labelledby="editor-title"{
  header{h2 id="editor-title"{"添加题目"}button data-bank="cancel" aria-label="关闭"{(icon("x",""))}}
  @for (side,label,max) in [("q","题目",8000),("a","答案",32000)]{
- div.imageField data-side=(side){div.formLabel{label for=(side){(label)}label{(icon("image-plus",""))"添加配图" input type="file" accept="image/png,image/jpeg,image/webp" data-upload=(side) hidden;}}
+ div.imageField data-side=(side){div.formLabel{label for=(side){(if exp{if side=="q"{"标题"}else{"结果"}}else{label})}label{(icon("image-plus",""))"添加配图" input type="file" accept="image/png,image/jpeg,image/webp" data-upload=(side) hidden;}}
  textarea.field id=(side) rows="4" maxlength=(max){}div.thumbs id=(format!("thumbs-{side}")){}}
  }
  div.fields{label hidden[exp]{"归属项目" input.field id="project" maxlength="80" placeholder="选择或新建项目";}label{"分类" input.field id="category" maxlength="50" placeholder="选择或新建分类";}}
  p{"仅本人可见 · 每条限 8 张图，压缩后共 2.7 MB 以内"}p id="q-error" role="alert" hidden{}
- footer{button data-bank="cancel"{"取消"}button data-bank="again"{"保存并继续"}button data-primary class=(PRIMARY) data-bank="save"{"保存"}}
+ footer{button data-bank="format"{"AI 排版"}button data-bank="cancel"{"取消"}button data-bank="again"{"保存并继续"}button data-primary class=(PRIMARY) data-bank="save"{"保存"}}
  }
  }
  })?.into_response())

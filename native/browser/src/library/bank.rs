@@ -1,4 +1,5 @@
 use super::*;
+mod transfer;
 use std::cell::RefCell;
 thread_local! {
  static DRAFT:RefCell<Value>=const{RefCell::new(Value::Null)};
@@ -40,6 +41,37 @@ fn reveal(article: &Element, on: bool) {
     )
 }
 fn refresh(reset: bool) {
+    if experiment() {
+        let records = elements("[data-item]");
+        let n = records.len();
+        if n == 0 {
+            return;
+        }
+        if reset {
+            POS.set(0)
+        }
+        ORDER.replace((0..n).collect());
+        let index = POS.get().min(n - 1);
+        for (i, r) in records.iter().enumerate() {
+            visible(r, i == index)
+        }
+        for (i, r) in elements("[data-jump]").iter().enumerate() {
+            set(r, "aria-pressed", i == index)
+        }
+        for (k, off) in [("prev", index == 0), ("next", index + 1 == n)] {
+            if let Some(b) = find(&format!("[data-bank={k}]")) {
+                let _ = b.toggle_attribute_with_force("disabled", off);
+            }
+        }
+        for s in ["#position", "#experiment-count"] {
+            caption(s, &format!("{} / {n}", index + 1))
+        }
+        if let Some(r) = find(".reader") {
+            r.set_scroll_top(0)
+        }
+        directory(false);
+        return;
+    }
     let Some(host) = find("#bank-host") else {
         return;
     };
@@ -184,7 +216,15 @@ async fn edit(article: Option<Element>) -> Outcome<()> {
     DRAFT.replace(i);
     thumbs()?;
     notify("");
-    caption("#editor-title", if new { "添加题目" } else { "编辑题目" });
+    caption(
+        "#editor-title",
+        match (experiment(), new) {
+            (true, true) => "添加实验记录",
+            (true, false) => "编辑实验记录",
+            (false, true) => "添加题目",
+            _ => "编辑题目",
+        },
+    );
     show("[data-bank=again]", new);
     let f = form()?;
     if !f.open() {
@@ -244,7 +284,52 @@ async fn action(b: Element) -> Outcome<()> {
     }
     let cmd = attr(&b, "data-bank");
     match cmd.as_str() {
-        "add" | "edit" => edit(article).await?,
+        "add" | "edit" => {
+            let category = if experiment() {
+                find("[data-item]:not([hidden])")
+                    .map(|n| item(&n)["c"].as_str().unwrap_or("").to_string())
+            } else {
+                None
+            };
+            edit(article).await?;
+            if cmd == "add"
+                && let Some(c) = category
+            {
+                assign("#category", &c)
+            }
+        }
+        "toc" => directory(attr(&host, "data-directory") != "true"),
+        "close-zoom" => el("#picture-zoom")?
+            .dyn_into::<HtmlDialogElement>()?
+            .close(),
+        "export" => transfer::export().await?,
+        "import" => {
+            let i = input("#question-import").ok_or("选择文件")?;
+            i.set_value("");
+            i.click()
+        }
+        "format" => {
+            let (q, a) = (value("#q"), value("#a"));
+            let r = account::request(
+                "/api/admin/questions/format",
+                "POST",
+                &json!({"q":q,"a":a}),
+                None,
+            )
+            .await?;
+            let result = account::data(&r).await?;
+            if !r.ok() {
+                return Err(result["error"].as_str().unwrap_or("排版失败").into());
+            }
+            if q == value("#q")
+                && a == value("#a")
+                && win().confirm_with_message("使用排版后的文字？")?
+            {
+                for k in ["q", "a"] {
+                    assign(&format!("#{k}"), result[k].as_str().unwrap_or(""))
+                }
+            }
+        }
         "cancel" => form()?.close(),
         "save" | "again" => {
             let mut i = DRAFT.with_borrow(Clone::clone);
@@ -265,7 +350,14 @@ async fn action(b: Element) -> Outcome<()> {
                 edit(None).await?;
                 set(&host, "data-stale", true)
             } else {
-                win().location().reload()?
+                if experiment() {
+                    go(&format!(
+                        "/study/questions/experiments?id={}",
+                        i["id"].as_str().unwrap_or_default()
+                    ))
+                } else {
+                    win().location().reload()?
+                }
             }
         }
         "practice" => {
@@ -363,7 +455,30 @@ async fn action(b: Element) -> Outcome<()> {
     }
     Ok(())
 }
+fn experiment() -> bool {
+    find("#bank-host").is_some_and(|h| attr(&h, "data-exp") == "true")
+}
+fn directory(on: bool) {
+    if let Some(h) = find("#bank-host") {
+        set(&h, "data-directory", on)
+    }
+    if let Some(b) = find("[data-bank=toc]") {
+        set(&b, "aria-expanded", on);
+        b.set_text_content(Some(if on { "返回正文" } else { "实验目录" }))
+    }
+}
 pub fn init() -> Outcome<()> {
+    transfer::init()?;
+    listen(&doc(), "click", |e| {
+        if let Some(img) = target(&e).filter(|t| t.has_attribute("data-picture")) {
+            run(async move {
+                set(&el("#picture-zoom img")?, "src", attr(&img, "src"));
+                el("#picture-zoom")?
+                    .dyn_into::<HtmlDialogElement>()?
+                    .show_modal()
+            })
+        }
+    })?;
     let host = el("#bank-host")?;
     if attr(&host, "data-practice") == "true" {
         set(&host, "data-layout", "card")
@@ -386,8 +501,13 @@ pub fn init() -> Outcome<()> {
             }
             refresh(true)
         }
-        reveal(&a, true);
-        a.scroll_into_view()
+        if experiment() {
+            POS.set(attr(&a, "data-index").parse().unwrap_or_default());
+            refresh(false)
+        } else {
+            reveal(&a, true);
+            a.scroll_into_view()
+        }
     }
     listen(form()?.as_ref(), "close", move |_| {
         if attr(&host, "data-stale") == "true" {

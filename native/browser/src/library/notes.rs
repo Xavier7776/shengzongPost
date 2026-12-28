@@ -1,6 +1,10 @@
 use super::*;
 mod backup;
+mod compose;
+mod graph;
 mod history;
+mod inbox;
+mod learn;
 use web_sys::{HtmlDocument, HtmlElement, Node};
 
 thread_local! {
@@ -217,6 +221,9 @@ fn changed() {
 }
 pub(super) async fn attach(url: String) -> Outcome<()> {
     let host = el("#notes-host")?;
+    if find("#inbox:not([hidden])").is_some() {
+        return inbox::stage(url).await;
+    }
     if find("#note-editor").is_some() {
         save().await?
     } else {
@@ -249,6 +256,15 @@ pub(super) async fn attach(url: String) -> Outcome<()> {
 }
 async fn action(button: Element) -> Outcome<()> {
     let host = el("#notes-host")?;
+    if button.has_attribute("data-inbox") {
+        return inbox::action(&button).await;
+    }
+    if button.has_attribute("data-map") {
+        return graph::action(&button).await;
+    }
+    if button.matches("[data-tab],[data-learn]")? {
+        return learn::action(&button, &host).await;
+    }
     if let Some(op) = button.get_attribute("data-backup") {
         return backup::action(&op).await;
     }
@@ -287,6 +303,10 @@ async fn action(button: Element) -> Outcome<()> {
         return Ok(());
     }
     if let Some(panel) = button.get_attribute("data-panel") {
+        if panel == "images" {
+            learn::tab("截图").await?;
+            return inbox::open().await;
+        }
         let mobile = win().inner_width()?.as_f64().unwrap_or_default() < 900.;
         if panel == "focus" {
             let on = attr(&button, "aria-pressed") != "true";
@@ -357,22 +377,9 @@ async fn action(button: Element) -> Outcome<()> {
                 "create" => go("/notes?new"),
                 "browse" => go("/notes?list"),
                 "upload" => input("#note-upload").unwrap().click(),
-                "review" => go(if owner() > 0 {
-                    "/study/questions?mode=practice"
-                } else {
-                    "/notes?list"
-                }),
+                "review" => return learn::tab("复习").await,
                 "知识总结" | "薄弱点" | "学习路径" => go(&format!("/notes?view={a}")),
-                _ => {
-                    if let Some(idx) = a
-                        .strip_prefix("point/")
-                        .and_then(|s| s.parse::<usize>().ok())
-                    {
-                        if let Some(link) = elements(".side .navRow a").get(idx) {
-                            go(&attr(link, "href"))
-                        }
-                    }
-                }
+                _ => return learn::home(&a, &host).await,
             }
         }
     }
@@ -380,6 +387,8 @@ async fn action(button: Element) -> Outcome<()> {
 }
 pub fn init() -> Outcome<()> {
     backup::init()?;
+    graph::init()?;
+    learn::init()?;
     let host = el("#notes-host")?;
     let width = win().inner_width()?.as_f64().unwrap_or_default();
     if width < 1100. {

@@ -270,49 +270,58 @@ pub(super) async fn manage(
         &uri,
         c.title,
         html! {
-               header class="admin-bar bg-white border-b border-gray-100 px-8 py-5"{
-               a href="/admin" aria-label="返回后台"{(layout::icon("arrow-left","w-5 h-5"))}
-               h1 class="font-black text-xl flex-1"{(c.title)}
-               @if c.op.starts_with("admin."){a class=(BUTTON) href="/admin/shop"{"鼠标效果"}a class=(BUTTON) href="/admin/shop?tab=frames"{"头像框"}}
-               @if !images&&!gallery{button class=(PRIMARY) data-operation="catalog-edit"{"+ 新增"}}
-               }
-               main class="max-w-4xl mx-auto px-8 py-10" id="catalog" data-api=(c.api){
-               @if images{(media::control("post","上传博文插图"))}
-        @if gallery{
-        details class="mb-6"{summary class=(BUTTON){"上传图片"}
-        div class="grid gap-3 mt-4" id="new-gallery"{
-        @for (key,label)in [("title","标题"),("category","分类"),("tags","标签，用逗号分隔"),("description","描述")]{input data-field=(key) placeholder=(label) aria-label=(label);}
-        (media::control("gallery","选择图片并上传"))}}
-        }
-        div class="mb-6"{input id="catalog-search" placeholder="搜索" aria-label="搜索";}p class="text-sm text-gray-500 mb-4"{(list.len())" 条记录"}
-               @for v in &list{
-               @let name=["title","name","filename","url"].iter().map(|k|field(v,k)).find(|s|!s.is_empty()).unwrap_or("未命名");
-               @let picture=["img","url","cover_image","poster_url"].iter().map(|k|layout::media(field(v,k))).find(|s|!s.is_empty()).unwrap_or_default();
-               article.admin-row data-catalog=(v) data-id=(v["id"]){
-               @if !picture.is_empty(){a href=(picture) rel="noopener noreferrer" target="_blank"{img src=(picture) loading="lazy" class="w-24 h-16 object-cover rounded-xl" alt="";}}
-               div class="flex-1 min-w-0"{h2 class="font-bold truncate"{(name)}p class="text-xs text-gray-500 truncate"{@for k in ["subtitle","tagline","description","post_slug","category","key"]{(field(v,k))" "}}}
-               @if images{button class=(BUTTON) data-operation="copy-url"{"复制链接"}}@else{
-               @if let Some(on)=v["enabled"].as_bool(){button class=(BUTTON) data-operation="catalog-toggle"{(if on{"停用"}else{"启用"})}}
-               button class=(BUTTON) data-operation="catalog-edit"{"编辑"}
-               @if !gallery{button class=(BUTTON) data-operation="catalog-remove"{"删除"}}
-               }
-               }
-               }
-               dialog id="catalog-modal" class="rounded-2xl p-6 m-auto w-full max-w-lg" style="max-height:90dvh"{
-               h2 class="text-lg font-bold mb-4"{(c.title)}
-               @for k in c.columns.split_ascii_whitespace().filter(|k|!matches!(*k,"cover_public_id"|"attachments")){
-               @let kind=match k{"enabled"|"is_featured"=>"checkbox","sort_order"|"price"|"fps"|"cols"|"rows"|"scale"|"frame_width"|"frame_height"|"follow_easing"=>"number",_=>"text"};
-               label class="block mb-3"{(label(k))" "
-               @if matches!(k,"content"|"description"|"highlights"){textarea data-column=(k) rows="3"{}}
-               @else{input type=(kind) data-column=(k);}
-               }
-               }
-               @match c.table{"projects"=>{(media::control("project","上传封面"))},"hero_slides"=>{(media::control("slide","上传轮播图"))},"cursor_effects"=>{(media::control("cursor","上传 GIF"))},_=>{}}
-               p id="catalog-error" class="text-red-600" role="alert"{}
-               div.admin-bar{button class=(BUTTON) data-operation="catalog-cancel"{"取消"}button class=(PRIMARY) data-operation="catalog-save"{"保存"}}
-               }
-               }
-               },
+                       header class="admin-bar bg-white border-b border-gray-100 px-8 py-5"{
+                       a href="/admin" aria-label="返回后台"{(layout::icon("arrow-left","w-5 h-5"))}
+                       h1 class="font-black text-xl flex-1"{(c.title)}
+                       @if c.op.starts_with("admin."){a class=(BUTTON) href="/admin/shop"{"鼠标效果"}a class=(BUTTON) href="/admin/shop?tab=frames"{"头像框"}}
+                       @if !images&&!gallery{button class=(PRIMARY) data-operation="catalog-edit"{"+ 新增"}}
+                       }
+                       main class="max-w-4xl mx-auto px-8 py-10" id="catalog" data-api=(c.api){
+                       @if c.table=="cursor_effects"{
+        details class="mb-6"{summary class=(BUTTON){"导入宠物"}
+        div.admin-bar class="my-4"{input id="pet-search" placeholder="搜索宠物" aria-label="搜索宠物";button class=(BUTTON) data-operation="pet-search"{"浏览"}}
+        div id="pet-results"{}div class="grid gap-3 mt-3"{
+        label{"宠物链接或标识" input id="pet-url" placeholder="https://codex-pets.net/pets/…";}
+        label{"价格" input type="number" min="0" id="pet-price" value="300";}
+        label{"稀有度" select id="pet-rarity"{@for (v,l) in [("common","普通"),("rare","稀有"),("epic","史诗"),("legendary","传说")]{option value=(v){(l)}}}}
+        button class=(BUTTON) data-operation="pet-import"{"确认导入"}
+        }}}
+        @if images{(media::control("post","上传博文插图"))}
+                @if gallery{
+                details class="mb-6"{summary class=(BUTTON){"上传图片"}
+                div class="grid gap-3 mt-4" id="new-gallery"{
+                @for (key,label)in [("title","标题"),("category","分类"),("tags","标签，用逗号分隔"),("description","描述")]{input data-field=(key) placeholder=(label) aria-label=(label);}
+                (media::control("gallery","选择图片并上传"))}}
+                }
+                div class="mb-6"{input id="catalog-search" placeholder="搜索" aria-label="搜索";}p class="text-sm text-gray-500 mb-4"{(list.len())" 条记录"}
+                       @for v in &list{
+                       @let name=["title","name","filename","url"].iter().map(|k|field(v,k)).find(|s|!s.is_empty()).unwrap_or("未命名");
+                       @let picture=["img","url","cover_image","poster_url"].iter().map(|k|layout::media(field(v,k))).find(|s|!s.is_empty()).unwrap_or_default();
+                       article.admin-row data-catalog=(v) data-id=(v["id"]){
+                       @if !picture.is_empty(){a href=(picture) rel="noopener noreferrer" target="_blank"{img src=(picture) loading="lazy" class="w-24 h-16 object-cover rounded-xl" alt="";}}
+                       div class="flex-1 min-w-0"{h2 class="font-bold truncate"{(name)}p class="text-xs text-gray-500 truncate"{@for k in ["subtitle","tagline","description","post_slug","category","key"]{(field(v,k))" "}}}
+                       @if images{button class=(BUTTON) data-operation="copy-url"{"复制链接"}}@else{
+                       @if let Some(on)=v["enabled"].as_bool(){button class=(BUTTON) data-operation="catalog-toggle"{(if on{"停用"}else{"启用"})}}
+                       button class=(BUTTON) data-operation="catalog-edit"{"编辑"}
+                       @if !gallery{button class=(BUTTON) data-operation="catalog-remove"{"删除"}}
+                       }
+                       }
+                       }
+                       dialog id="catalog-modal" class="rounded-2xl p-6 m-auto w-full max-w-lg" style="max-height:90dvh"{
+                       h2 class="text-lg font-bold mb-4"{(c.title)}
+                       @for k in c.columns.split_ascii_whitespace().filter(|k|!matches!(*k,"cover_public_id"|"attachments")){
+                       @let kind=match k{"enabled"|"is_featured"=>"checkbox","sort_order"|"price"|"fps"|"cols"|"rows"|"scale"|"frame_width"|"frame_height"|"follow_easing"=>"number",_=>"text"};
+                       label class="block mb-3"{(label(k))" "
+                       @if matches!(k,"content"|"description"|"highlights"){textarea data-column=(k) rows="3"{}}
+                       @else{input type=(kind) data-column=(k);}
+                       }
+                       }
+                       @match c.table{"projects"=>{(media::control("project","上传封面"))},"hero_slides"=>{(media::control("slide","上传轮播图"))},"cursor_effects"=>{(media::control("cursor","上传 GIF"))},_=>{}}
+                       p id="catalog-error" class="text-red-600" role="alert"{}
+                       div.admin-bar{button class=(BUTTON) data-operation="catalog-cancel"{"取消"}button class=(PRIMARY) data-operation="catalog-save"{"保存"}}
+                       }
+                       }
+                       },
     )
 }
 pub(super) async fn analytics(
