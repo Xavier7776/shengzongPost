@@ -2,6 +2,7 @@
 import { getPostsPaginated, getPostsPaginatedByTag, getBlogTagCounts, getPopularPosts } from '@/lib/db'
 import type { Metadata } from 'next'
 import { unstable_cache } from 'next/cache'
+import { server } from '@/lib/rust'
 import BlogList from './BlogList'
 
 export const revalidate = 60
@@ -28,9 +29,7 @@ const firstPage = unstable_cache(() => loadList(1, null),
 
 export default async function BlogPage({ searchParams }: { searchParams: Promise<{ page?: string; tag?: string }> }) {
   const { page: pageParam, tag: tagParam } = await searchParams
-  const page = Math.max(1, parseInt(pageParam ?? '1', 10) || 1)
-  // Tag filters are executed in Neon across all published posts, not only current page.
-  const tag = tagParam?.trim() && tagParam.length <= 100 ? tagParam.trim() : null
+  const { page, tag } = server<{ page: number; tag: string | null }>('blog.filter', { page: pageParam, tag: tagParam })
   const [result, tagCounts, popularPosts] = await (page === 1 && !tag ? firstPage() : loadList(page, tag))
   return <BlogList
     posts={result.posts} total={result.total} page={page} pageSize={PAGE_SIZE}

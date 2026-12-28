@@ -6,7 +6,7 @@ import { visitorHash, newVisitor, guestCookie, aiEnabled } from '@/lib/db/note-s
 import { directory, lookupNotebook, readSnapshot } from '@/lib/db/note-snapshot'
 import { insights } from '@/lib/db/note-insights'
 import { defaults } from '@/features/notes/workspace'
-import { manifest } from '@/features/desk/delta'
+import { manifest } from '@/lib/rust'
 import type { Overview } from '@/features/notes/insights'
 
 const emptyOverview:Overview = {

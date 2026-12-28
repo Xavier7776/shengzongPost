@@ -5,7 +5,7 @@ const securityHeaders = [
   {
     key: 'Content-Security-Policy-Report-Only',
     // Observe removal of eval and mixed-content images before tightening the enforcing policy.
-    value: "script-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; object-src 'none'; base-uri 'self'; report-uri /api/security/csp-report",
+    value: "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; img-src 'self' data: blob: https:; object-src 'none'; base-uri 'self'; report-uri /api/security/csp-report",
   },
   // 防止点击劫持：禁止被 iframe 嵌套
   { key: 'X-Frame-Options', value: 'SAMEORIGIN' },

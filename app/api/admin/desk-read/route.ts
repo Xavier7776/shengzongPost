@@ -1,23 +1,22 @@
 import { getServerSession } from 'next-auth'
 import { createAuthOptions } from '@/lib/authOptions'
-import { validId } from '@/features/questions/model'
 import { loadDeskHome, loadDeskNote } from '@/lib/db/desk-home'
 import { loadQuestionBank } from '@/lib/db/private-questions'
 import { withWriteGuard } from '@/lib/security/write-guard'
-import { manifest } from '@/features/desk/delta'
+import { server } from '@/lib/rust'
 
 const headers = { 'Cache-Control': 'private, no-store' }
 
 export const POST = withWriteGuard(async request => {
-  const { owner, view, known, revision, note } = await request.json()
-  if (view !== 'home' && view !== 'bank' && !(view === 'note' && validId(note))) return Response.json({}, { status: 400, headers })
-
+  const command = server<{
+    owner: number | null; revision: number; versions: Record<string, number>
+  } & ({ view: 'home' | 'bank' } | { view: 'note'; note: string }) | null>('desk.read', await request.json())
+  if (!command) return Response.json({}, { status: 400, headers })
+  const { owner, view, versions, revision } = command
   let data: unknown
   let failed = false
   const session = await getServerSession(createAuthOptions(async id => {
     if (owner !== id) return null
-    const versions = manifest(known)
-    const version = Number.isSafeInteger(revision) && revision > 0 && revision <= 2147483647 ? revision : 0
     try {
       if (view === 'bank') {
         const bank = await loadQuestionBank(id, versions)
@@ -26,12 +25,12 @@ export const POST = withWriteGuard(async request => {
         return bank.account
       }
       if (view === 'note') {
-        const result = await loadDeskNote(id, note, version)
+        const result = await loadDeskNote(id, command.note, revision)
         if (!result || result.account.id !== id) return null
         data = result.data
         return result.account
       }
-      const home = await loadDeskHome(id, versions, version)
+      const home = await loadDeskHome(id, versions, revision)
       if (!home || home.account.id !== id) return null
       data = home.data
       return home.account

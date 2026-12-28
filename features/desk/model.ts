@@ -1,3 +1,4 @@
+import { web } from '@/shared/rust/web'
 import type { ReactNode } from 'react'
 import type { Entry, Saved } from '../notes/model'
 import type { Question } from '../questions/model'
@@ -7,7 +8,7 @@ import { focusLabels } from '../study-plan/model'
 export const labels = {home:'今日任务', notes:'笔记', practice:'刷题', bank:'题库', mistakes:'错题本'}
 export type View = keyof typeof labels
 export const parseView = (value?: string | null): View =>
-  value && Object.hasOwn(labels, value) ? value as View : 'home'
+  web<View>('desk.view', value)
 export type Target = { view:View; id?:string; task?:boolean }
 export type Go = (view:View, data?:Omit<Target,'view'>) => void
 export const bankViews: View[] = ['bank','practice','mistakes']

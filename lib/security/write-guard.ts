@@ -1,3 +1,4 @@
+import { server } from '@/lib/rust'
 import { NextRequest } from 'next/server'
 import { logFailure } from './log'
 
@@ -9,28 +10,23 @@ export function withWriteGuard<Args extends unknown[]>(
   { maxBytes = 4 * 1024 * 1024, sameOrigin = true } = {},
 ) {
   return async (request: NextRequest, ...args: Args): Promise<Response> => {
+    let source = null, target = null
     if (sameOrigin) {
       const origin = request.headers.get('origin'), referer = request.headers.get('referer')
-      const site = request.headers.get('sec-fetch-site')
       try {
-        const source = origin ?? (referer ? new URL(referer).origin : null)
-        let target = new URL(request.url)
+        source = origin ?? (referer ? new URL(referer).origin : null)
+        const url = new URL(request.url)
         const host = request.headers.get('host')
         // NextURL normalizes loopback IPs; browsers send the actual origin in Host.
-        if (host) {
-          if (/[\s/@\\?#]/.test(host)) return failure(403, '请求来源无效')
-          target = new URL(target.protocol + '//' + host)
-        }
-        if (site === 'cross-site' || (source !== null && source !== target.origin) ||
-            (request.headers.has('cookie') && source === null && site !== 'same-origin')) {
-          return failure(403, '跨站写入请求被拒绝')
-        }
+        if (host && /[\s/@\\?#]/.test(host)) return failure(403, '请求来源无效')
+        target = host ? new URL(url.protocol + '//' + host).origin : url.origin
       } catch { return failure(403, '请求来源无效') }
     }
-    const length = request.headers.get('content-length')
-    if (length !== null && (!/^\d+$/.test(length) || Number(length) > maxBytes)) {
-      return failure(413, '请求体过大或长度无效')
-    }
+    const rejected = server<[number, string] | null>('http.guard', {
+      enforce: sameOrigin, source, target, site: request.headers.get('sec-fetch-site'),
+      cookie: request.headers.has('cookie'), length: request.headers.get('content-length'), limit: maxBytes,
+    })
+    if (rejected) return failure(...rejected)
     let bodyFailure: Response | null = null
     const reader = request.body?.getReader()
     let received = 0

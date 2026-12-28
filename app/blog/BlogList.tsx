@@ -1,6 +1,8 @@
 'use client'
 
 // app/blog/BlogList.tsx — 混合型博客布局（左栏最新+热门，右栏分类+标签云+系列）
+import { View } from '@/shared/rust/View'
+import { web } from '@/shared/rust/web'
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -76,29 +78,14 @@ export default function BlogList({ posts, total, page, pageSize, globalTags, pop
     router.push('/blog' + (params.toString() ? '?' + params.toString() : ''))
   }
 
-  const processed = useMemo(() => {
-    let list = [...posts]
-
-    if (activeTag) {
-      list = list.filter(p => p.tags?.some(t => t.toLowerCase() === activeTag.toLowerCase()))
-    }
-
-    const q = query.trim().toLowerCase()
-    if (q) {
-      list = list.filter(p =>
-        p.title.toLowerCase().includes(q) ||
-        p.excerpt?.toLowerCase().includes(q) ||
-        p.tags?.some(t => t.toLowerCase().includes(q))
-      )
-    }
-
-    if (sort === 'oldest') {
-      list.reverse()
-    }
-
-    return list
-  }, [query, posts, sort, activeTag])
-
+  const selection = useMemo(() => web<{
+    matched: number[]; latest: number; popular: number[]; mixed: boolean; filtering: boolean
+  }>('blog.select', {
+    query, sort, tag: activeTag, page,
+    posts: posts.map(({ slug, title, excerpt, tags }) => ({ slug, title, excerpt, tags })),
+    popular: popularPostsData.map(post => post.slug),
+  }), [query, posts, popularPostsData, sort, activeTag, page])
+  const processed = selection.matched.map(i => posts[i])
   const goToPage = (p: number) => {
     const params = new URLSearchParams(searchParams.toString())
     if (p <= 1) params.delete('page')
@@ -106,17 +93,10 @@ export default function BlogList({ posts, total, page, pageSize, globalTags, pop
     router.push(`/blog${params.toString() ? '?' + params.toString() : ''}`)
   }
 
-  const isFiltering = query.trim().length > 0 || activeTag !== null
-  // 仅在第一页 + 非筛选时展示混合布局
-  const showMixedLayout = !isFiltering && page === 1
-
-  // Latest and popular are independent: popularity comes from whole-site view_count.
-  const latestPosts = showMixedLayout ? processed.slice(0, 3) : []
-  const popularPosts = showMixedLayout
-    ? popularPostsData.filter(p => !latestPosts.some(latest => latest.slug === p.slug)).slice(0,5)
-    : []
-  // Every current-page post still appears, regardless of the popular recommendation rail.
-  const restPosts = showMixedLayout ? processed.slice(3) : processed
+  const { filtering: isFiltering, mixed: showMixedLayout } = selection
+  const latestPosts = processed.slice(0, selection.latest)
+  const popularPosts = selection.popular.map(i => popularPostsData[i])
+  const restPosts = processed.slice(selection.latest)
 
   return (
     <div className="max-w-6xl mx-auto px-6 py-24 animate-in">
@@ -551,54 +531,8 @@ function ArticleListItem({ post, highlightQuery }: { post: PostMeta; highlightQu
 
 // ── 分页组件 ──────────────────────────────────────────────────────
 function Pagination({ page, totalPages, goToPage }: { page: number; totalPages: number; goToPage: (p: number) => void }) {
-  const pages: (number | '...')[] = []
-  if (totalPages <= 7) {
-    for (let i = 1; i <= totalPages; i++) pages.push(i)
-  } else {
-    pages.push(1)
-    if (page > 3) pages.push('...')
-    for (let i = Math.max(2, page - 1); i <= Math.min(totalPages - 1, page + 1); i++) pages.push(i)
-    if (page < totalPages - 2) pages.push('...')
-    pages.push(totalPages)
-  }
-
-  return (
-    <div className="flex items-center justify-center gap-2 mt-16">
-      <button
-        onClick={() => goToPage(page - 1)}
-        disabled={page <= 1}
-        className="p-2 rounded-xl border border-gray-200 text-gray-500 hover:border-blue-400 hover:text-blue-600 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-      >
-        <ChevronLeft className="w-4 h-4" />
-      </button>
-
-      {pages.map((p, i) =>
-        p === '...' ? (
-          <span key={`dots-${i}`} className="px-2 text-gray-300">…</span>
-        ) : (
-          <button
-            key={p}
-            onClick={() => goToPage(p)}
-            className={`w-9 h-9 rounded-xl text-sm font-bold transition-colors ${
-              p === page
-                ? 'bg-blue-600 text-white'
-                : 'border border-gray-200 text-gray-600 hover:border-blue-400 hover:text-blue-600'
-            }`}
-          >
-            {p}
-          </button>
-        )
-      )}
-
-      <button
-        onClick={() => goToPage(page + 1)}
-        disabled={page >= totalPages}
-        className="p-2 rounded-xl border border-gray-200 text-gray-500 hover:border-blue-400 hover:text-blue-600 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-      >
-        <ChevronRight className="w-4 h-4" />
-      </button>
-    </div>
-  )
+  return <View view="ui.pagination" state={{ page, total: totalPages }} onAction={id => goToPage(Number(id))}
+    slots={{ prev: <ChevronLeft className="w-4 h-4" />, next: <ChevronRight className="w-4 h-4" /> }} />
 }
 
 // ── 高亮搜索词 ────────────────────────────────────────────────────

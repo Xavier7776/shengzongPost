@@ -1,0 +1,134 @@
+use super::{Node, block, element, slot, text, tree};
+use crate::Reply;
+use serde_json::{Value, json};
+
+pub fn select(state: &Value) -> Reply {
+    let q = state["query"]
+        .as_str()
+        .unwrap_or_default()
+        .trim()
+        .to_lowercase();
+    let tag = state["tag"]
+        .as_str()
+        .filter(|v| !v.is_empty())
+        .map(str::to_lowercase);
+    let posts = state["posts"].as_array().ok_or("文章列表无效")?;
+    let mut matched: Vec<usize> = posts
+        .iter()
+        .enumerate()
+        .filter_map(|(idx, p)| {
+            let tags = || {
+                p["tags"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+            };
+            if let Some(needle) = &tag
+                && !tags().any(|s| s.to_lowercase() == *needle)
+            {
+                return None;
+            }
+            let includes = |s: &str| s.to_lowercase().contains(&q);
+            (q.is_empty()
+                || ["title", "excerpt"]
+                    .iter()
+                    .any(|&k| includes(p[k].as_str().unwrap_or_default()))
+                || tags().any(includes))
+            .then_some(idx)
+        })
+        .collect();
+    if state["sort"] == "oldest" {
+        matched.reverse()
+    }
+    let filtering = !q.is_empty() || !state["tag"].is_null();
+    let mixed = !filtering && state["page"] == 1;
+    let latest = if mixed { matched.len().min(3) } else { 0 };
+    let mut popular = Vec::new();
+    if mixed {
+        for (i, slug) in state["popular"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .enumerate()
+        {
+            if !matched[..latest].iter().any(|&j| posts[j]["slug"] == *slug) {
+                popular.push(i)
+            }
+            if popular.len() == 5 {
+                break;
+            }
+        }
+    }
+    Ok(
+        json!({"matched":matched,"latest":latest,"popular":popular,"mixed":mixed,"filtering":filtering}),
+    )
+}
+
+pub fn pagination(input: &Value) -> Reply {
+    let current = input["page"].as_u64().unwrap_or(1);
+    let total = input["total"].as_u64().unwrap_or(1);
+    let arrow = |icon: &str, target: u64, disabled: bool| {
+        element(
+            "button",
+            json!({
+        "className":"p-2 rounded-xl border border-gray-200 text-gray-500 hover:border-blue-400 hover:text-blue-600 disabled:opacity-30 disabled:cursor-not-allowed transition-colors",
+        "disabled":disabled,"action":target.to_string(),"key":icon}),
+            vec![slot(icon)],
+        )
+    };
+    let mut pages = vec![arrow("prev", current.saturating_sub(1), current <= 1)];
+    let page = |n: u64| -> Node {
+        let css = if n == current {
+            "bg-blue-600 text-white"
+        } else {
+            "border border-gray-200 text-gray-600 hover:border-blue-400 hover:text-blue-600"
+        };
+        element(
+            "button",
+            json!({"className":format!("w-9 h-9 rounded-xl text-sm font-bold transition-colors {css}"),"action":n.to_string()}),
+            vec![text(&n.to_string())],
+        )
+    };
+    let dots = || {
+        element(
+            "span",
+            json!({"className":"px-2 text-gray-300"}),
+            vec![text("…")],
+        )
+    };
+    if total <= 7 {
+        pages.extend((1..=total).map(page))
+    } else {
+        pages.push(page(1));
+        if current > 3 {
+            pages.push(dots())
+        }
+        pages.extend(
+            (current.saturating_sub(1).max(2)..=current.saturating_add(1).min(total - 1)).map(page),
+        );
+        if current < total - 2 {
+            pages.push(dots())
+        }
+        pages.push(page(total))
+    }
+    pages.push(arrow("next", current.saturating_add(1), current >= total));
+    tree(vec![block(
+        "flex items-center justify-center gap-2 mt-16",
+        pages,
+    )])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn mixed_sections_keep_posts_and_deduplicate_popular() {
+        let mut data = json!({"posts":[{"slug":"a","title":"Rust","tags":["后端"]},{"slug":"b","title":"移动端"}],
+            "page":1,"popular":["b","c","a"]});
+        assert_eq!(select(&data).unwrap()["popular"], json!([1]));
+        data["query"] = "RUST".into();
+        assert_eq!(select(&data).unwrap()["matched"], json!([0]));
+        assert_eq!(select(&data).unwrap()["mixed"], false);
+    }
+}
