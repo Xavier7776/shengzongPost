@@ -11,6 +11,10 @@ vi.mock('@/lib/uploadLarge', () => ({ uploadLarge: mocks.upload }))
 vi.mock('@/lib/security/pet-assets', async original => ({ ...await original<typeof import('@/lib/security/pet-assets')>(), readPetMetadata: mocks.metadata }))
 vi.mock('@/lib/security/remote-assets', async original => ({ ...await original<typeof import('@/lib/security/remote-assets')>(), readRemoteBytes: mocks.remote }))
 vi.mock('@/lib/db', () => ({ sql: mocks.sql, getAllCursorEffectsAdmin: mocks.list, createCursorEffect: mocks.create, updateCursorEffect: mocks.update, subscribeNewsletter: mocks.subscribe, likeGalleryImage: mocks.like, trackVisitor: mocks.track, incrementViewCount: mocks.view, rewardPostRead: mocks.reward, toggleBookmark: mocks.bookmark, toggleReaction: mocks.reaction, getPostReactions: mocks.reactions, getUserBookmarks: vi.fn(), isBookmarked: vi.fn() }))
+import { POST as uploadMarkdown } from '@/app/api/upload-md/route'
+import { POST as slide } from '@/app/api/slides/upload/route'
+import { POST as project } from '@/app/api/projects/upload/route'
+import { POST as submission } from '@/app/api/user/upload/route'
 import { POST as avatar } from '@/app/api/user/avatar/route'
 import { POST as cursor } from '@/app/api/admin/shop/cursors/upload/route'
 import { POST as pet } from '@/app/api/admin/shop/pets/import/route'
@@ -132,4 +136,27 @@ it('rejects private paths, malformed IDs and oversized tracking before effects, 
   mocks.quota.mockResolvedValue(false)
   expect((await analytics(json('/api/analytics/track', tracking))).status).toBe(204)
   expect(mocks.track).not.toHaveBeenCalled()
+})
+
+it('keeps Markdown file names and size separate from storage identifiers', async () => {
+  const text = new TextEncoder().encode('# 测试')
+  const response = await uploadMarkdown(await multipart('/api/upload-md', text, 'application/octet-stream', 'sample A.MD'))
+  expect(await response.json()).toEqual({ url, size: text.length, filename: 'sample A.MD' })
+  expect(mocks.upload).toHaveBeenCalledWith(expect.any(Buffer), expect.objectContaining({
+    public_id: expect.stringMatching(/^arc-portfolio\/md-attachments\/sample-A-[a-f0-9-]+\.md$/), resource_type: 'raw',
+  }))
+  mocks.upload.mockClear()
+  expect((await uploadMarkdown(await multipart('/api/upload-md', png))).status).toBe(400)
+  expect(mocks.upload).not.toHaveBeenCalled()
+})
+it('preserves distinct project, slide and submission policies', async () => {
+  expect(await (await slide(await multipart('/api/slides/upload', png))).json()).toEqual({ ok: true, url })
+  expect(await (await project(await multipart('/api/projects/upload', png))).json()).toEqual({ ok: true, url, public_id: 'new' })
+  expect(await (await submission(await multipart('/api/user/upload', png))).json()).toEqual({ ok: true, url })
+  expect(mocks.upload.mock.calls.map(call => call[1].folder)).toEqual([
+    'arc-portfolio/slides', 'arc-portfolio/projects', 'arc-portfolio/user-uploads',
+  ])
+  mocks.quota.mockResolvedValue(false)
+  expect((await submission(await multipart('/api/user/upload', png))).status).toBe(429)
+  expect(mocks.upload).toHaveBeenCalledTimes(3)
 })

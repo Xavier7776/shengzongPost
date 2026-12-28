@@ -1,3 +1,4 @@
+import { server } from '@/lib/rust'
 import { logFailure } from '@/lib/security/log'
 // app/api/auth/verify/route.ts
 import { NextRequest, NextResponse } from 'next/server'
@@ -10,27 +11,20 @@ export const dynamic = 'force-dynamic'
 export async function GET(req: NextRequest) {
   const token = req.nextUrl.searchParams.get('token')
 
-  if (!token || !/^[a-f0-9]{64}$/.test(token)) {
-    return NextResponse.redirect(new URL('/verify?status=invalid', req.url))
-  }
-
+  const redirect = (status: string) => NextResponse.redirect(new URL('/verify?status=' + status, req.url))
+  const valid = Boolean(token && /^[a-f0-9]{64}$/.test(token))
+  const decide = (state: object) => server<string>('identity.verify', { valid, ...state })
+  const initial = decide({})
+  if (!token || initial !== 'lookup') return redirect(initial)
   try {
     const user = await getUserByVerifyToken(token)
-
-    if (!user) {
-      // token 不存在或已过期
-      return NextResponse.redirect(new URL('/verify?status=expired', req.url))
-    }
-
-    if (user.verified) {
-      // 已经验证过了
-      return NextResponse.redirect(new URL('/verify?status=already', req.url))
-    }
-
-    if (!await markUserVerified(user.id, token)) return NextResponse.redirect(new URL('/verify?status=expired', req.url))
-    return NextResponse.redirect(new URL('/verify?status=success', req.url))
+    const state = { found: Boolean(user), verified: Boolean(user?.verified) }
+    const action = decide(state)
+    if (!user || action !== 'confirm') return redirect(action)
+    const committed = await markUserVerified(user.id, token)
+    return redirect(decide({ ...state, committed: Boolean(committed) }))
   } catch (err) {
     logFailure('app/api/auth/verify', err)
-    return NextResponse.redirect(new URL('/verify?status=error', req.url))
+    return redirect('error')
   }
 }

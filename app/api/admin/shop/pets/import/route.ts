@@ -1,3 +1,4 @@
+import { server } from '@/lib/rust'
 import { logFailure } from '@/lib/security/log'
 import { allowedPetAsset, readPetMetadata } from '@/lib/security/pet-assets'
 import { readRemoteBytes } from '@/lib/security/remote-assets'
@@ -119,16 +120,6 @@ async function downloadImage(url: string): Promise<Buffer> {
   return buf
 }
 
-function parseCellSize(cs?: string): { fw: number; fh: number } {
-  if (cs && /^(\d+)x(\d+)$/.test(cs)) {
-    const m = cs.match(/^(\d+)x(\d+)$/)
-    const fw=Number(m![1]),fh=Number(m![2])
-    if (!Number.isSafeInteger(fw) || !Number.isSafeInteger(fh) || fw<1 || fh<1 || fw>2048 || fh>2048) throw new Error('Pet cell size invalid')
-    return { fw, fh }
-  }
-  return { fw: 192, fh: 208 }
-}
-
 async function handlePOST(req: NextRequest) {
   try {
     if (!await requireAdminApi()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -136,23 +127,13 @@ async function handlePOST(req: NextRequest) {
       url?: string; key?: string; price?: number; rarity?: string
     }
 
-    if ((body.url!=null && typeof body.url!=='string') || (body.price!=null && (!Number.isSafeInteger(body.price) || body.price<0 || body.price>2147483647))) return NextResponse.json({error:'输入或价格格式无效'},{status:400})
-    const rawKey = body.key || (body.url ? extractKey(body.url) : null)
-    if (!rawKey) {
-      return NextResponse.json(
-        { error: '无法从输入中解析宠物 key，请粘贴 codex-pets.net 链接或直接输入 key' },
-        { status: 400 }
-      )
-    }
-    if (typeof rawKey !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/.test(rawKey)) {
-      return NextResponse.json({ error: '宠物 key 无效' }, { status: 400 })
-    }
-    const key = rawKey
-
-    const price = body.price ?? 300
-    const rarity = ['common', 'rare', 'epic', 'legendary'].includes(body.rarity ?? '')
-      ? body.rarity!
-      : 'common'
+    const plan = server<{ error: string } | { key: string; price: number; rarity: string }>('asset.pet', {
+      key: body.key || (typeof body.url === 'string' ? extractKey(body.url) : null),
+      badUrl: body.url != null && typeof body.url !== 'string',
+      price: body.price, rarity: body.rarity,
+    })
+    if ('error' in plan) return NextResponse.json(plan, { status: 400 })
+    const { key, price, rarity } = plan
 
     // 1) 拉元数据
     const pet = await fetchPetInfo(key)
@@ -165,7 +146,7 @@ async function handlePOST(req: NextRequest) {
     const existing = await getAllCursorEffectsAdmin()
     const match = existing.find(e => e.key === key)
 
-    const { fw, fh } = parseCellSize(pet.validationReport?.cellSize)
+    const { fw, fh } = server<{ fw: number; fh: number }>('asset.pet', { cell: pet.validationReport?.cellSize ?? null })
     // Validate both downloads before storing; new IDs never overwrite an existing pet on failure.
     const spriteBytes = await downloadImage(pet.spritesheetUrl)
     const posterBytes = pet.posterUrl ? await downloadImage(pet.posterUrl) : null

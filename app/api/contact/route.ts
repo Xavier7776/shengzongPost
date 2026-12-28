@@ -1,3 +1,4 @@
+import { server } from '@/lib/rust'
 import { logFailure } from '@/lib/security/log'
 import { normalizeEmail, allowAuthAttempt } from '@/lib/auth-rate-limit'
 import { escapeHtml } from '@/lib/security/text'
@@ -10,13 +11,11 @@ async function handlePOST(req: NextRequest) {
   const resend = new Resend(process.env.RESEND_API_KEY)
   try {
     const input = await req.json()
-    const name = typeof input.name === 'string' ? input.name.trim() : ''
-    const email = normalizeEmail(input.email)
-    const message = typeof input.message === 'string' ? input.message.trim() : ''
-
-    if (!name || name.length > 60 || !email || !message || message.length > 10000) {
-      return NextResponse.json({ error: '请填写所有必填字段' }, { status: 400 })
-    }
+    const fields = server<{ name: string; email: string; message: string } | null>('site.contact', {
+      name: input?.name, message: input?.message, email: normalizeEmail(input?.email),
+    })
+    if (!fields) return NextResponse.json({ error: '请填写所有必填字段' }, { status: 400 })
+    const { name, email, message } = fields
 
     if (!await allowAuthAttempt(req, 'contact', email)) return NextResponse.json({ error: '发送太频繁，请稍后重试' }, { status: 429 })
     const { error: sendError } = await resend.emails.send({

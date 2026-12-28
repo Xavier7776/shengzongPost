@@ -2,7 +2,8 @@ import { logFailure } from '@/lib/security/log'
 // app/api/search/route.ts
 import { NextRequest, NextResponse } from 'next/server'
 import { searchAll } from '@/lib/db-search'
-import { parseSearchParams } from '@/lib/search'
+import { server } from '@/lib/rust'
+import type { SearchQuery } from '@/lib/search'
 
 export const dynamic = 'force-dynamic'
 export const fetchCache = 'force-no-store'
@@ -10,7 +11,9 @@ export const fetchCache = 'force-no-store'
 export async function GET(req: NextRequest) {
   let query
   try {
-    query = parseSearchParams(req.nextUrl.searchParams)
+    const params = req.nextUrl.searchParams
+    const keys = ['q', 'type', 'sort', 'page', 'pageSize', 'limit']
+    query = server<SearchQuery>('search.parse', Object.fromEntries(keys.map(key => [key, params.get(key)])))
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 400 })
   }

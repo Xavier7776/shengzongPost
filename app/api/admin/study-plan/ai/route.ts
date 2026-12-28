@@ -1,7 +1,8 @@
 import { getAdminAccountId } from '@/lib/auth'
 import { listStudyRecords } from '@/lib/db/study-records'
 import { allowAuthAttempt } from '@/lib/auth-rate-limit'
-import { isPlanDate, parseStudyPlan } from '@/features/study-plan/model'
+import { server } from '@/lib/rust'
+import type { StudyPlan } from '@/features/study-plan/model'
 import { suggestStudyPlan, StudyAiError } from '@/lib/ai/study-plan'
 import { logFailure } from '@/lib/security/log'
 import { chinaDate } from '@/lib/learn/document'
@@ -16,18 +17,16 @@ export const POST = withWriteGuard(async request => {
   const key = process.env.OPENCODE_GO_API_KEY?.trim()
   if (!key) return reply({ error: 'OpenCode Go 尚未连接。你仍可手动调整。' }, 503)
 
-  const { instruction, date, snapshot } = await request.json()
-  const plan = parseStudyPlan(snapshot)
-  if (typeof instruction !== 'string' || !instruction.trim() || instruction.length > 800 || !isPlanDate(date) || !plan) {
-    return reply({ error: '请选择日期，并输入问题或调整要求。' }, 400)
-  }
+  const input = server<{ instruction: string; date: string; plan: StudyPlan } | null>('learning.proposal', await request.json())
+  if (!input) return reply({ error: '请选择日期，并输入问题或调整要求。' }, 400)
+  const { instruction, date, plan } = input
   if (!await allowAuthAttempt(request, 'study-plan-ai', String(userId))) {
     return reply({ error: '请求太频繁，请稍后再试。' }, 429)
   }
 
   try {
     const records = await listStudyRecords(userId)
-    return reply({ proposal: await suggestStudyPlan(key, userId, instruction.trim(), date, plan, records, chinaDate()) })
+    return reply({ proposal: await suggestStudyPlan(key, userId, instruction, date, plan, records, chinaDate()) })
   } catch (error) {
     if (error instanceof StudyAiError) return reply({ error: error.message }, error.status)
     logFailure('admin/study-plan/ai', error)

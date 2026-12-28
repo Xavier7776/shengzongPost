@@ -1,3 +1,4 @@
+import { server } from '@/lib/rust'
 import { noteOwner, aiEnabled } from '@/lib/db/note-space'
 import { withWriteGuard } from '@/lib/security/write-guard'
 import { allowAuthAttempt } from '@/lib/auth-rate-limit'
@@ -56,34 +57,28 @@ export const POST = withWriteGuard(async request => {
   if (!owner) return denied()
   const data: unknown = await request.json()
   if (!isRecord(data) || data.owner !== owner) return denied()
-  const { type,id } = data
-  if (id !== null && !validId(id)) return invalid()
+  const type = server<'settings'|'removeThread'|'link'|'grade'|'ask'|'suggest'|'quiz'|'denied'|'invalid'>(
+    'learning.command', { owner, target: 'learning', body: data },
+  )
+  if (type === 'denied') return denied()
+  if (type === 'invalid') return invalid()
+  const id = data.id as string | null
   if (type === 'settings') {
     if (!validSettings(data.settings)) return invalid()
     await setPreferences(owner,data.settings)
     return reply({ok:true})
   }
   if (type === 'removeThread') {
-    if (!id || typeof data.turns !== 'number' || !Number.isSafeInteger(data.turns)) return invalid()
-    return await removeThread(owner,id,data.turns) ? reply({ok:true}) : reply({error:'会话已变化，请刷新后重试。'},409)
+    return await removeThread(owner,id!,data.turns as number) ? reply({ok:true}) : reply({error:'会话已变化，请刷新后重试。'},409)
   }
   if (type === 'link') {
-    if (!id || !validId(data.other) || typeof data.enabled !== 'boolean' || data.other === id) return invalid()
-    return await linkNotes(owner,id,data.other,data.enabled) ? reply({ok:true}) : missing()
+    return await linkNotes(owner,id!,data.other as string,data.enabled as boolean) ? reply({ok:true}) : missing()
   }
   if (type === 'grade') {
-    const { grade,attempts,key } = data
-    if (!id || typeof attempts !== 'number' || !Number.isSafeInteger(attempts) || attempts < 0 ||
-      typeof key !== 'string' || !/^[a-f0-9]{64}$/.test(key) ||
-      (grade !== 'again' && grade !== 'hard' && grade !== 'good')) return invalid()
-    return await gradeCard(owner,id,key,attempts,grade) ? reply({ok:true}) :
+    const { grade, attempts, key } = data as { grade: 'again'|'hard'|'good'; attempts: number; key: string }
+    return await gradeCard(owner,id!,key,attempts,grade) ? reply({ok:true}) :
       reply({error:'这道题已更新，重新打开复习即可同步。'},409)
   }
-  if (type !== 'ask' && type !== 'suggest' && type !== 'quiz') return invalid()
-  if (type !== 'ask' && !id) return invalid()
-  if (type === 'ask' && (!textOK(data.question,600) || !data.question.trim() ||
-      (data.thread != null && (!validId(data.thread) || typeof data.turns !== 'number' || !Number.isSafeInteger(data.turns))) ||
-      !['one','all','linked'].includes(String(data.range)) || typeof data.range !== 'string' || (data.range !== 'all' && !id))) return invalid()
   const anchor = data.range === 'all' ? null : id
   const thread: Conversation | null = type === 'ask' && validId(data.thread) ? await conversation(owner,data.thread) : null
   const changed = () => reply({error:'会话已变化，请从问答历史重新打开。'},409)

@@ -1,3 +1,4 @@
+import { server } from '@/lib/rust'
 import { withWriteGuard } from '@/lib/security/write-guard'
 import { NextRequest, NextResponse } from 'next/server'
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
@@ -39,9 +40,11 @@ async function handlePOST(req: NextRequest) {
   let input: unknown
   try {input=JSON.parse(body)} catch {return NextResponse.json({error:'invalid JSON'}, {status:400})}
   const verdict=validateEdition(input)
-  if (!verdict.ok) return NextResponse.json({error:'quality check failed', reasons:verdict.errors}, {status:422})
+  const status = server<number>('learning.edition', { action: 'publish', valid: verdict.ok,
+    date: verdict.ok ? (input as Edition).date : null, today: chinaDate() })
+  if (status === 422) return NextResponse.json({error:'quality check failed', reasons:verdict.errors}, {status:422})
   const edition=input as Edition
-  if (edition.date!==chinaDate()) return NextResponse.json({error:'wrong Shanghai date'}, {status:409})
+  if (status === 409) return NextResponse.json({error:'wrong Shanghai date'}, {status:409})
   try {
     const result=await publishEdition(edition)
     return NextResponse.json(result,{status:result.created?201:200})
@@ -51,7 +54,7 @@ async function handlePOST(req: NextRequest) {
     console.error('[learn] publication failure', {requestId,category,date:edition.date})
     return NextResponse.json({error:category,requestId,verified:false,reasons:e instanceof PublicationError?e.reasons:[],
       dbStatus:e instanceof PublicationError && e.created ? 'written_unverified' : 'unknown'},
-      {status:category==='conflict'?409:category==='source_unverified'?502:500})
+      {status:server<number>('learning.edition',{action:'failure',category})})
   }
 }
 
