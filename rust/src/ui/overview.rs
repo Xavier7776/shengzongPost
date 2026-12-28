@@ -264,7 +264,8 @@ pub fn render(s: &Value) -> Reply {
                     section.push(element("div",json!({"className":css("step"),"data-done":done,"key":p["id"]}),vec![
                     element("button",json!({"action":format!("mark/{i}"),"title":toggle,"aria-pressed":done,"disabled":locked}),vec![slot(if done{"check"}else{"circle"})]),
                     button(&format!("step/{i}"),busy,vec![plain("div",vec![
-                        plain("b",vec![text(&format!("{}. {title}",i+1))]),
+                        // Keep numbering and title in separate text nodes for CJK shaping.
+                        plain("b",vec![text(&(i+1).to_string()),text(". "),text(title)]),
                         plain("p",vec![text(field(p,"task"))]),plain("small",vec![text(field(p,"reason"))])
                     ]),slot("chevron")])
                 ]))
