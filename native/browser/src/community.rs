@@ -24,6 +24,9 @@ fn tokens(s: &str) -> Value {
     )
 }
 async fn submit(f: &HtmlFormElement) -> Result<&'static str, JsValue> {
+    if f.query_selector("[data-asset]:disabled")?.is_some() {
+        return Err("正在上传文件，请稍后提交。".into());
+    }
     let form = FormData::new_with_form(f)?;
     let v = |s: &str| form.get(s).as_string().unwrap_or_default();
     let owner = f.get_attribute("data-actor");

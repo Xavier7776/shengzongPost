@@ -7,6 +7,7 @@ mod documents;
 mod exams;
 mod gallery;
 mod library;
+mod media;
 mod reader;
 mod research;
 mod search;
@@ -304,6 +305,7 @@ pub fn start() -> Result<(), JsValue> {
     if find("#research-host").is_some() {
         return research::init();
     }
+    media::init()?;
     community::init()?;
     admin::init()?;
     library::init()?;

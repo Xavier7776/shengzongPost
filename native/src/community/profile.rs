@@ -108,7 +108,7 @@ pub(super) async fn settings(Extension(auth): Extension<Auth>, h: HeaderMap) -> 
  a href="/shop" class="text-blue-600 text-sm font-bold"{(v["points"])" 积分"}
  a href=(format!("/profile/{}",a.id)) class=(BUTTON){"查看主页"}}
  form id="settings" data-actor=(a.id) class="bg-white p-6 rounded-2xl border border-gray-100"{
- h2 class="text-xl font-black mb-6"{"个人资料"}
+ h2 class="text-xl font-black mb-6"{"个人资料"}(crate::admin::media::control("avatar","更换头像"))
  div class="grid sm:grid-cols-2 gap-4"{
  @for(k,title,n)in[("name","昵称",30),("title","职位",100),("phone","手机号",20),("location","所在地",100),("motto","个性签名",100),("website","个人网站",500),("github_url","GitHub",500),("twitter_url","Twitter",500),("avatar","头像地址",2000),("tech_stack","技术栈",3000)]{
  label class="text-sm font-bold"{(title)

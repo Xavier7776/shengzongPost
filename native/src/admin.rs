@@ -7,6 +7,7 @@ use axum::{
     routing::{patch, post},
 };
 mod catalog;
+pub(crate) mod media;
 mod moderate;
 mod views;
 
@@ -19,7 +20,15 @@ pub fn routes() -> Router<PgPool> {
         .route("/admin/post-images", get(catalog::manage))
         .route("/admin/analytics", get(catalog::analytics))
         .route("/api/analytics/stats", get(catalog::analytics))
-        .route("/api/posts/image", get(catalog::read))
+        .route("/api/posts/image", get(catalog::read).post(media::upload))
+        .route("/api/upload-md", post(media::upload))
+        .route("/api/user/avatar", post(media::upload))
+        .route("/api/user/upload", post(media::upload))
+        .route("/api/gallery/upload", post(media::upload))
+        .route("/api/projects/upload", post(media::upload))
+        .route("/api/slides/upload", post(media::upload))
+        .route("/api/admin/shop/cursors/upload", post(media::upload))
+        .layer(axum::extract::DefaultBodyLimit::max(11 * 1024 * 1024))
         .route("/api/slides", get(catalog::read).post(catalog::write))
         .route(
             "/api/slides/{id}",

@@ -119,6 +119,7 @@ pub(super) async fn editor(
  input name="excerpt" class="p-3 rounded-xl border" placeholder="摘要" value=(field(&post,"excerpt"));
  input name="cover_image" class="p-3 rounded-xl border" placeholder="封面图片地址" value=(field(&post,"cover_image"));
  }
+ (crate::admin::media::control("submission-cover","上传封面"))(crate::admin::media::control("submission","插入图片"))
  textarea required name="content" class="w-full p-6 border rounded-xl leading-8" rows="18" placeholder="文章正文"{(field(&post,"content"))}
  }
  }

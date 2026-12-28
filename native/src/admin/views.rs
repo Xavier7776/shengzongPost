@@ -5,7 +5,7 @@ use maud::{Markup, html};
 
 pub(super) const BUTTON: &str = "px-3 py-2 text-xs font-bold rounded-xl bg-gray-100 hover:bg-blue-50 hover:text-blue-600 transition-colors";
 pub(super) const PRIMARY: &str = "px-4 py-2 text-xs font-bold rounded-xl bg-blue-600 text-white hover:bg-blue-700 transition-colors";
-const STYLE: &str = "#management [hidden]{display:none!important}#management button:disabled{opacity:.5}#management [aria-pressed=true]{background:#2563eb;color:white}#management input:not([type=checkbox]),#management textarea,#management select{padding:10px 12px;border:1px solid #e5e7eb;border-radius:10px;background:white;width:100%}#management label{font-size:13px;color:#4b5563}#management .admin-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#management .post-panel{display:grid;grid-template-columns:1fr 260px;gap:24px;margin:28px auto;width:min(92%,1180px)}#management .post-panel:has(#preview-pane:not([hidden])){grid-template-columns:1fr 1fr 230px}#management #article-content{font:16px/1.8 system-ui;padding:24px;min-height:58vh}#management #article-title{font-size:24px;font-weight:bold}#management .preview{padding:24px;background:white;border-radius:12px;overflow-wrap:anywhere}#management .admin-row{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:18px 24px;background:white;border:1px solid #e5e7eb;border-radius:16px;margin-bottom:12px}#management .admin-row:hover{border-color:#bfdbfe}#admin-message{position:fixed;z-index:60;top:12px;left:50%;transform:translateX(-50%);border-radius:8px;color:#991b1b;background:#fee2e2;padding:10px 16px}@media(max-width:800px){#management .post-panel,#management .post-panel:has(#preview-pane:not([hidden])){grid-template-columns:1fr}#management>div>header{flex-wrap:wrap;gap:12px;padding:18px}#management .admin-row{padding:14px}}";
+const STYLE: &str = "#management [hidden]{display:none!important}#management button:disabled{opacity:.5}#management [aria-pressed=true]{background:#2563eb;color:white}#management input:not([type=checkbox],[type=file]),#management textarea,#management select{padding:10px 12px;border:1px solid #e5e7eb;border-radius:10px;background:white;width:100%}#management label{font-size:13px;color:#4b5563}#management .admin-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#management .post-panel{display:grid;grid-template-columns:1fr 260px;gap:24px;margin:28px auto;width:min(92%,1180px)}#management .post-panel:has(#preview-pane:not([hidden])){grid-template-columns:1fr 1fr 230px}#management #article-content{font:16px/1.8 system-ui;padding:24px;min-height:58vh}#management #article-title{font-size:24px;font-weight:bold}#management .preview{padding:24px;background:white;border-radius:12px;overflow-wrap:anywhere}#management .admin-row{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:18px 24px;background:white;border:1px solid #e5e7eb;border-radius:16px;margin-bottom:12px}#management .admin-row:hover{border-color:#bfdbfe}#admin-message{position:fixed;z-index:60;top:12px;left:50%;transform:translateX(-50%);border-radius:8px;color:#991b1b;background:#fee2e2;padding:10px 16px}@media(max-width:800px){#management .post-panel,#management .post-panel:has(#preview-pane:not([hidden])){grid-template-columns:1fr}#management>div>header{flex-wrap:wrap;gap:12px;padding:18px}#management .admin-row{padding:14px}}";
 pub(super) fn page(uri: &Uri, title: &str, content: Markup) -> Result<Response> {
     Ok(layout::page(uri.path(),title,html!{style{(STYLE)}div id="management" class="min-h-screen bg-[#FAFAF8]"{p id="admin-message" role="alert" hidden{}(content)}})?.into_response())
 }
@@ -107,28 +107,29 @@ pub(super) async fn editor(
         &uri,
         title,
         html! {
-        div id="admin-editor" data-original=(field(&p,"slug")) data-expected=(field(&p,"updated_at")){
-        header class="admin-bar bg-white border-b border-gray-100 px-4 py-3"{
-        a href="/admin" aria-label="返回后台"{(icon("arrow-left","w-4 h-4"))}
-        h1 class="text-sm font-black text-gray-600 tracking-widest flex-1"{(title)}
-        button class=(BUTTON) data-operation="preview"{"分屏预览"}
-        button class=(BUTTON) data-operation="draft"{"存草稿"}
-        button class=(PRIMARY) data-operation="save"{"发布"}
-        }
-        div.post-panel{
-        div class="space-y-3"{input id="article-title" maxlength="300" placeholder="文章标题" value=(field(&p,"title"));textarea id="article-content" aria-label="文章正文" placeholder="开始写作…"{(field(&p,"content"))}}
-        article.preview.prose id="preview-pane" hidden{}
-        aside class="space-y-3"{
-        label{"URL Slug" input id="article-slug" maxlength="160" value=(field(&p,"slug"));}
-        label{"摘要" textarea id="excerpt" rows="4"{(field(&p,"excerpt"))}}
-        label{"标签" input id="tags" placeholder="用逗号分隔" value=(rows(&p["tags"]).iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", "));}
-        label{"封面图片" input id="cover" value=(field(&p,"cover_image"));}
-        label{"作者" select id="author"{option value=""{"默认作者"}@for a in &authors{option value=(a["id"]) selected[p["author_id"]==a["id"]]{(field(a,"name"))}}}}
-        @for att in rows(&p["attachments"]){p{(field(att,"filename"))}}
-        }
-        }
-        }
-        },
+                div id="admin-editor" data-original=(field(&p,"slug")) data-expected=(field(&p,"updated_at")){
+                header class="admin-bar bg-white border-b border-gray-100 px-4 py-3"{
+                a href="/admin" aria-label="返回后台"{(icon("arrow-left","w-4 h-4"))}
+                h1 class="text-sm font-black text-gray-600 tracking-widest flex-1"{(title)}
+                button class=(BUTTON) data-operation="preview"{"分屏预览"}
+                button class=(BUTTON) data-operation="draft"{"存草稿"}
+                button class=(PRIMARY) data-operation="save"{"发布"}
+                }
+                div.post-panel{
+                div class="space-y-3"{input id="article-title" maxlength="300" placeholder="文章标题" value=(field(&p,"title"));(media::control("article","插入图片"))textarea id="article-content" aria-label="文章正文" placeholder="开始写作…"{(field(&p,"content"))}}
+                article.preview.prose id="preview-pane" hidden{}
+                aside class="space-y-3"{
+                label{"URL Slug" input id="article-slug" maxlength="160" value=(field(&p,"slug"));}
+                label{"摘要" textarea id="excerpt" rows="4"{(field(&p,"excerpt"))}}
+                label{"标签" input id="tags" placeholder="用逗号分隔" value=(rows(&p["tags"]).iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", "));}
+                label{"封面图片" input id="cover" value=(field(&p,"cover_image"));}(media::control("cover","上传封面"))
+                label{"作者" select id="author"{option value=""{"默认作者"}@for a in &authors{option value=(a["id"]) selected[p["author_id"]==a["id"]]{(field(a,"name"))}}}}
+                (media::control("markdown","添加 Markdown 附件"))
+        div id="attachments"{@for att in rows(&p["attachments"]){p class="flex items-center justify-between gap-2 text-sm" data-attachment=(att){(field(att,"filename")) button class="text-red-600" type="button" data-remove-attachment=""{"移除"}}}}
+                }
+                }
+                }
+                },
     )
 }
 pub(super) async fn queue(
