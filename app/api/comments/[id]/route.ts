@@ -1,55 +1,12 @@
-import { logFailure } from '@/lib/security/log'
-import { withWriteGuard } from '@/lib/security/write-guard'
-// app/api/comments/[id]/route.ts
-import { NextRequest, NextResponse } from 'next/server'
-import { requireAdminApi } from '@/lib/auth'
+import type { NextRequest } from 'next/server'
+import { api } from '@/lib/rust-api'
 import { updateCommentStatus, deleteComment } from '@/lib/db'
+import { withWriteGuard } from '@/lib/security/write-guard'
 
-// PATCH /api/comments/[id]  body: { action: 'approve' | 'reject' }
-async function handlePATCH(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const session = await requireAdminApi()
-  if (!session) return NextResponse.json({ error: '无权限' }, { status: 401 })
+type Context = { params: Promise<{ id: string }> }
 
-  const id = Number((await params).id)
-  if (isNaN(id)) return NextResponse.json({ error: '参数错误' }, { status: 400 })
+const handlePATCH = api('comment.review', () => ({ updateCommentStatus }))
+export const PATCH = withWriteGuard(async (request: NextRequest, ctx: Context) => handlePATCH(request, await ctx.params))
 
-  try {
-    const { action } = await req.json()
-    if (action !== 'approve' && action !== 'reject') {
-      return NextResponse.json({ error: '非法操作' }, { status: 400 })
-    }
-
-    const comment = await updateCommentStatus(id, action === 'approve' ? 'approved' : 'rejected')
-    return NextResponse.json(comment)
-  } catch (err) {
-    if (err instanceof Error && err.message === 'Comment not found') return NextResponse.json({ error: '评论不存在' }, { status: 404 })
-    logFailure('app/api/comments/[id]', err)
-    return NextResponse.json({ error: '操作失败' }, { status: 500 })
-  }
-}
-
-// ✅ 新增：DELETE /api/comments/[id]
-async function handleDELETE(
-  _req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const session = await requireAdminApi()
-  if (!session) return NextResponse.json({ error: '无权限' }, { status: 401 })
-
-  const id = Number((await params).id)
-  if (isNaN(id)) return NextResponse.json({ error: '参数错误' }, { status: 400 })
-
-  try {
-    await deleteComment(id)
-    return NextResponse.json({ ok: true })
-  } catch (err) {
-    logFailure('app/api/comments/[id]', err)
-    return NextResponse.json({ error: '删除失败' }, { status: 500 })
-  }
-}
-
-export const PATCH = withWriteGuard(handlePATCH)
-export const DELETE = withWriteGuard(handleDELETE)
+const handleDELETE = api('comment.delete', () => ({ deleteComment }))
+export const DELETE = withWriteGuard(async (request: NextRequest, ctx: Context) => handleDELETE(request, await ctx.params))

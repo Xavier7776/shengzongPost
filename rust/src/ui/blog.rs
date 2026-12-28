@@ -132,3 +132,33 @@ mod tests {
         assert_eq!(select(&data).unwrap()["mixed"], false);
     }
 }
+
+pub fn shortcut(s: &Value) -> Reply {
+    if s["editing"] == true || matches!(s["tag"].as_str(), Some("INPUT" | "TEXTAREA" | "SELECT")) {
+        return Ok(Value::Null);
+    }
+    let target = match s["key"].as_str() {
+        Some("t" | "T" | "Home") => return Ok(json!("top")),
+        Some("ArrowLeft") => &s["prevSlug"],
+        Some("ArrowRight") => &s["nextSlug"],
+        _ => return Ok(Value::Null),
+    };
+    Ok(target
+        .as_str()
+        .filter(|v| !v.is_empty())
+        .map_or(Value::Null, |slug| json!(format!("/blog/{slug}"))))
+}
+
+#[test]
+fn shortcuts_respect_editor_and_article_edges() {
+    let mut s = json!({"key":"ArrowLeft","tag":"INPUT","prevSlug":"a"});
+    assert_eq!(shortcut(&s).unwrap(), Value::Null);
+    s["tag"] = json!("DIV");
+    assert_eq!(shortcut(&s).unwrap(), "/blog/a");
+    s["key"] = json!("ArrowRight");
+    assert_eq!(shortcut(&s).unwrap(), Value::Null);
+    s["key"] = json!("Home");
+    assert_eq!(shortcut(&s).unwrap(), "top");
+    s["editing"] = json!(true);
+    assert_eq!(shortcut(&s).unwrap(), Value::Null);
+}

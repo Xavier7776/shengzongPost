@@ -1,5 +1,6 @@
 'use client'
 
+import { web } from '@/shared/rust/web'
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 
@@ -13,24 +14,14 @@ export default function KeyboardShortcuts({ prevSlug, nextSlug }: KeyboardShortc
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      // 不在输入框中触发
-      const tag = (e.target as HTMLElement).tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
-      // 不在 contenteditable 中触发
-      if ((e.target as HTMLElement).isContentEditable) return
-
-      if (e.key === 't' || e.key === 'T' || e.key === 'Home') {
-        e.preventDefault()
-        window.scrollTo({ top: 0, behavior: 'smooth' })
-      }
-      if (e.key === 'ArrowLeft' && prevSlug) {
-        e.preventDefault()
-        router.push(`/blog/${prevSlug}`)
-      }
-      if (e.key === 'ArrowRight' && nextSlug) {
-        e.preventDefault()
-        router.push(`/blog/${nextSlug}`)
-      }
+      const target = e.target as HTMLElement
+      const action = web<string | null>('reader.key', {
+        key: e.key, tag: target.tagName, editing: target.isContentEditable, prevSlug, nextSlug,
+      })
+      if (!action) return
+      e.preventDefault()
+      if (action === 'top') window.scrollTo({ top: 0, behavior: 'smooth' })
+      else router.push(action)
     }
 
     window.addEventListener('keydown', handler)

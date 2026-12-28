@@ -6,8 +6,12 @@ pub mod blog;
 pub mod day;
 #[cfg(feature = "panels")]
 pub mod discover;
+#[cfg(feature = "web")]
+pub mod hero;
 #[cfg(feature = "panels")]
 pub mod notifications;
+#[cfg(feature = "server")]
+pub mod reading;
 #[cfg(feature = "web")]
 pub mod results;
 #[cfg(feature = "panels")]
@@ -45,7 +49,6 @@ fn element(tag: &'static str, props: Value, children: Vec<Node>) -> Node {
 fn block(css: &str, children: Vec<Node>) -> Node {
     element("div", json!({"className":css}), children)
 }
-#[cfg(feature = "panels")]
 fn label(tag: &'static str, css: &str, value: &str) -> Node {
     element(tag, json!({"className":css}), vec![text(value)])
 }
