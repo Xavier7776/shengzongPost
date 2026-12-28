@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowRight, BookMarked, CircleCheck, Clock3, Route, CalendarDays, Check, ChevronRight, Circle, LoaderCircle, RefreshCw } from 'lucide-react'
 import type { Entry } from './model'
 import { thumbnailUrl, message, request } from './client'
-import { grades } from './learning'
+import { planner } from '@/shared/rust/planner'
+import { TreeView } from '@/shared/rust/View'
 import type { Overview as Data, Step } from './insights'
 import s from './notes.module.css'
 import o from './overview.module.css'
@@ -74,67 +75,45 @@ export default function Overview({previousRef,initial,consume,entries,browse,vie
     try { localStorage.setItem(key,auto?'off':'on') } catch { /* keep the session preference */ }
     toggle(!auto)
   }
-  const finished=data?.path.filter(n=>n.done).length ?? 0
-  const summary=view==='知识总结'
-  return <div className={o.page}>
-    <div className={o.intro}>
-      <div><small><CalendarDays/>{today.format(new Date()).replace('星期',' · 星期')}</small><h1>今日学习</h1></div>
-      <button className={s.primary} onClick={review} disabled={busy}>开始复习<ArrowRight/></button>
-    </div>
-    <div className={o.stats}>
-      <button onClick={browse} title="打开全部笔记"><span>笔记总数<BookMarked aria-hidden="true"/></span><strong>{count}</strong></button>
-      <button onClick={review} title="查看今日计划"><span>今日已练<CircleCheck aria-hidden="true"/></span><strong>{data?.completed ?? '–'}<small> / {data?.goal ?? '–'}</small></strong></button>
-      <button onClick={review} title="打开复习"><span>待复习<Clock3 aria-hidden="true"/></span><strong>{data?.due ?? '–'}</strong></button>
-      <button onClick={()=>setView('学习路径')} title="查看学习路径"><span>路径进度<Route aria-hidden="true"/></span><strong>{data?finished:'–'}<small> / {data?.path.length ?? '–'}</small></strong></button>
-    </div>
-    {shortcuts && <nav aria-label="常用功能" className={o.quick}>{shortcuts}</nav>}
-    {error && <p role="alert" className={s.error}>{error}<button onClick={()=>void load('read',active.current!.signal)}>重试</button></p>}
-    <section>
-      <header>
-        <nav aria-label="学习概览">{views.map(v=><button key={v} aria-pressed={view===v} onClick={()=>setView(v)}>
-          {v}{v==='薄弱点' && !!data?.weak.length && <small>{data.weak.length}</small>}
-        </button>)}</nav>
-        {ai && view!=='薄弱点' && <div className={o.actions}>
-          <button role="switch" aria-checked={auto} title="笔记更新后，在学习主页自动生成总结" onClick={enable}>自动总结<i/></button>
-          <button disabled={!data?.covered || busy || generating || saving} title="生成知识总结和学习路径"
-            onClick={()=>void load('refresh',active.current!.signal)}>{generating?<LoaderCircle className="animate-spin"/>:<RefreshCw/>}{generating?'生成中':data?.generated?'重新生成':'AI 生成'}</button>
-        </div>}
-      </header>
-      {!data && !error && <p role="status" className={o.note}>正在整理笔记…</p>}
-      {summary && data && <>
-        {!data.covered && <div className={o.empty}>写一段笔记或粘贴截图，提炼知识要点。
-          <div><button onClick={create} disabled={busy}>写笔记</button><button onClick={upload}>上传截图</button></div>
-        </div>}
-        {data.points.map((p,i)=>{
-          const cover=entries.find(n=>n.id===p.id)?.cover
-          return <button key={i} className={o.point} disabled={busy} onClick={()=>jump(p.id,p.quote)}>
-          <small>{String(i+1).padStart(2,'0')}</small>
-          <div><b>{p.title}</b><p>{p.point}</p></div>
-          {cover &&
-            /* eslint-disable-next-line @next/next/no-img-element -- private note thumbnail */
-            <img className={o.cover} src={thumbnailUrl(p.id,cover)} alt="" loading="lazy"/>}
-          <ChevronRight/>
-        </button>})}
-        {!!data.covered && <p className={o.note}>{data.generated?'AI 总结 · '+generatedTime.format(new Date(data.generated)):'原文摘录'}</p>}
-      </>}
-      {view==='薄弱点' && data && <>
-        <p className={o.note}>近 30 天 · 已练 {data.reviewed} 题</p>
-        {!data.weak.length && <div className={o.empty}>{data.reviewed?'近期没有持续薄弱的题目。':'完成自测并评分后，这里会显示需要巩固的知识点。'}
-          <button onClick={review} disabled={busy}>去复习<ArrowRight/></button></div>}
-        {data.weak.map((w,i)=><button key={i} className={o.weak} disabled={busy} onClick={()=>jump(w.id)}>
-          <div><b>{w.question}</b><p>{w.title} · 最近 {w.total} 次有 {w.struggles} 次未掌握</p></div>
-          <em>{w.last==='good'?'待巩固':grades[w.last]}</em><ChevronRight/>
-        </button>)}
-      </>}
-      {view==='学习路径' && data && <>
-        {!data.path.length && <div className={o.empty}>保存第一篇笔记后，这里会推荐下一步练习。</div>}
-        {data.path.map((step,i)=><div key={step.id} className={o.step} data-done={step.done}>
-          <button title={(step.done?'取消完成':'标记完成')+' · '+step.title} aria-pressed={step.done}
-            disabled={busy || generating || saving} onClick={()=>void mark(step)}>{step.done?<Check/>:<Circle/>}</button>
-          <button disabled={busy} onClick={()=>jump(step.id)}><div><b>{i+1}. {step.title}</b><p>{step.task}</p><small>{step.reason}</small></div><ChevronRight/></button>
-        </div>)}
-      </>}
-      {view!=='薄弱点' && ai && !!data?.covered && <p className={o.privacy}>生成时会将最多 {data.covered} 篇笔记的标题、目录、片段和相关薄弱题发送给 DeepSeek。</p>}
-    </section>
-  </div>
+  function act(action:string) {
+    const [kind,index]=action.split('/')
+    const i=Number(index)
+    switch(kind) {
+      case 'browse': return browse()
+      case 'review': return review()
+      case 'upload': return upload()
+      case 'create': return create()
+      case 'enable': return enable()
+      case 'retry': return void load('read',active.current!.signal)
+      case 'refresh': return void load('refresh',active.current!.signal)
+      case 'point': {
+        const point=data?.points[i]
+        if(point)jump(point.id,point.quote)
+        return
+      }
+      case 'weak': if(data?.weak[i])jump(data.weak[i].id); return
+      case 'step': if(data?.path[i])jump(data.path[i].id); return
+      case 'mark': if(data?.path[i])void mark(data.path[i]); return
+      default: {
+        const next=views.find(v=>v===kind)
+        if(next)setView(next)
+      }
+    }
+  }
+  const covers=view==='知识总结' ? data?.points.map(p=>{
+    const cover=entries.find(n=>n.id===p.id)?.cover
+    return cover ? thumbnailUrl(p.id,cover) : null
+  }) : []
+  return <TreeView view="ui.overview" invoke={planner} onAction={act}
+    state={{
+      data,view,ai,auto,busy,generating,saving,error,count,covers,shortcuts:!!shortcuts,
+      styles:o,primary:s.primary,errorStyle:s.error,
+      date:today.format(new Date()).replace('星期',' · 星期'),
+      generated:data?.generated ? generatedTime.format(new Date(data.generated)) : '',
+    }}
+    slots={{
+      shortcuts,calendar:<CalendarDays/>,arrow:<ArrowRight/>,book:<BookMarked aria-hidden="true"/>,
+      completed:<CircleCheck aria-hidden="true"/>,due:<Clock3 aria-hidden="true"/>,route:<Route aria-hidden="true"/>,
+      spinner:<LoaderCircle className="animate-spin"/>,refresh:<RefreshCw/>,check:<Check/>,circle:<Circle/>,chevron:<ChevronRight/>,
+    }}/>
 }

@@ -16,6 +16,8 @@ mod http;
 #[cfg(feature = "server")]
 mod identity;
 #[cfg(feature = "server")]
+mod insights;
+#[cfg(feature = "server")]
 mod learning;
 #[cfg(any(feature = "planner", feature = "server", test))]
 mod notebook;
@@ -23,6 +25,8 @@ mod notebook;
 mod planner;
 #[cfg(feature = "server")]
 mod private;
+#[cfg(feature = "planner")]
+mod review;
 #[cfg(any(feature = "web", feature = "server", test))]
 mod search;
 #[cfg(feature = "server")]
@@ -31,7 +35,12 @@ mod server;
 mod site;
 #[cfg(any(feature = "planner", feature = "server", test))]
 mod study;
-#[cfg(any(feature = "web", feature = "panels", feature = "server"))]
+#[cfg(any(
+    feature = "web",
+    feature = "panels",
+    feature = "server",
+    feature = "planner"
+))]
 mod ui;
 #[cfg(feature = "web")]
 mod web;
@@ -42,6 +51,24 @@ type Reply = Result<Value, &'static str>;
 // is synchronous. No session, connection or editor state lives in the module.
 pub fn dispatch(op: &str, data: &Value) -> Reply {
     match op {
+        #[cfg(feature = "planner")]
+        "review.interval" => review::interval(data),
+        #[cfg(feature = "planner")]
+        "review.settings" => Ok(review::settings(data).into()),
+        #[cfg(feature = "planner")]
+        "review.schedule" => review::schedule(data),
+        #[cfg(feature = "planner")]
+        "practice.candidates" => review::candidates(data),
+        #[cfg(feature = "planner")]
+        "practice.draw" => review::draw(data),
+        #[cfg(feature = "server")]
+        "insights.diagnose" => insights::diagnose(data),
+        #[cfg(feature = "server")]
+        "insights.recommend" => insights::recommend(data),
+        #[cfg(feature = "server")]
+        "insights.digest" => insights::digest(data),
+        #[cfg(feature = "planner")]
+        "ui.overview" => ui::overview::render(data),
         #[cfg(feature = "planner")]
         "plan.schedule" => planner::schedule(data),
         #[cfg(any(feature = "web", feature = "server"))]

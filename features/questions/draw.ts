@@ -1,21 +1,19 @@
+import { planner } from '@/shared/rust/planner'
 import type { Question } from './model'
 
 export type Scope = '全部' | '收藏' | '错题本'
 
 export function candidates(pool: Question[], project: string, scope: Scope) {
-  return pool.filter(t => !t.archived &&
-    (!project || (t.project || '未分项目') === project) &&
-    (scope === '全部' || (scope === '收藏' ? t.fav : t.mistakes > 0)))
+  const indices = planner<number[]>('practice.candidates', {
+    pool: pool.map(({ archived, project, fav, mistakes }) => ({ archived, project, fav, mistakes })),
+    project, scope,
+  })
+  return indices.map(i => pool[i])
 }
 
 export function draw(pool: Question[], limit: number) {
-  const cards = [...pool]
-  const size = limit ? Math.min(limit, cards.length) : cards.length
-  for (let i = 0; i < size; i++) {
-    const j = i + Math.floor(Math.random() * (cards.length - i))
-    const card = cards[i]
-    cards[i] = cards[j]
-    cards[j] = card
-  }
-  return cards.slice(0, size)
+  const size = pool.length
+  const count = limit ? Math.min(limit, size) : size
+  const samples = Array.from({ length: count }, () => Math.random())
+  return planner<number[]>('practice.draw', { size, samples }).map(i => pool[i])
 }

@@ -10,6 +10,8 @@ pub mod discover;
 pub mod hero;
 #[cfg(feature = "panels")]
 pub mod notifications;
+#[cfg(feature = "planner")]
+pub mod overview;
 #[cfg(feature = "server")]
 pub mod reading;
 #[cfg(feature = "web")]
