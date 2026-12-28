@@ -1,15 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "functions": {
-    "app/api/admin/desk-*/route.ts": { "regions": ["sin1"] },
-    "app/api/admin/study-*/route.ts": { "regions": ["sin1"] },
-    "app/api/auth/*/route.ts": { "regions": ["sin1"] },
-    "app/study/questions/page.tsx": { "regions": ["sin1"] },
-    "app/api/admin/questions/route.ts": { "regions": ["sin1"] },
-    "app/api/admin/notes/route.ts": { "regions": ["sin1"] },
-    "app/api/admin/notes/*/route.ts": { "regions": ["sin1"] },
-    "app/api/search/route.ts": {
-      "regions": ["sin1"]
-    }
-  }
+  "framework": "container",
+  "regions": [
+    "sin1"
+  ]
 }
