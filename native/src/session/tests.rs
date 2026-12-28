@@ -131,6 +131,7 @@ async fn accounts_records_workbook_and_devices() {
     moderation_actions(&a, &guest, &db).await;
     community_actions(&a, &b, &guest, &db).await;
     service_actions(&a, &b, &guest, &db).await;
+    media_actions(&a, &guest, &db).await;
     guest.request("GET", "/study", Value::Null, 307).await;
     guest
         .request("GET", "/admin/login?from=study", Value::Null, 200)
@@ -953,5 +954,116 @@ async fn desk_actions(a: &Client, b: &Client, qid: &str, id: &str) {
             .map(|r| r["count"].as_i64().unwrap())
             .sum::<i64>(),
         2
+    );
+}
+
+async fn media_actions(a: &Client, guest: &Client, db: &PgPool) {
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::new_rgba8(3, 4)
+        .write_to(&mut png, image::ImageFormat::Png)
+        .unwrap();
+    let mut gif = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::new_rgba8(3, 4)
+        .write_to(&mut gif, image::ImageFormat::Gif)
+        .unwrap();
+    let file = |bytes: &[u8], ext: &str, mime: &str| {
+        let mut data=format!("--testing\r\nContent-Disposition: form-data; name=\"key\"\r\n\r\nqa-fixture\r\n--testing\r\nContent-Disposition: form-data; name=\"file\"; filename=\"sample.{ext}\"\r\nContent-Type: {mime}\r\n\r\n").into_bytes();
+        data.extend(bytes);
+        data.extend(b"\r\n--testing--\r\n");
+        data
+    };
+    let upload = async |client: &Client, path: &str, actor: &str, raw: Vec<u8>, expected: u16| {
+        let request = Request::builder()
+            .method("POST")
+            .uri(path)
+            .header(header::ORIGIN, ORIGIN)
+            .header(header::COOKIE, &client.token)
+            .header("x-account-id", actor)
+            .header(
+                header::CONTENT_TYPE,
+                "multipart/form-data; boundary=testing",
+            )
+            .header(header::CONTENT_LENGTH, raw.len())
+            .body(Body::from(raw))
+            .unwrap();
+        let res = client.site.clone().oneshot(request).await.unwrap();
+        let status = res.status();
+        let data: Value =
+            serde_json::from_slice(&to_bytes(res.into_body(), 65536).await.unwrap()).unwrap();
+        assert_eq!(status, expected, "{path}: {data}");
+        data
+    };
+    upload(guest, "/api/user/upload", "901", vec![], 401).await;
+    upload(a, "/api/user/avatar", "902", vec![], 401).await;
+    upload(
+        a,
+        "/api/user/avatar",
+        "901",
+        vec![0; 11 * 1024 * 1024 + 1],
+        413,
+    )
+    .await;
+    upload(
+        a,
+        "/api/posts/image",
+        "901",
+        file(b"bad", "png", "image/png"),
+        400,
+    )
+    .await;
+    for path in [
+        "/api/posts/image",
+        "/api/user/upload",
+        "/api/gallery/upload",
+        "/api/projects/upload",
+        "/api/slides/upload",
+        "/api/user/avatar",
+    ] {
+        let v = upload(a, path, "901", file(png.get_ref(), "png", "image/png"), 200).await;
+        if path == "/api/gallery/upload" {
+            assert_eq!(v["image"]["width"], 3);
+            assert_eq!(v["image"]["height"], 4);
+            sqlx::query("DELETE FROM gallery_images WHERE public_id=$1")
+                .bind(v["image"]["public_id"].as_str())
+                .execute(db)
+                .await
+                .unwrap();
+        } else {
+            assert!(
+                v["url"]
+                    .as_str()
+                    .unwrap()
+                    .starts_with("https://raw.githubusercontent.com/fixture/media/")
+            )
+        }
+        if path == "/api/posts/image" {
+            sqlx::query("DELETE FROM post_images WHERE public_id=$1 AND uploaded_by=901")
+                .bind(v["public_id"].as_str())
+                .execute(db)
+                .await
+                .unwrap();
+        }
+    }
+    assert_eq!(
+        upload(
+            a,
+            "/api/upload-md",
+            "901",
+            file(b"# note", "md", "text/markdown"),
+            200
+        )
+        .await["size"],
+        6
+    );
+    assert_eq!(
+        upload(
+            a,
+            "/api/admin/shop/cursors/upload",
+            "901",
+            file(gif.get_ref(), "gif", "image/gif"),
+            200
+        )
+        .await["filename"],
+        "qa-fixture.gif"
     );
 }

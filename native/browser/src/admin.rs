@@ -42,6 +42,9 @@ async fn send(url: &str, method: &str, v: Value) -> Result<Value, JsValue> {
     Ok(data)
 }
 async fn handle(b: &Element, cmd: &str) -> Result<(), JsValue> {
+    if matches!(cmd, "save" | "draft" | "catalog-save") && find("[data-asset]:disabled").is_some() {
+        return Err("正在上传文件，请稍后保存。".into());
+    }
     if cmd.starts_with("catalog-") || cmd == "copy-url" {
         return catalog(b, cmd).await;
     }
@@ -85,6 +88,19 @@ async fn handle(b: &Element, cmd: &str) -> Result<(), JsValue> {
                 .map(String::from)
                 .collect();
             let mut v = json!({"slug":slug.trim(),"title":title.trim(),"content":content,"tags":tags,"excerpt":val("#excerpt"),"published":cmd=="save","author_id":val("#author").parse::<i32>().ok()});
+            if find("#attachments[data-changed]").is_some() {
+                v["attachments"] = Value::Array(
+                    elements("[data-attachment]")
+                        .iter()
+                        .map(|e| {
+                            serde_json::from_str(
+                                &e.get_attribute("data-attachment").unwrap_or_default(),
+                            )
+                            .map_err(|_| "附件数据无效")
+                        })
+                        .collect::<Result<Vec<Value>, _>>()?,
+                );
+            }
             let cover = val("#cover");
             if !cover.is_empty() {
                 v["cover_image"] = json!(cover)
@@ -253,6 +269,10 @@ async fn catalog(b: &Element, cmd: &str) -> Result<(), JsValue> {
         "catalog-edit" => {
             caption("#catalog-error", "");
             dialog.set_attribute("data-save", &endpoint)?;
+            dialog.set_attribute("data-edit-id", &win().crypto()?.random_uuid())?;
+            for e in elements("#catalog-modal [data-media] [role=status]") {
+                e.set_text_content(None);
+            }
             for e in elements("[data-column]") {
                 let k = e.get_attribute("data-column").unwrap_or_default();
                 let v = &record[&k];
