@@ -3,7 +3,7 @@
 use super::*;
 use reqwest::{Client, Url, redirect::Policy};
 
-fn allowed(input: &str) -> Option<Url> {
+pub(super) fn allowed(input: &str) -> Option<Url> {
     let url = Url::parse(input).ok()?;
     if url.scheme() != "https"
         || url.port().is_some()
@@ -100,4 +100,68 @@ fn only_known_asset_hosts() {
     ] {
         assert!(allowed(url).is_none());
     }
+}
+
+pub async fn download(RawQuery(q): RawQuery) -> Result<Response> {
+    const LIMIT: usize = 64 * 1024 * 1024;
+    let p = routes::params(q);
+    let raw = field(&p, "url");
+    let target = allowed(raw);
+    let plan = run(
+        "site.download",
+        &json!({"missing":raw.is_empty(),"trusted":target.is_some(),"filename":p["filename"]}),
+    )?;
+    if plan.get("error").is_some() {
+        return Ok((
+            if raw.is_empty() {
+                StatusCode::BAD_REQUEST
+            } else {
+                StatusCode::FORBIDDEN
+            },
+            Json(json!({"error":plan["error"]})),
+        )
+            .into_response());
+    }
+    let failed = || Failure(StatusCode::BAD_GATEWAY, "附件获取失败或重定向被拒绝");
+    let large = || Failure(StatusCode::PAYLOAD_TOO_LARGE, "文件不能超过 64MB");
+    static ACTIVE: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(3);
+    let _permit = ACTIVE
+        .try_acquire()
+        .map_err(|_| Failure(StatusCode::TOO_MANY_REQUESTS, "请稍后重试"))?;
+    let mut upstream = Client::builder()
+        .redirect(Policy::none())
+        .timeout(Duration::from_secs(60))
+        .build()
+        .map_err(|_| failed())?
+        .get(target.ok_or_else(failed)?)
+        .header("Accept", "application/octet-stream,*/*;q=0.8")
+        .send()
+        .await
+        .map_err(|_| failed())?;
+    if !upstream.status().is_success() {
+        return Err(failed());
+    }
+    if upstream.content_length().is_some_and(|n| n > LIMIT as u64) {
+        return Err(large());
+    }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = upstream.chunk().await.map_err(|_| failed())? {
+        if chunk.len() > LIMIT - bytes.len() {
+            return Err(large());
+        }
+        bytes.extend_from_slice(&chunk)
+    }
+    let name = format!(
+        "attachment; filename*=UTF-8''{}",
+        segment(field(&plan, "filename"))
+    );
+    Ok((
+        [
+            (header::CONTENT_TYPE, field(&plan, "mime")),
+            (header::CONTENT_DISPOSITION, &name),
+            (header::CACHE_CONTROL, "private, max-age=3600"),
+        ],
+        bytes,
+    )
+        .into_response())
 }

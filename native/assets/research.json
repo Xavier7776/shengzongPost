@@ -1,0 +1,170 @@
+{
+  "models": [
+    {
+      "label": "OpenAI",
+      "models": [
+        {
+          "value": "gpt-5.1",
+          "label": "GPT-5.1",
+          "badge": "推荐"
+        },
+        {
+          "value": "gpt-5.1-mini",
+          "label": "GPT-5.1 Mini"
+        },
+        {
+          "value": "gpt-5.4",
+          "label": "GPT-5.4",
+          "badge": "前沿"
+        }
+      ]
+    },
+    {
+      "label": "Anthropic Claude",
+      "models": [
+        {
+          "value": "claude-opus-4-6",
+          "label": "Claude Opus 4.6",
+          "badge": "推荐"
+        },
+        {
+          "value": "claude-sonnet-4-6",
+          "label": "Claude Sonnet 4.6"
+        }
+      ]
+    },
+    {
+      "label": "DeepSeek",
+      "models": [
+        {
+          "value": "deepseek-v4-flash",
+          "label": "DeepSeek V4 Flash",
+          "badge": "热门"
+        },
+        {
+          "value": "deepseek-v4-thinking",
+          "label": "DeepSeek V4 Thinking"
+        }
+      ]
+    },
+    {
+      "label": "通义千问 Qwen",
+      "models": [
+        {
+          "value": "qwen3.7-max",
+          "label": "Qwen3.7 Max"
+        },
+        {
+          "value": "qwen3.7-plus",
+          "label": "Qwen3.7 Plus"
+        }
+      ]
+    },
+    {
+      "label": "小米 MiMo",
+      "models": [
+        {
+          "value": "mimo-v2.5-pro",
+          "label": "MiMo v2.5 Pro",
+          "badge": "推荐"
+        },
+        {
+          "value": "mimo-v2.5",
+          "label": "MiMo v2.5"
+        }
+      ]
+    }
+  ],
+  "languages": [
+    {
+      "value": "中文",
+      "label": "中文",
+      "guideline": "报告必须使用中文撰写"
+    },
+    {
+      "value": "English",
+      "label": "English",
+      "guideline": "The report must be written in English"
+    },
+    {
+      "value": "日本語",
+      "label": "日本語",
+      "guideline": "レポートは日本語で作成してください"
+    },
+    {
+      "value": "한국어",
+      "label": "한국어",
+      "guideline": "보고서는 한국어로 작성해 주세요"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "browser",
+      "name": "Browser",
+      "role": "浏览采集网络信息",
+      "icon": "🌐"
+    },
+    {
+      "id": "planner",
+      "name": "Planner",
+      "role": "规划研报大纲",
+      "icon": "📋"
+    },
+    {
+      "id": "human",
+      "name": "Human",
+      "role": "人工审阅计划",
+      "icon": "👤"
+    },
+    {
+      "id": "researcher",
+      "name": "Researcher",
+      "role": "深度研究各章节",
+      "icon": "🔬"
+    },
+    {
+      "id": "writer",
+      "name": "Writer",
+      "role": "撰写报告内容",
+      "icon": "✍️"
+    },
+    {
+      "id": "publisher",
+      "name": "Publisher",
+      "role": "发布输出成果",
+      "icon": "📤"
+    }
+  ],
+  "tasks": [
+    {
+      "id": 1,
+      "name": "全网资料采集",
+      "agent": "Browser Agent"
+    },
+    {
+      "id": 2,
+      "name": "研报大纲规划",
+      "agent": "Planner Agent"
+    },
+    {
+      "id": 3,
+      "name": "人工审阅反馈",
+      "agent": "Human Agent"
+    },
+    {
+      "id": 4,
+      "name": "深度研究分析",
+      "agent": "Researcher Agent"
+    },
+    {
+      "id": 5,
+      "name": "报告内容撰写",
+      "agent": "Writer Agent"
+    },
+    {
+      "id": 6,
+      "name": "成果发布输出",
+      "agent": "Publisher Agent"
+    }
+  ]
+}

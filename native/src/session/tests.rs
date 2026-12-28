@@ -129,6 +129,8 @@ async fn accounts_records_workbook_and_devices() {
     };
     catalog_actions(&a, &guest).await;
     moderation_actions(&a, &guest, &db).await;
+    community_actions(&a, &b, &guest, &db).await;
+    service_actions(&a, &b, &guest, &db).await;
     guest.request("GET", "/study", Value::Null, 307).await;
     guest
         .request("GET", "/admin/login?from=study", Value::Null, 200)
@@ -645,4 +647,212 @@ async fn catalog_actions(a: &Client, guest: &Client) {
         assert!(result.contains("\"enabled\":true"));
         a.request("DELETE", &url, Value::Null, 200).await;
     }
+}
+
+async fn community_actions(a: &Client, b: &Client, guest: &Client, db: &PgPool) {
+    for url in [
+        "/dashboard",
+        "/dashboard/edit",
+        "/dashboard/new",
+        "/profile",
+    ] {
+        guest.request("GET", url, Value::Null, 307).await;
+        a.request("GET", url, Value::Null, 200).await;
+    }
+    for url in ["/profile/901", "/projects"] {
+        guest.request("GET", url, Value::Null, 200).await;
+    }
+    let profile = "/api/user/profile";
+    guest.request("GET", profile, Value::Null, 401).await;
+    a.request(
+        "PATCH",
+        profile,
+        json!({"name":"user","website":"javascript:bad"}),
+        400,
+    )
+    .await;
+    a.request("PATCH",profile,json!({"name":"作者","bio":"公开简介","phone":"private-phone","role":"user","tech_stack":["Rust"]}),200).await;
+    let public = guest
+        .request("GET", "/api/user/profile?id=901", Value::Null, 200)
+        .await;
+    assert!(
+        public.contains("公开简介")
+            && !public.contains("private-phone")
+            && !public.contains("qa901@")
+            && !public.contains("points")
+    );
+    let personal = a.request("GET", profile, Value::Null, 200).await;
+    assert!(personal.contains("private-phone") && !personal.contains("password"));
+    let path = "/api/edit-requests";
+    let mut submission = json!({"post_slug":"__new__:qa-contributed","title":"编辑申请","content":"正文","user_id":902});
+    let v = a.post(path, submission.clone(), 201).await;
+    let rid = v["request"]["id"].as_i64().unwrap();
+    assert_eq!(v["request"]["user_id"], 901);
+    let mine = format!("{path}/my/{rid}");
+    a.request("GET", &mine, Value::Null, 200).await;
+    b.request("GET", &mine, Value::Null, 404).await;
+    let decide = format!("{path}/all/{rid}");
+    a.request(
+        "PATCH",
+        &decide,
+        json!({"status":"rejected","admin_note":"补充信息"}),
+        200,
+    )
+    .await;
+    submission["from_id"] = json!(rid);
+    b.post(path, submission.clone(), 409).await;
+    let replacement = a.post(path, submission, 201).await;
+    a.request("GET", &mine, Value::Null, 404).await;
+    let decide = format!("{path}/all/{}", replacement["request"]["id"]);
+    b.request("PATCH", &decide, json!({"status":"approved"}), 200)
+        .await;
+    let article = "/api/posts/qa-contributed";
+    guest.request("GET", article, Value::Null, 404).await;
+    a.request("PATCH", article, json!({"published":true}), 200)
+        .await;
+    a.request("GET", "/dashboard/edit/qa-contributed", Value::Null, 200)
+        .await;
+    b.request("GET", "/dashboard/edit/qa-contributed", Value::Null, 404)
+        .await;
+    let slug = "qa-contributed";
+    b.post(
+        path,
+        json!({"post_slug":slug,"title":"他人文章","content":"不应提交"}),
+        409,
+    )
+    .await;
+    let comment = "/api/comments";
+    let payload = json!({"post_slug":slug,"content":"测试评论","user_id":901,"user_name":"伪造"});
+    guest.post(comment, payload.clone(), 401).await;
+    b.post(comment, payload, 200).await;
+    let (cid, owner, name): (i32, i32, String) =
+        sqlx::query_as("SELECT id,user_id,user_name FROM comments WHERE post_slug=$1")
+            .bind(slug)
+            .fetch_one(db)
+            .await
+            .unwrap();
+    assert_eq!(owner, 902);
+    assert_ne!(name, "伪造");
+    let like = json!({"commentId":cid});
+    b.request("PATCH", comment, like.clone(), 404).await;
+    a.request(
+        "PATCH",
+        &format!("{comment}/{cid}"),
+        json!({"action":"approve"}),
+        200,
+    )
+    .await;
+    for liked in [true, false] {
+        let r = b.request("PATCH", comment, like.clone(), 200).await;
+        assert_eq!(serde_json::from_str::<Value>(&r).unwrap()["liked"], liked);
+    }
+    for awarded in [true, false] {
+        let r = b.post("/api/posts/view", json!({"slug":slug}), 200).await;
+        assert_eq!(r["pointsAdded"], awarded)
+    }
+    a.request("DELETE", &format!("{comment}/{cid}"), Value::Null, 200)
+        .await;
+    a.request("DELETE", article, Value::Null, 200).await;
+    sqlx::query("DELETE FROM point_read_log WHERE user_id=902 AND post_slug='qa-contributed'")
+        .execute(db)
+        .await
+        .unwrap();
+    guest
+        .post("/api/newsletter", json!({"email":"invalid"}), 400)
+        .await;
+    guest
+        .post("/api/contact", json!({"message":"incomplete"}), 400)
+        .await;
+}
+
+async fn service_actions(a: &Client, b: &Client, guest: &Client, db: &PgPool) {
+    for path in [
+        "/admin/learn",
+        "/admin/learn/archive",
+        "/admin/learn/archive?topic=rag&page=2",
+    ] {
+        a.request("GET", path, Value::Null, 200).await;
+        guest.request("GET", path, Value::Null, 307).await;
+    }
+    guest.request("GET", "/learn", Value::Null, 307).await;
+    guest
+        .request("GET", "/api/research/ws-url", Value::Null, 401)
+        .await;
+    a.request("GET", "/api/research/ws-url", Value::Null, 200)
+        .await;
+    for path in ["/skills/research", "/skills/research?view=sheets"] {
+        a.request("GET", path, Value::Null, 200).await;
+        guest.request("GET", path, Value::Null, 200).await;
+    }
+    let pay = "/api/research/points";
+    let payload = json!({"requestId":"5dc28b78-d831-4d0f-a963-0f76856fe959"});
+    a.post(pay, json!({"requestId":"bad"}), 400).await;
+    sqlx::query("UPDATE users SET points=2300 WHERE id=901")
+        .execute(db)
+        .await
+        .unwrap();
+    let (first, second) =
+        tokio::join!(a.post(pay, payload.clone(), 200), a.post(pay, payload, 200));
+    assert_eq!(first, second);
+    assert_eq!(first["remaining"], 300);
+    a.post(
+        pay,
+        json!({"requestId":"fed85561-83aa-446e-9e65-db696f07c941"}),
+        402,
+    )
+    .await;
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(
+            "SELECT count(*) FROM point_transactions WHERE user_id=901 AND reason='deep_research'"
+        )
+        .fetch_one(db)
+        .await
+        .unwrap(),
+        1
+    );
+    let reports = "/api/research/reports";
+    let r=a.post(reports,json!({"topic":"私有报告","user_id":902,"report_content":"private body","elapsed_seconds":8}),200).await;
+    let path = format!("{reports}/{}", r["report"]["id"]);
+    assert!(
+        !a.request("GET", reports, Value::Null, 200)
+            .await
+            .contains("private body")
+    );
+    b.request("GET", &path, Value::Null, 404).await;
+    b.request("DELETE", &path, Value::Null, 200).await;
+    assert!(
+        a.request("GET", &path, Value::Null, 200)
+            .await
+            .contains("private body")
+    );
+    a.request("DELETE", &path, Value::Null, 200).await;
+    a.request("GET", &path, Value::Null, 404).await;
+    let visitor = "81135c63-24c5-4383-915a-04640afd5e78";
+    let mut visit = json!({"path":"/admin/learn?private=1","visitorId":visitor,"sessionId":"6e713efe-11a2-49ed-852a-55882e37bcd5"});
+    let track = "/api/analytics/track";
+    a.request("POST", track, visit.clone(), 204).await;
+    visit["path"] = json!("/blog?private=1#details");
+    visit["referrer"] = json!("https://example.org/source?secret=true");
+    a.request("POST", track, visit, 204).await;
+    let rows: Vec<(String, String)> =
+        sqlx::query_as("DELETE FROM visitor_tracking WHERE visitor_id=$1 RETURNING path,referrer")
+            .bind(visitor)
+            .fetch_all(db)
+            .await
+            .unwrap();
+    assert_eq!(
+        rows,
+        vec![("/blog".to_owned(), "https://example.org".to_owned())]
+    );
+    guest
+        .request(
+            "GET",
+            "/api/download?url=https://example.org/private",
+            Value::Null,
+            403,
+        )
+        .await;
+    guest
+        .request("GET", "/api/download", Value::Null, 400)
+        .await;
 }

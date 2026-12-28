@@ -47,7 +47,9 @@ pub(super) fn attachments(items: &[Value]) -> Markup {
                     @let bytes=file["size"].as_u64().unwrap_or_default();
                     @let pdf=bytes==0 && name.to_lowercase().ends_with(".pdf");
                     @let download=(bytes>0).then(||if name.contains('.') {name.to_owned()}else{format!("{name}.md")});
-                    a href=(field(file,"url")) target="_blank" rel="noopener noreferrer" download=[download] class="flex items-center gap-3 px-4 py-3 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-xl transition-colors group"{
+                    @let url=field(file,"url");
+                    @let href=match &download{Some(name) if super::asset::allowed(url).is_some()=>format!("/api/download?url={}&filename={}",segment(url),segment(name)),_=>url.to_owned()};
+                    a href=(href) target="_blank" rel="noopener noreferrer" download=[download] class="flex items-center gap-3 px-4 py-3 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-xl transition-colors group"{
                         (icon(if bytes>0{"download"}else if pdf{"file-text"}else{"external-link"},if pdf{"w-4 h-4 text-red-400 flex-shrink-0"}else{"w-4 h-4 text-orange-400 flex-shrink-0"}))
                         span class="flex-1 text-sm font-medium text-orange-700 truncate group-hover:underline"{(name)}
                         span class=(if pdf{"text-[10px] text-red-400 flex-shrink-0"}else{"text-[10px] text-orange-400 flex-shrink-0"}){
