@@ -13,6 +13,7 @@ mindstack={path="../rust",features=["server","web","panels","planner"]}
 axum={version="0.8",features=["multipart"]}
 image={version="0.25",default-features=false,features=["jpeg","png","webp","gif"]}
 ring="0.17"
+regex-lite="0.1"
 base64="0.22"
 bcrypt="0.17"
 tokio={version="1",features=["macros","rt-multi-thread","net","signal","time"]}

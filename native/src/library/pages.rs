@@ -157,7 +157,7 @@ pub(super) async fn notes(
  @for i in items.iter().take(20){div.navRow data-current=(i["id"]==id){a href=(format!("/notes?id={}",field(i,"id"))){(icon("file-text",""))span{(title(i))}}}}
  @if items.is_empty(){p{"还没有笔记"}}
  }
- div.safety{a href="/notes?trash"{(icon("trash-2",""))"回收站"}}
+ div.safety{a href="/notes?trash"{(icon("trash-2",""))"回收站"}button data-backup="open"{(icon("download",""))"完整备份"}}
  div.exits{@if uid>0{a.back href="/study"{"工作台首页"(icon("arrow-up-right",""))}}a.back href="/"{"博客首页"(icon("arrow-up-right",""))}}
  }
  article.paper{
@@ -211,7 +211,18 @@ pub(super) async fn notes(
  div id="images"{@for i in rows(&n["images"]){button.thumb data-image=(i.as_str().unwrap_or("")){img loading="lazy" alt="笔记截图" src=(format!("/api/admin/notes?id={id}&imageId={}",i.as_str().unwrap_or("")));}}}
  }
  }
- dialog.modal.history id="note-versions" aria-label="历史版本"{
+ dialog.modal.history id="backup-panel" aria-label="完整备份"{
+header{"完整备份" button data-backup="close" aria-label="关闭窗口"{(icon("x",""))}}
+div style="padding:20px;display:grid;gap:16px"{
+p{"包含笔记、回收站、原图、历史版本、关联、复习和问答记录。请妥善保管文件。"}
+button.primary data-backup="export"{(icon("download",""))"下载完整备份"}
+p{"选取知屿备份查看内容。替换前会先下载当前空间的备份，确认后才写入。"}
+input type="file" hidden accept=".json,application/json" id="backup-file";
+button data-backup="pick"{(icon("upload",""))"选择备份文件"}
+p role="status" id="backup-status"{}
+button.primary data-backup="restore" hidden{"备份当前数据并继续"}
+}}
+dialog.modal.history id="note-versions" aria-label="历史版本"{
  header{"历史版本" button id="versions-close" title="关闭" aria-label="关闭"{(icon("x",""))}}
  div id="versions-list"{}
  }

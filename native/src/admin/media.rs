@@ -1,4 +1,5 @@
 use super::*;
+pub(super) mod pets;
 use axum::extract::{ConnectInfo, FromRequest, Multipart, Request};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader};
