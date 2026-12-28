@@ -4,6 +4,7 @@ cd "$(dirname "$0")"
 cargo build --locked --release --target wasm32-unknown-unknown -p mindstack-browser
 mkdir -p dist
 cp assets/*.css dist/
+cp ../features/desk/desk.module.css dist/desk.css
 wasm-bindgen --target web --no-typescript --out-name site --out-dir dist \
   "${CARGO_TARGET_DIR:-target}/wasm32-unknown-unknown/release/mindstack_browser.wasm"
 # Only the generated WebAssembly loader runs as a browser module.

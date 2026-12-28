@@ -4,6 +4,8 @@ on:
     paths:
       - 'native/**'
       - 'rust/**'
+      - 'supabase/migrations/*.sql'
+      - 'features/desk/desk.module.css'
       - 'docs/data/neon-public-baseline.sql'
       - '.github/workflows/native-rust.yml'
 permissions:
@@ -34,6 +36,9 @@ jobs:
       - name: Prepare disposable test database
         run: |
           docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d fixture -1 -v ON_ERROR_STOP=1 -f - < ../docs/data/neon-public-baseline.sql
+          for migration in ../supabase/migrations/0{57..71}_*.sql; do
+            docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d fixture -1 -v ON_ERROR_STOP=1 -f - < "$migration"
+          done
           docker exec -i "${{ job.services.postgres.id }}" psql -X -U postgres -d fixture -1 -v ON_ERROR_STOP=1 -f - < tests/fixture.sql
       - name: Run native and database tests
         env:

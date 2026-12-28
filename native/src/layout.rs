@@ -60,18 +60,39 @@ fn render(node: &Value, out: &mut String, slot: &dyn Fn(&str) -> Markup) {
             "key" => continue,
             "action" => "data-action",
             "dateTime" => "datetime",
+            "tabIndex" => "tabindex",
+            "target" | "rel" | "type" => key,
             "className" => "class",
             "fetchPriority" => "fetchpriority",
             "srcSet" => "srcset",
             "disabled" | "hidden" if val == &false => continue,
-            "style" if val["background"] == "#fff" || val["background"] == "#FAFAF8" => "style",
+            "style" => "style",
             "id" | "href" | "title" | "role" | "alt" | "loading" | "disabled" | "hidden"
             | "src" | "sizes" | "decoding" => key,
             k if k.starts_with("aria-") || k.starts_with("data-") => k,
             _ => continue,
         };
         let content = match attr {
-            "style" => format!("background:{}", field(val, "background")),
+            "style" => val
+                .as_object()
+                .into_iter()
+                .flatten()
+                .filter_map(|(key, v)| {
+                    let css = match key.as_str() {
+                        "backgroundColor" => "background-color",
+                        "animationDelay" => "animation-delay",
+                        "animationDuration" => "animation-duration",
+                        "background" | "width" | "left" | "--flight" | "--lift" | "--spin" => key,
+                        _ => return None,
+                    };
+                    let value = v.as_str()?;
+                    value
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b"#%.-".contains(&b))
+                        .then(|| format!("{css}:{value}"))
+                })
+                .collect::<Vec<_>>()
+                .join(";"),
             "class" if tag == "link" => format!("relative {}", val.as_str().unwrap_or_default()),
             "href"
                 if !val.as_str().is_some_and(|s| {
@@ -191,12 +212,14 @@ pub fn page(path: &str, title: &str, content: Markup) -> Result<axum::response::
             head{
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width, initial-scale=1";
+                @if path=="/admin/login"{meta name="robots" content="noindex,nofollow";}
                 meta name="theme-color" content="#2563eb";
                 title{(title)}
                 link rel="icon" href="/favicon.ico";
                 link rel="alternate" type="application/rss+xml" href="/feed.xml";
                 link rel="stylesheet" href=(asset_path("site.css"));
                 link rel="stylesheet" href=(asset_path("fonts.css"));
+                @if path=="/study"{meta name="robots" content="noindex,nofollow";link rel="stylesheet" href=(asset_path("desk.css"));}
                 @if path.starts_with("/skills/"){link rel="stylesheet" href=(asset_path("skill.css"));}
                 @if path.starts_with("/work/"){link rel="stylesheet" href=(asset_path("work.css"));}
                 link rel="preload" href=(asset_path("site_bg.wasm")) type="application/wasm" as="fetch" crossorigin;

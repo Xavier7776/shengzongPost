@@ -45,22 +45,47 @@ impl Writer {
     }
 }
 async fn quota(config: &Config, ip: &str) -> Result<()> {
-    // Direct peer address only. Never trust forwarded client headers.
-    for scope in ["gallery-like.account", "gallery-like.ip"] {
-        let mut mac = Hmac::<Sha256>::new_from_slice(config.secret.as_bytes()).expect("HMAC key");
-        mac.update(format!("{scope}\0{ip}").as_bytes());
+    attempts(
+        &config.pool,
+        &config.secret,
+        "gallery-like",
+        ip,
+        ip,
+        10,
+        10,
+        60,
+    )
+    .await
+}
+pub async fn attempts(
+    pool: &PgPool,
+    secret: &str,
+    action: &str,
+    identity: &str,
+    ip: &str,
+    account_max: i32,
+    ip_max: i32,
+    seconds: i32,
+) -> Result<()> {
+    // Direct peer only, never trust forwarded client headers.
+    let mut allowed = true;
+    for (suffix, value, max) in [("account", identity, account_max), ("ip", ip, ip_max)] {
+        let scope = format!("{action}.{suffix}");
+        let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("HMAC key");
+        mac.update(format!("{scope}\0{value}").as_bytes());
         let hash = format!("{:x}", mac.finalize().into_bytes());
         let count:i32=sqlx::query_scalar("INSERT INTO auth_rate_limits (scope,subject_hash,window_started_at,hit_count)
             VALUES ($1,$2,now(),1) ON CONFLICT (scope,subject_hash) DO UPDATE SET
-            hit_count=CASE WHEN auth_rate_limits.window_started_at<=now()-interval '60 seconds' THEN 1 ELSE auth_rate_limits.hit_count+1 END,
-            window_started_at=CASE WHEN auth_rate_limits.window_started_at<=now()-interval '60 seconds' THEN now() ELSE auth_rate_limits.window_started_at END
-            RETURNING hit_count").bind(scope).bind(hash).fetch_one(&config.pool).await?;
-        if count > 10 {
-            return Err(Failure(
-                StatusCode::TOO_MANY_REQUESTS,
-                "操作太频繁，请稍后再试",
-            ));
-        }
+            hit_count=CASE WHEN auth_rate_limits.window_started_at<=now()-($3::int * interval '1 second') THEN 1 ELSE auth_rate_limits.hit_count+1 END,
+            window_started_at=CASE WHEN auth_rate_limits.window_started_at<=now()-($3::int * interval '1 second') THEN now() ELSE auth_rate_limits.window_started_at END
+            RETURNING hit_count").bind(scope).bind(hash).bind(seconds).fetch_one(pool).await?;
+        allowed &= count <= max;
+    }
+    if !allowed {
+        return Err(Failure(
+            StatusCode::TOO_MANY_REQUESTS,
+            "操作太频繁，请稍后再试",
+        ));
     }
     Ok(())
 }
