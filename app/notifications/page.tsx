@@ -20,11 +20,5 @@ export default async function NotificationsPage() {
   // 服务端预取第一页（20 条）
   const initialNotifications = await getNotifications(userId, 20, 0)
 
-  return (
-    <div className="min-h-screen bg-[#FAFAF8] pt-24 pb-20 px-4">
-      <div className="max-w-2xl mx-auto">
-        <NotificationClient initialNotifications={initialNotifications as Notification[]} />
-      </div>
-    </div>
-  )
+  return <NotificationClient initialNotifications={initialNotifications as Notification[]} />
 }

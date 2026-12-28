@@ -1,51 +1,12 @@
-import { logFailure } from '@/lib/security/log'
+import { api } from '@/lib/rust-api'
+import { deleteHeroSlide, updateHeroSlide } from '@/lib/db'
 import { withWriteGuard } from '@/lib/security/write-guard'
-// app/api/slides/[id]/route.ts
-// PATCH  /api/slides/[id]  → 更新（标题/图片/排序/启用状态）
-// DELETE /api/slides/[id]  → 删除
+import type { NextRequest } from 'next/server'
 
-import { NextRequest, NextResponse } from 'next/server'
-import { requireAdminApi } from '@/lib/auth'
-import { updateHeroSlide, deleteHeroSlide } from '@/lib/db'
+export const dynamic = 'force-dynamic'
 
-async function handlePATCH(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const session = await requireAdminApi()
-  if (!session) return NextResponse.json({ error: '无权限' }, { status: 401 })
-
-  const id = Number((await params).id)
-  if (isNaN(id)) return NextResponse.json({ error: '参数错误' }, { status: 400 })
-
-  try {
-    const data = await req.json()
-    const slide = await updateHeroSlide(id, data)
-    return NextResponse.json({ ok: true, slide })
-  } catch (err) {
-    logFailure('app/api/slides/[id]', err)
-    return NextResponse.json({ error: '更新失败' }, { status: 500 })
-  }
-}
-
-async function handleDELETE(
-  _req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const session = await requireAdminApi()
-  if (!session) return NextResponse.json({ error: '无权限' }, { status: 401 })
-
-  const id = Number((await params).id)
-  if (isNaN(id)) return NextResponse.json({ error: '参数错误' }, { status: 400 })
-
-  try {
-    await deleteHeroSlide(id)
-    return NextResponse.json({ ok: true })
-  } catch (err) {
-    logFailure('app/api/slides/[id]', err)
-    return NextResponse.json({ error: '删除失败' }, { status: 500 })
-  }
-}
-
-export const PATCH = withWriteGuard(handlePATCH)
-export const DELETE = withWriteGuard(handleDELETE)
+type Context = { params: Promise<{ id: string }> }
+const handleDELETE = api('content.slides.delete', () => ({ deleteHeroSlide }))
+export const DELETE = withWriteGuard(async (request: NextRequest, ctx: Context) => handleDELETE(request, await ctx.params))
+const handlePATCH = api('content.slides.update', () => ({ updateHeroSlide }))
+export const PATCH = withWriteGuard(async (request: NextRequest, ctx: Context) => handlePATCH(request, await ctx.params))

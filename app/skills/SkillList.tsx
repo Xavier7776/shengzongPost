@@ -1,6 +1,8 @@
 'use client'
 
 // app/skills/SkillList.tsx — 技能卡片网格 + 筛选 + 排序 + 搜索 + 分页
+import { View } from '@/shared/rust/View'
+import { panels } from '@/shared/rust/panels'
 import { useState, useMemo } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Search, X, Tag, ArrowUpDown, ChevronLeft, ChevronRight, Star, Filter } from 'lucide-react'
@@ -56,38 +58,10 @@ export default function SkillList({ skills, total, page, pageSize, categories }:
 
   // 客户端筛选 + 排序
   const processed = useMemo(() => {
-    let list = [...skills]
-
-    // 搜索
-    const q = query.trim().toLowerCase()
-    if (q) {
-      list = list.filter(s =>
-        s.name.toLowerCase().includes(q) ||
-        s.description?.toLowerCase().includes(q) ||
-        s.tags?.some(t => t.toLowerCase().includes(q))
-      )
-    }
-
-    // 分类筛选
-    if (activeCategory) {
-      list = list.filter(s => s.category === activeCategory)
-    }
-
-    // 来源筛选
-    if (activeSource !== 'all') {
-      list = list.filter(s => s.source_type === activeSource)
-    }
-
-    // 排序
-    if (sort === 'stars') {
-      list.sort((a, b) => b.stars - a.stars)
-    } else if (sort === 'created_at') {
-      list.sort((a, b) => b.created_at.localeCompare(a.created_at))
-    } else {
-      list.sort((a, b) => b.updated_at.localeCompare(a.updated_at))
-    }
-
-    return list
+    const rows = skills.map(({ name, description, tags, category, source_type, stars, created_at, updated_at }) =>
+      ({ name, description, tags, category, source_type, stars, created_at, updated_at }))
+    return panels<number[]>('skills.select', { rows, query, sort, category: activeCategory, source: activeSource })
+      .map(index => skills[index])
   }, [query, skills, activeCategory, activeSource, sort])
 
   const goToPage = (p: number) => {
@@ -233,52 +207,6 @@ export default function SkillList({ skills, total, page, pageSize, categories }:
 
 // ── 分页组件 ──────────────────────────────────────────────────────
 function Pagination({ page, totalPages, goToPage }: { page: number; totalPages: number; goToPage: (p: number) => void }) {
-  const pages: (number | '...')[] = []
-  if (totalPages <= 7) {
-    for (let i = 1; i <= totalPages; i++) pages.push(i)
-  } else {
-    pages.push(1)
-    if (page > 3) pages.push('...')
-    for (let i = Math.max(2, page - 1); i <= Math.min(totalPages - 1, page + 1); i++) pages.push(i)
-    if (page < totalPages - 2) pages.push('...')
-    pages.push(totalPages)
-  }
-
-  return (
-    <div className="flex items-center justify-center gap-2 mt-16">
-      <button
-        onClick={() => goToPage(page - 1)}
-        disabled={page <= 1}
-        className="p-2 rounded-xl border border-gray-200 text-gray-500 hover:border-blue-400 hover:text-blue-600 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-      >
-        <ChevronLeft className="w-4 h-4" />
-      </button>
-
-      {pages.map((p, i) =>
-        p === '...' ? (
-          <span key={`dots-${i}`} className="px-2 text-gray-300">…</span>
-        ) : (
-          <button
-            key={p}
-            onClick={() => goToPage(p)}
-            className={`w-9 h-9 rounded-xl text-sm font-bold transition-colors ${
-              p === page
-                ? 'bg-blue-600 text-white'
-                : 'border border-gray-200 text-gray-600 hover:border-blue-400 hover:text-blue-600'
-            }`}
-          >
-            {p}
-          </button>
-        )
-      )}
-
-      <button
-        onClick={() => goToPage(page + 1)}
-        disabled={page >= totalPages}
-        className="p-2 rounded-xl border border-gray-200 text-gray-500 hover:border-blue-400 hover:text-blue-600 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-      >
-        <ChevronRight className="w-4 h-4" />
-      </button>
-    </div>
-  )
+  return <View view="ui.pagination" state={{ page, total: totalPages }} onAction={id => goToPage(Number(id))}
+    slots={{ prev: <ChevronLeft className="w-4 h-4" />, next: <ChevronRight className="w-4 h-4" /> }} />
 }

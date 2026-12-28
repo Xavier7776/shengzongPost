@@ -1,19 +1,8 @@
-import { logFailure } from '@/lib/security/log'
-// app/api/comments/all/route.ts
-// 管理员拉取所有评论（含 pending/approved/rejected）
-import { NextResponse } from 'next/server'
-import { requireAdminApi } from '@/lib/auth'
+import type { NextRequest } from 'next/server'
+import { api } from '@/lib/rust-api'
 import { getAllCommentsAdmin } from '@/lib/db'
 
-export async function GET() {
-  const session = await requireAdminApi()
-  if (!session) return NextResponse.json({ error: '无权限' }, { status: 401 })
+export const dynamic = 'force-dynamic'
 
-  try {
-    const comments = await getAllCommentsAdmin()
-    return NextResponse.json(comments)
-  } catch (err) {
-    logFailure('app/api/comments/all', err)
-    return NextResponse.json({ error: '读取失败' }, { status: 500 })
-  }
-}
+const read = api('comments.all', () => ({ getAllCommentsAdmin }))
+export const GET = (request: NextRequest) => read(request)

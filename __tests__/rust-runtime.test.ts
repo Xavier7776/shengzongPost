@@ -1,11 +1,12 @@
 // @vitest-environment node
 import { expect, it } from 'vitest'
 import browser from '@/rust/pkg/web.json'
+import panels from '@/rust/pkg/panels.json'
 import backend from '@/rust/pkg/server.json'
 import planner from '@/rust/pkg/planner.json'
 import { createRuntime } from '@/shared/rust/runtime'
 
-it.each([browser, backend, planner])('loads a self-contained Rust module (#%#)', ({ wasm }) => {
+it.each([browser, panels, backend, planner])('loads a self-contained Rust module (#%#)', ({ wasm }) => {
   const compiled = new WebAssembly.Module(new Uint8Array(Buffer.from(wasm, 'base64')))
   expect(WebAssembly.Module.imports(compiled)).toEqual([])
   expect(WebAssembly.Module.exports(compiled).map(e => e.name)).toEqual(expect.arrayContaining(['input', 'run', 'memory']))
@@ -29,4 +30,21 @@ it('keeps responses intact across memory growth and subsequent smaller requests'
   expect(web('search.history', { items: large })).toEqual(large.slice(0, 10))
   expect(web('search.history', { items: ['☃'] })).toEqual(['☃'])
   expect(first).toEqual(['博客'])
+})
+
+it('preserves the cursor auto-equip flow and accepts an explicit unequip', () => {
+  const run = createRuntime(panels.wasm)
+  const state = { tab: 'cursors', rows: [{ id: 6, name: '示例', price: 20 }] }
+  const buy = run<{ next: string }>('shop.action', { ...state, action: 'purchase:6' })
+  expect(buy).toMatchObject({ body: { effectId: 6 }, next: 'equip:6', url: '/api/shop/cursors/purchase' })
+  expect(run('shop.action', { ...state, action: buy.next })).toMatchObject({
+    event: 'cursor-equipped', body: { effectId: 6 }, equipped: 6,
+  })
+  expect(run('shop.action', { ...state, action: 'remove:6' })).toMatchObject({
+    event: 'cursor-equipped', body: { effectId: null }, equipped: null,
+  })
+  expect(run('shop.action', { ...state, tab: 'frames', action: 'purchase:6' })).toMatchObject({
+    next: null, refresh: true, body: { frameId: 6 },
+  })
+  expect(() => run('api.begin', { op: 'frames.buy' })).toThrow('未知的操作')
 })

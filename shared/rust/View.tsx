@@ -3,14 +3,15 @@ import Link from 'next/link'
 import IntentLink from '@/components/ui/IntentLink'
 import { web } from './web'
 
-type Tag = 'section' | 'header' | 'h2' | 'h3' | 'ol' | 'ul' | 'li' | 'a' | 'main' | 'div' | 'nav' | 'p' | 'button' | 'span' | 'link' | 'route'
+type Tag = 'section' | 'header' | 'h1' | 'h2' | 'h3' | 'ol' | 'ul' | 'li' | 'a' | 'main' | 'div' | 'nav' | 'p' | 'button' | 'span' | 'link' | 'route'
 type Tree = string | { slot: string } | {
   tag: Tag
   props: { key?: string; href?: string; action?: string; className?: string; 'aria-current'?: 'page' }
   children: Tree[]
 }
-type Props = {
+export type ViewProps = {
   view: 'ui.pagination' | 'ui.day' | 'ui.shell' | 'ui.nav' | 'ui.learning' | 'ui.search' | 'ui.results'
+
   state: unknown
   slots?: Record<string, ReactNode>
   onAction?: (id: string) => void
@@ -19,7 +20,13 @@ type Props = {
 
 // Rust owns layout and control state. React supplies existing components, DOM
 // refs and event handlers. All visitor-provided strings render as text nodes.
-export function View({ view, state, slots, onAction, onPrepare }: Props) {
+export function View(props: ViewProps) {
+  return <TreeView {...props} invoke={web} />
+}
+
+export function TreeView({ view, state, slots, onAction, onPrepare, invoke }: Omit<ViewProps, 'view'> & {
+  view: string; invoke: typeof web
+}) {
   function render(node: Tree, index: number): ReactNode {
     if (typeof node === 'string') return node
     if ('slot' in node) return <Fragment key={node.slot}>{slots?.[node.slot]}</Fragment>
@@ -36,5 +43,5 @@ export function View({ view, state, slots, onAction, onPrepare }: Props) {
     }
     return createElement(node.tag, { ...attrs, key: id, onClick, onFocus: prepare, onPointerEnter: prepare }, children)
   }
-  return web<Tree[]>(view, state).map(render)
+  return invoke<Tree[]>(view, state).map(render)
 }

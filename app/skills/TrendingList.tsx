@@ -1,6 +1,7 @@
 'use client'
 // app/skills/TrendingList.tsx
 // 深色榜单风格：动态数据更新 + Top3 领奖台 + 4-30 名列表
+import { panels } from '@/shared/rust/panels'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import dynamic from 'next/dynamic'
 import TrendingCard from '@/components/sections/TrendingCard'
@@ -174,9 +175,12 @@ function Ranking({ period, items, crawledAt, refreshing }: {
   crawledAt: string | null
   refreshing?: boolean
 }) {
-  const maxStars = useMemo(() => Math.max(0, ...items.map(i => i.stars)), [items])
-  const top3 = useMemo(() => items.filter(i => i.rank <= 3), [items])
-  const rest = useMemo(() => items.filter(i => i.rank > 3), [items])
+  const { maxStars, top3, rest } = useMemo(() => {
+    const result = panels<{ max: number; top: number[]; others: number[] }>(
+      'trending.rank', items.map(({ rank, stars }) => ({ rank, stars })),
+    )
+    return { maxStars: result.max, top3: result.top.map(i => items[i]), rest: result.others.map(i => items[i]) }
+  }, [items])
 
   if (items.length === 0) {
     return (

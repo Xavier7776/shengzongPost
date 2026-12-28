@@ -1,3 +1,5 @@
+import { planner } from '@/shared/rust/planner'
+
 export const tracks = {
   algorithm: '算法题',
   backend: 'Java 后端',
@@ -61,17 +63,9 @@ export function isRecordedAt(value: unknown): value is number {
 }
 
 export function parseEntry(input: unknown): Entry | null {
-  if (!isObject(input)) return null
-  const { title, track, date, minutes, outcome, note, review } = input
-  if (typeof title !== 'string' || !title.trim() || title.length > limits.title || title.includes('\0')
-    || !isTrack(track) || !isStudyDate(date) || !isOutcome(outcome)
-    || typeof minutes !== 'number' || !Number.isInteger(minutes) || minutes < 1 || minutes > limits.minutes
-    || typeof note !== 'string' || note.length > limits.note || note.includes('\0') || typeof review !== 'boolean') return null
-  return { title: title.trim(), track, date, minutes, outcome, note, review }
+  return planner<Entry | null>('study.entry', input)
 }
 
 export function parseIdentifiedEntry(input: unknown): EntryWithId | null {
-  if (!isObject(input) || !isId(input.id) || !isRecordedAt(input.recordedAt)) return null
-  const entry = parseEntry(input)
-  return entry && { ...entry, id: input.id, recordedAt: input.recordedAt }
+  return planner<EntryWithId | null>('study.identified', input)
 }

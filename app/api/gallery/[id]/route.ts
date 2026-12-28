@@ -1,45 +1,12 @@
-import { logFailure } from '@/lib/security/log'
-import { withWriteGuard } from '@/lib/security/write-guard'
-// app/api/gallery/[id]/route.ts
-import { NextRequest, NextResponse } from 'next/server'
-import { requireAdminApi } from '@/lib/auth'
+import { api } from '@/lib/rust-api'
 import { deleteGalleryImage, updateGalleryImage } from '@/lib/db'
-import { deleteGitHubAsset } from '@/lib/github-assets'
+import { withWriteGuard } from '@/lib/security/write-guard'
+import type { NextRequest } from 'next/server'
 
-async function handleDELETE(
-  _req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    if (!await requireAdminApi()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    const id = Number((await params).id)
-    const publicId = await deleteGalleryImage(id)
+export const dynamic = 'force-dynamic'
 
-    // Remove new GitHub branch entries; historical provider assets stay available.
-    await deleteGitHubAsset(publicId)
-
-    return NextResponse.json({ success: true })
-  } catch (err) {
-    logFailure('app/api/gallery/[id]', err)
-    return NextResponse.json({ error: '删除失败' }, { status: 500 })
-  }
-}
-
-async function handlePATCH(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    if (!await requireAdminApi()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    const id = Number((await params).id)
-    const data = await req.json()
-    const image = await updateGalleryImage(id, data)
-    return NextResponse.json({ success: true, image })
-  } catch (err) {
-    logFailure('app/api/gallery/[id]', err)
-    return NextResponse.json({ error: '更新失败' }, { status: 500 })
-  }
-}
-
-export const DELETE = withWriteGuard(handleDELETE)
-export const PATCH = withWriteGuard(handlePATCH)
+type Context = { params: Promise<{ id: string }> }
+const handleDELETE = api('content.gallery.delete', () => ({ deleteGalleryImage }))
+export const DELETE = withWriteGuard(async (request: NextRequest, ctx: Context) => handleDELETE(request, await ctx.params))
+const handlePATCH = api('content.gallery.update', () => ({ updateGalleryImage }))
+export const PATCH = withWriteGuard(async (request: NextRequest, ctx: Context) => handlePATCH(request, await ctx.params))
