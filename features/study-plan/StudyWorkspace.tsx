@@ -9,8 +9,8 @@ import { remember } from '../desk/cache'
 import { writeStudyRecord } from '@/features/study-records/client'
 import { limits, type Entry, type SavedEntry } from '@/features/study-records/model'
 import { chinaDate } from '@/lib/learn/document'
-import { defaultDay, defaultPlan, type SavedPlan, type StudyPlan } from './model'
-import { deferDay, planDay, type PlannedTask } from './planner'
+import { addDays, defaultDay, defaultPlan, type SavedPlan, type StudyPlan } from './model'
+import { deferDay, planSchedule, type PlannedTask } from './planner'
 import { DayEditor } from './PlanForms'
 import PlanDay from './PlanDay'
 
@@ -50,7 +50,15 @@ export default function StudyWorkspace({ owner, bank, start, initialPlan, initia
 
   const snapshot = saved.snapshot
   const date = today
-  const daily = useMemo(() => planDay(snapshot, today, recordList ?? noRecords), [snapshot, today, recordList])
+  // A single projection prevents tomorrow from reusing today's allocated lessons.
+  const schedule = useMemo(() => planSchedule(snapshot, today, addDays(today, 3), today, recordList ?? noRecords), [snapshot, today, recordList])
+  const daily = schedule.get(today)!
+  const [justSaved, markSaved] = useState<string>()
+  useEffect(() => {
+    if (!justSaved) return
+    const timer = window.setTimeout(() => markSaved(undefined), 3500)
+    return () => window.clearTimeout(timer)
+  }, [justSaved])
   const selectedDay = snapshot.days[date] ?? defaultDay
 
   // A late refresh must never reset a draft or replace a newer local write.
@@ -195,6 +203,9 @@ export default function StudyWorkspace({ owner, bank, start, initialPlan, initia
       const recorded = { ...entry, id, recordedAt: Date.now() }
       await writeStudyRecord({ type: 'create', entry: recorded })
       if (recordDraft) taskDrafts.current.delete(recordDraft.key)
+      // Only a confirmed write for the last open task can trigger the animation.
+      if (recordDraft?.planDate === today && recorded.date === today && today === chinaDate()
+        && daily.tasks.length === 1 && daily.tasks[0].id === recordDraft.id && !recordsFailed) markSaved(id)
       setRecordList(previous => [...(previous ?? noRecords).filter(record => record.id !== id), { ...recorded, revision: 1 }]
         .sort((a, b) => b.date.localeCompare(a.date) || b.recordedAt - a.recordedAt))
       setRecordDraft(null)
@@ -217,7 +228,7 @@ export default function StudyWorkspace({ owner, bank, start, initialPlan, initia
       <button type="button" className={subtleAction} onClick={() => void run(refreshRecords)} disabled={busy}>重试</button>
     </div>}
 
-        <PlanDay practice={practice} date={date} today={today} day={daily} options={selectedDay} busy={disabled} canRecord={Boolean(recordList)}
+        <PlanDay schedule={schedule} justSaved={justSaved} practice={practice} date={date} today={today} day={daily} options={selectedDay} busy={disabled} canRecord={Boolean(recordList)}
           editing={editDay && (date < today || (!daily.sundayRest && !daily.paused))} activeTaskId={preparing ? recordDraft.id : undefined}
           onTogglePause={toggleTodayPause}
           onEdit={() => { setRecordDraft(null); setEditDay(!editDay) }} onRecord={openRecord}

@@ -23,9 +23,14 @@ struct Day {
     completed: Vec<Completed>,
     extra: Option<Extra>,
     button: String,
+    stage: Option<String>,
+    just_saved: Option<String>,
+    #[serde(default)]
+    upcoming: Vec<Preview>,
 }
 #[derive(Deserialize)]
 struct Task {
+    track: Option<String>,
     id: String,
     title: String,
     minutes: i32,
@@ -40,6 +45,24 @@ struct Completed {
     id: String,
     title: String,
     result: String,
+}
+#[derive(Deserialize)]
+struct Preview {
+    date: String,
+    label: String,
+    weekday: String,
+    started: bool,
+    paused: bool,
+    rest: bool,
+    tasks: Vec<PreviewTask>,
+}
+#[derive(Deserialize)]
+struct PreviewTask {
+    title: String,
+    track: String,
+    minutes: i32,
+    review: bool,
+    deferred: Option<bool>,
 }
 #[derive(Deserialize)]
 struct Extra {
@@ -58,7 +81,9 @@ impl Day {
         } else {
             String::new()
         };
-        if self.date < self.today {
+        if self.finished() {
+            format!("已学 {spent} 分钟 · 已记录 {} 项", self.completed.len())
+        } else if self.date < self.today {
             format!("已记录 {spent} 分钟")
         } else if self.paused {
             format!("今日已暂停{learned}")
@@ -110,7 +135,7 @@ impl Day {
                     "div",
                     json!({"aria-live":"polite","aria-atomic":"true","className":"min-w-0 flex-1 basis-48"}),
                     vec![
-                        paragraph("mb-2 text-sm font-medium text-slate-500", &self.label),
+                        slot("sunrise"),
                         element(
                             "h2",
                             json!({"id":"day-plan-heading","tabIndex":-1,"className":"scroll-mt-24 text-2xl font-bold tracking-tight outline-none"}),
@@ -208,7 +233,7 @@ impl Day {
         }
         element(
             "li",
-            json!({"key":t.id,"className":"grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3.5 sm:gap-4"}),
+            json!({"key":t.id,"data-track":t.track,"className":"grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3.5 sm:gap-4"}),
             row,
         )
     }
@@ -239,6 +264,8 @@ impl Day {
                 "今日暂无安排。"
             } else if self.budget == 0 {
                 "未完成的复习会留到下一个学习日。"
+            } else if self.finished() {
+                "今日任务全部完成"
             } else if self.spent >= self.budget {
                 "当天的学习时间已用完。"
             } else if pending > 0 {
@@ -246,10 +273,18 @@ impl Day {
             } else {
                 "目前没有适合这段时间的任务。可以增加预算或添加自定义任务。"
             };
-            items.push(paragraph(
-                "border-t border-slate-200 px-4 py-5 text-sm leading-6 text-slate-600 sm:px-6",
-                message,
-            ));
+            if self.finished() {
+                items.push(element(
+                    "div",
+                    json!({"role":"status","data-complete":true}),
+                    vec![slot("finished"), text(message)],
+                ));
+            } else {
+                items.push(paragraph(
+                    "border-t border-slate-200 px-4 py-5 text-sm leading-6 text-slate-600 sm:px-6",
+                    message,
+                ));
+            }
         }
         if let Some(e) = &self.extra
             && self.started
@@ -290,9 +325,267 @@ impl Day {
 
 pub fn render(input: &Value) -> Reply {
     let day = Day::deserialize(input).map_err(|_| "无效的日程")?;
-    tree(vec![element(
-        "section",
-        json!({"aria-labelledby":"day-plan-heading","className":"min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white"}),
-        day.content(),
-    )])
+    let mut nodes = vec![
+        day.banner(),
+        element(
+            "section",
+            json!({"aria-labelledby":"day-plan-heading","className":"min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white"}),
+            day.content(),
+        ),
+    ];
+    if !day.upcoming.is_empty() {
+        nodes.push(day.forecast())
+    }
+    if day.celebrate() {
+        nodes.push(day.confetti())
+    }
+    tree(nodes)
+}
+
+impl Day {
+    fn finished(&self) -> bool {
+        self.date == self.today
+            && self.started
+            && self.can_record
+            && !self.paused
+            && !self.sunday_rest
+            && self.budget > 0
+            && self.spent > 0
+            && !self.completed.is_empty()
+            && self.tasks.is_empty()
+            && self
+                .extra
+                .as_ref()
+                .is_none_or(|e| self.completed.iter().any(|r| r.title == e.title))
+    }
+    fn celebrate(&self) -> bool {
+        self.finished()
+            && self
+                .just_saved
+                .as_ref()
+                .is_some_and(|id| self.completed.iter().any(|r| &r.id == id))
+    }
+    fn banner(&self) -> Node {
+        let n = self.completed.len();
+        let missing_extra = self.extra.as_ref().is_some_and(|e| {
+            !self.tasks.iter().any(|t| t.id == "custom")
+                && !self.completed.iter().any(|r| r.title == e.title)
+        });
+        let total = n + self.tasks.len() + usize::from(missing_extra);
+        let progress = if total == 0 || self.paused || self.budget == 0 {
+            0
+        } else {
+            100 * n / total
+        };
+        let title = if self.finished() {
+            "今天的学习完成啦！"
+        } else if self.paused {
+            "今日已暂停"
+        } else if !self.started {
+            "学习路线尚未开始"
+        } else if self.budget == 0 {
+            "今天休息"
+        } else {
+            self.stage.as_deref().unwrap_or("今日学习")
+        };
+        let summary = if !self.can_record {
+            "正在同步学习记录".to_owned()
+        } else if self.paused || self.budget == 0 || total == 0 || !self.started {
+            format!("已记录 {n} 项")
+        } else {
+            format!("已完成 {n} / {total} 项")
+        };
+        element(
+            "header",
+            json!({"key":"summary","data-study-banner":true}),
+            vec![
+                element(
+                    "time",
+                    json!({"dateTime":self.date}),
+                    vec![slot("calendar"), text(&self.label)],
+                ),
+                element(
+                    "h1",
+                    json!({}),
+                    if self.finished() {
+                        vec![slot("trophy"), text(title)]
+                    } else {
+                        vec![text(title)]
+                    },
+                ),
+                element(
+                    "p",
+                    json!({}),
+                    vec![
+                        text(&summary),
+                        element(
+                            "span",
+                            json!({}),
+                            vec![text(&format!("已学 {} 分钟", self.spent))],
+                        ),
+                    ],
+                ),
+                element(
+                    "div",
+                    json!({"role":"progressbar","aria-label":"今日任务进度","aria-valuenow":progress,"aria-valuemin":0,"aria-valuemax":100}),
+                    vec![element(
+                        "i",
+                        json!({"style":{"width":format!("{progress}%")}}),
+                        vec![],
+                    )],
+                ),
+            ],
+        )
+    }
+    fn forecast(&self) -> Node {
+        let mut items = vec![element(
+            "h2",
+            json!({"id":"upcoming-title"}),
+            vec![slot("upcoming"), text("未来三天")],
+        )];
+        for (i, d) in self.upcoming.iter().enumerate() {
+            let minutes: i32 = d.tasks.iter().map(|t| t.minutes).sum();
+            let label = match i {
+                0 => "明天",
+                1 => "后天",
+                _ => &d.weekday,
+            };
+            let date = if i < 2 {
+                format!("{} · {}", d.label, d.weekday)
+            } else {
+                d.label.clone()
+            };
+            let mut row = vec![element(
+                "header",
+                json!({}),
+                vec![
+                    element("strong", json!({}), vec![text(label)]),
+                    element("time", json!({"dateTime":d.date}), vec![text(&date)]),
+                    element(
+                        "small",
+                        json!({}),
+                        vec![text(&if d.paused {
+                            "已暂停".to_owned()
+                        } else if !d.started {
+                            "未开始".to_owned()
+                        } else if d.rest {
+                            "休息日".to_owned()
+                        } else if minutes > 0 {
+                            format!("{minutes} 分钟")
+                        } else {
+                            "暂无安排".to_owned()
+                        })],
+                    ),
+                ],
+            )];
+            if !d.tasks.is_empty() {
+                row.push(element(
+                    "ul",
+                    json!({}),
+                    d.tasks
+                        .iter()
+                        .map(|task| {
+                            let prefix = if task.deferred == Some(true) {
+                                "顺延 · "
+                            } else if task.review {
+                                "复习 · "
+                            } else {
+                                ""
+                            };
+                            element(
+                                "li",
+                                json!({"data-track":task.track}),
+                                vec![
+                                    element(
+                                        "span",
+                                        json!({}),
+                                        vec![text(prefix), text(&task.title)],
+                                    ),
+                                    element(
+                                        "small",
+                                        json!({}),
+                                        vec![text(&format!("{} 分", task.minutes))],
+                                    ),
+                                ],
+                            )
+                        })
+                        .collect(),
+                ));
+            }
+            items.push(element("article", json!({"key":d.date}), row))
+        }
+        element(
+            "section",
+            json!({"key":"forecast","aria-labelledby":"upcoming-title","data-upcoming":true}),
+            items,
+        )
+    }
+    fn confetti(&self) -> Node {
+        // Keep the particle trajectories stable across data refreshes.
+        let colors = [
+            "#00bfe8", "#ffd14e", "#ff7491", "#4d81ff", "#13cb9b", "#aa7aff",
+        ];
+        let pieces = (0..88)
+            .map(|i| {
+                let side = if i % 2 == 0 { 1 } else { -1 };
+                element(
+                    "i",
+                    json!({"key":i.to_string(),"style":{
+                        "left":if side>0{"-1%"}else{"101%"},
+                        "backgroundColor":colors[(i*5+i/7)%colors.len()],
+                        "--flight":format!("{}vw",side*(8+(i*47%78) as i32)),
+                        "--lift":format!("-{}vh",34+i*31%47),
+                        "--spin":format!("{}deg",side*(250+(i*83%770) as i32)),
+                        "animationDelay":format!("{}ms",i*79%410),
+                        "animationDuration":format!("{}ms",1700+i*119%980)
+                    }}),
+                    vec![],
+                )
+            })
+            .collect();
+        element(
+            "div",
+            json!({"key":"celebration","aria-hidden":true,"data-confetti":true}),
+            pieces,
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn celebration_requires_a_current_confirmed_finish() {
+        let state = json!({
+            "date":"2026-12-28","today":"2026-12-28","label":"周一","started":true,
+            "paused":false,"sundayRest":false,"budget":30,"spent":30,"dueCount":0,
+            "busy":false,"canRecord":true,"editing":false,"button":"button",
+            "completed":[{"id":"record-1","title":"测试","result":"独立完成"}],
+            "tasks":[],"justSaved":"record-1"
+        });
+        let day = Day::deserialize(&state).unwrap();
+        assert!(day.celebrate());
+        let tree = render(&state).unwrap();
+        assert_eq!(tree[2]["children"].as_array().unwrap().len(), 88);
+        for (key, value) in [
+            ("justSaved", Value::Null),
+            ("justSaved", json!("previous")),
+            ("date", json!("2026-12-27")),
+            ("paused", json!(true)),
+            ("started", json!(false)),
+            ("sundayRest", json!(true)),
+            ("canRecord", json!(false)),
+            ("completed", json!([])),
+            ("budget", json!(0)),
+            ("extra", json!({"title":"待处理","minutes":30})),
+            (
+                "tasks",
+                json!([{"id":"1","title":"下一课","subject":"算法","minutes":30,"review":false}]),
+            ),
+        ] {
+            let mut changed = state.clone();
+            changed[key] = value;
+            assert!(!Day::deserialize(&changed).unwrap().celebrate(), "{key}");
+        }
+    }
 }
