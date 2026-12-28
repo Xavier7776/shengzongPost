@@ -1,6 +1,10 @@
 # MindStack
 
-一个基于 Next.js 16 (App Router) 构建的全栈站点，已从一个个人作品集/博客扩展为三条产品线：
+生产站由 [Rust 服务与 WebAssembly 前端](./native/) 提供。根目录的 [Dockerfile](./Dockerfile) 在构建阶段编译源码，运行镜像只带服务程序、启动脚本、证书与静态资源。发布无需 Node.js、Next.js、React 或 TypeScript。
+
+下文中的 Next.js 16 工程用于旧版兼容性验证。旧版的开发、构建、类型检查与测试命令首次运行时需要 rustup，并自动生成缺失的 `rust/pkg/` 文件。修改 Rust 源码后可用 `npm run rust:build` 重新生成。编译结果不提交到仓库。
+
+站点已从个人作品集和博客扩展为三条产品线：
 
 1. **内容站** — 博客、作品、画廊、Skills 与 GitHub Trending、关于
 2. **用户社区与积分商店** — 注册登录、关注、通知、编辑申请审核、积分与虚拟商品
