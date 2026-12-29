@@ -104,7 +104,10 @@ async fn upload(kind: &str, file: File) -> Outcome {
             .unwrap_or("上传失败，请稍后重试")
             .into());
     }
-    if matches!(kind, "post" | "gallery") {
+    if kind == "gallery" {
+        return Ok(());
+    }
+    if kind == "post" {
         return win().location().reload();
     }
     let url = data["url"]
@@ -114,7 +117,7 @@ async fn upload(kind: &str, file: File) -> Outcome {
     match kind {
         "markdown" => attach(&data),
         "article" => insert("#article-content", url),
-        "submission" => insert("#submission textarea[name=content]", url),
+        "submission" => insert("#article-content", url),
         _ => {
             let field = match kind {
                 "avatar" => "#settings [name=avatar]",
@@ -132,7 +135,131 @@ async fn upload(kind: &str, file: File) -> Outcome {
         }
     }
 }
+
+fn gallery_files() -> Outcome {
+    use std::{
+        cell::{Cell, RefCell},
+        collections::VecDeque,
+        rc::Rc,
+    };
+    let Some(dropzone) = find("#gallery-drop") else {
+        return Ok(());
+    };
+    let files = Rc::new(RefCell::new(VecDeque::<File>::new()));
+    let changed = Rc::new(Cell::new(false));
+    let modal = find("#new-gallery")
+        .ok_or("上传窗口不可用")?
+        .dyn_into::<web_sys::HtmlDialogElement>()?;
+    let show_next = Rc::new({
+        let queue = files.clone();
+        let dirty = changed.clone();
+        let dialog = modal.clone();
+        move || {
+            if let Some(file) = queue.borrow().front() {
+                caption("#gallery-file-name", &file.name());
+                caption("#upload-result", "");
+                for el in elements("#new-gallery [data-field]") {
+                    if let Some(input) = el.dyn_ref::<HtmlInputElement>() {
+                        input.set_value("");
+                    }
+                }
+                if !dialog.open() {
+                    let _ = dialog.show_modal();
+                }
+            } else {
+                dialog.close();
+                if dirty.get() {
+                    let _ = win().location().reload();
+                }
+            }
+        }
+    });
+    let queue = files.clone();
+    let next = show_next.clone();
+    let enqueue = Rc::new(move |list: web_sys::FileList| {
+        queue
+            .borrow_mut()
+            .extend((0..list.length()).filter_map(|i| list.item(i)));
+        next();
+    });
+    let add = enqueue.clone();
+    if let Some(pick) = input("#gallery-files") {
+        listen(&pick.clone(), "change", move |_| {
+            if let Some(list) = pick.files() {
+                add(list)
+            }
+            pick.set_value("");
+        })?;
+    }
+    listen(&dropzone, "dragover", |e| e.prevent_default())?;
+    listen(&dropzone, "drop", move |e| {
+        e.prevent_default();
+        if let Some(list) = e
+            .dyn_ref::<web_sys::DragEvent>()
+            .and_then(|e| e.data_transfer())
+            .and_then(|d| d.files())
+        {
+            enqueue(list)
+        }
+    })?;
+    let queue = files.clone();
+    let dirty = changed.clone();
+    listen(&modal, "cancel", move |e| {
+        if find("#add-photo:disabled").is_some() {
+            e.prevent_default();
+            return;
+        }
+        queue.borrow_mut().clear();
+        if dirty.get() {
+            let _ = win().location().reload();
+        }
+    })?;
+    let queue = files.clone();
+    let next = show_next.clone();
+    listen(
+        &find("#skip-photo").ok_or("缺少跳过按钮")?.into(),
+        "click",
+        move |_| {
+            queue.borrow_mut().pop_front();
+            next();
+        },
+    )?;
+    listen(
+        &find("#add-photo").ok_or("缺少上传按钮")?.into(),
+        "click",
+        move |_| {
+            let Some(file) = files.borrow().front().cloned() else {
+                return;
+            };
+            let next = show_next.clone();
+            let queue = files.clone();
+            let dirty = changed.clone();
+            for el in elements("#new-gallery button") {
+                let _ = el.set_attribute("disabled", "");
+            }
+            caption("#upload-result", "上传中…");
+            spawn_local(async move {
+                let result = upload("gallery", file).await;
+                for el in elements("#new-gallery button") {
+                    let _ = el.remove_attribute("disabled");
+                }
+                match result {
+                    Ok(()) => {
+                        dirty.set(true);
+                        queue.borrow_mut().pop_front();
+                        next();
+                    }
+                    Err(e) => caption(
+                        "#upload-result",
+                        &e.as_string().unwrap_or_else(|| "上传失败".into()),
+                    ),
+                }
+            });
+        },
+    )
+}
 pub fn init() -> Outcome {
+    gallery_files()?;
     if find("[data-asset]").is_none() {
         return Ok(());
     }

@@ -146,6 +146,28 @@ body:has(.dialog[open]) {overflow:hidden}
 .tasks [data-upcoming] ul {display:grid;gap:7px;margin-top:10px}
 .tasks [data-upcoming] li {color:#36495e;line-height:1.5;font-size:13px;overflow-wrap:anywhere}
 .tasks [data-upcoming] li::before {content:"";width:7px;height:7px;flex:none;background:var(--track);border-radius:50%;transform:translateY(-1px)}
+.tasks [data-early-hint] {margin-top:5px;color:#536a80;font-size:12px}
+.tasks [data-upcoming] li:has(>button) {display:block;min-width:0}
+.tasks [data-upcoming] li:has(>button)::before {display:none}
+.tasks [data-upcoming] li>button {
+  display:flex;align-items:center;gap:8px;width:100%;min-height:42px;padding:7px 10px;
+  border-radius:9px;background:#f1f7fd;color:#153f64;text-align:left;transition:background .15s;
+}
+.tasks [data-upcoming] li>button::before {content:"";width:7px;height:7px;flex:none;background:var(--track);border-radius:50%}
+.tasks [data-upcoming] li>button::after {content:"";width:7px;height:7px;border:solid #287ab6;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);flex:none}
+.tasks [data-upcoming] li>button[aria-expanded=true]::after {transform:rotate(45deg)}
+.tasks [data-upcoming] li>button:is(:hover,:focus-visible,[aria-expanded=true]) {background:#deefff;color:#075d9f}
+.tasks [data-upcoming] li>button:focus-visible {outline:2px solid #0876c8;outline-offset:2px}
+.tasks [data-upcoming] form {padding:14px;margin:6px 0 12px;font-size:14px;min-width:0}
+.tasks [data-upcoming] form h2 {font-size:16px;margin-bottom:6px}
+.tasks [data-upcoming] form fieldset>div.grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,115px),1fr))}
+.tasks [data-upcoming] form input:read-only:not([type=checkbox]) {background:#f5f8fc;color:#435a70}
+.tasks [data-upcoming] form [data-early-info] {color:#536a80;font-size:13px;line-height:1.6;margin-bottom:10px}
+.tasks [data-upcoming] form a {display:inline-flex;align-items:center;gap:4px;color:#076eb6;font-weight:600;margin-bottom:12px}
+.tasks [data-early-done] p {display:flex;align-items:start;gap:5px;margin-top:9px;font-size:13px;color:#06785f;overflow-wrap:anywhere}
+.tasks [data-quiz] {padding:14px 16px;margin-bottom:16px;border-radius:10px;background:#eef7ff;font-size:15px;line-height:1.7;color:#123b60}
+.tasks [data-quiz] summary {margin-top:8px;color:#076eb6;cursor:pointer;font-size:14px;font-weight:600}
+.tasks [data-quiz] details p {margin-top:8px;color:#365471;font-size:14px}
 .tasks [data-confetti] {position:fixed;inset:0;z-index:90;pointer-events:none;overflow:hidden;contain:strict}
 .tasks [data-confetti] i {
   position:absolute;top:77%;width:8px;height:14px;border-radius:2px;

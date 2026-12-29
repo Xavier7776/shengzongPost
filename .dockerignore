@@ -1,4 +1,7 @@
 **
+!__tests__/
+!__tests__/fixtures/
+!__tests__/fixtures/search-relevance-queries.json
 !native/
 !native/**
 native/dist/
@@ -31,6 +34,7 @@ native/target/
 !public/cursor-effects/
 !public/cursor-effects/**
 !public/logo.png
+!public/*-share.png
 !public/exam-notes.svg
 !public/favicon.ico
 !public/manifest.json

@@ -75,7 +75,7 @@ async fn handle(b: &Element, cmd: &str) -> Result<(), JsValue> {
                     b.set_text_content(Some("分屏预览"));
                     return Ok(());
                 }
-                let v = send("/api/admin/preview", "POST", json!({"content":content})).await?;
+                let v = rich::preview(&content).await?;
                 if let Some(p) = find("#preview-pane") {
                     p.set_inner_html(v["html"].as_str().unwrap_or_default());
                     show("#preview-pane", true);
@@ -167,24 +167,121 @@ async fn handle(b: &Element, cmd: &str) -> Result<(), JsValue> {
     }
     win().location().reload()
 }
+fn publication_alerts() {
+    if find("#learn-reminders").is_none() {
+        return;
+    }
+    const KEY: &str = "learn-alert-cooldown";
+    const DAY: f64 = 86_400_000.;
+    let now = js_sys::Date::now();
+    let storage = win().local_storage().ok().flatten();
+    let mut seen = storage
+        .as_ref()
+        .and_then(|s| s.get_item(KEY).ok().flatten())
+        .and_then(|data| serde_json::from_str::<serde_json::Map<String, Value>>(&data).ok())
+        .unwrap_or_default();
+    seen.retain(|_, v| {
+        v.as_f64()
+            .is_some_and(|t| (0.0..2.0 * DAY).contains(&(now - t)))
+    });
+    let mut visible = false;
+    for item in elements("#learn-reminders [data-audit-key]") {
+        let Some(key) = item.get_attribute("data-audit-key") else {
+            continue;
+        };
+        if seen
+            .get(&key)
+            .and_then(Value::as_f64)
+            .is_some_and(|t| now - t < DAY)
+        {
+            let _ = item.set_attribute("hidden", "");
+        } else {
+            visible = true;
+            seen.insert(key, json!(now));
+        }
+    }
+    show("#learn-reminders", visible);
+    if let Some(s) = storage {
+        let _ = s.set_item(KEY, &Value::Object(seen).to_string());
+    }
+}
 pub fn init() -> Result<(), JsValue> {
-    let Some(root) = find("#management") else {
+    publication_alerts();
+    if let Some(filter) = find("#archive-filter") {
+        let progress: Value = win()
+            .local_storage()
+            .ok()
+            .flatten()
+            .and_then(|s| s.get_item("mindstack:learn-progress").ok().flatten())
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default();
+        let records: Vec<_> = progress["records"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .take(100)
+            .cloned()
+            .collect();
+        caption(
+            "#archive-completed",
+            &records
+                .iter()
+                .filter(|v| v["state"] == "completed")
+                .count()
+                .to_string(),
+        );
+        listen(&filter, "change", move |_| {
+            let key = val("#archive-filter");
+            for row in elements("[data-archive]") {
+                let slug = row.get_attribute("data-archive").unwrap_or_default();
+                let matched = records
+                    .iter()
+                    .any(|v| v["slug"] == slug && v["state"] == key);
+                let _ = row.toggle_attribute_with_force("hidden", key != "all" && !matched);
+            }
+        })?;
+    }
+    let Some(root) = find("#management, #submission") else {
         return Ok(());
     };
     rich::init()?;
+    if let Some(form) = find("#pet-import") {
+        listen(&form, "submit", |e| e.prevent_default())?;
+        listen(&form, "input", |_| {
+            if let Some(b) = find("[data-operation=pet-import]") {
+                let _ =
+                    b.toggle_attribute_with_force("disabled", val("#pet-url").trim().is_empty());
+            }
+        })?;
+    }
+    if find("#admin-editor").is_some() {
+        spawn_local(async {
+            if let Err(e) = rich::mode("rich").await {
+                caption("#admin-message", &e.as_string().unwrap_or_default());
+                show("#admin-message", true)
+            }
+        });
+    }
     listen(&root, "change", |_| update())?;
     listen(&root, "input", |e| {
-        if target(&e).is_some_and(|t| t.id() == "catalog-search") {
+        if target(&e).is_some_and(|t| matches!(t.id().as_str(), "catalog-search" | "image-filter"))
+        {
             let query = val("#catalog-search").to_lowercase();
+            let filter = val("#image-filter");
+            let mut count = 0;
             for row in elements("[data-catalog]") {
-                let _ = row.toggle_attribute_with_force(
-                    "hidden",
-                    !row.text_content()
-                        .unwrap_or_default()
-                        .to_lowercase()
-                        .contains(&query),
-                );
+                let slug = row.get_attribute("data-image-slug").unwrap_or_default();
+                let visible =
+                    (filter.is_empty() || filter == slug || filter == "__none" && slug.is_empty())
+                        && row
+                            .text_content()
+                            .unwrap_or_default()
+                            .to_lowercase()
+                            .contains(&query);
+                let _ = row.toggle_attribute_with_force("hidden", !visible);
+                count += usize::from(visible);
             }
+            caption("#image-count", &count.to_string());
         }
     })?;
     listen(&root, "click", |e| {
@@ -202,12 +299,29 @@ pub fn init() -> Result<(), JsValue> {
                     },
                 );
             }
+            let mut any = false;
             for t in elements("[data-endpoint]") {
+                any |= k == "all" || t.get_attribute("data-status").as_ref() == Some(&k);
                 let _ = t.toggle_attribute_with_force(
                     "hidden",
                     k != "all" && t.get_attribute("data-status").as_ref() != Some(&k),
                 );
             }
+            show("#queue-empty", !any);
+            caption(
+                "#queue-empty p",
+                if b.class_list().contains("comment-filter") {
+                    match k.as_str() {
+                        "pending" => "暂无待审核评论",
+                        "approved" => "暂无已通过评论",
+                        _ => "暂无已拒绝评论",
+                    }
+                } else if k == "pending" {
+                    "暂无待审核请求"
+                } else {
+                    "暂无请求"
+                },
+            );
         } else if let Some(cmd) = b.get_attribute("data-operation") {
             show("#admin-message", false);
             let _ = b.set_attribute("disabled", "");
@@ -240,7 +354,11 @@ async fn catalog(b: &Element, cmd: &str) -> Result<(), JsValue> {
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or(Value::Null);
     let mut endpoint = if let Some(id) = record["id"].as_i64() {
-        format!("{base}/{id}")
+        if base == "/api/posts/image" {
+            format!("{base}?id={id}")
+        } else {
+            format!("{base}/{id}")
+        }
     } else {
         base.clone()
     };
@@ -388,9 +506,14 @@ button class="rounded-xl border p-3" data-operation="pet-pick" data-key=(p["id"]
 div.admin-bar{@if page>1{button data-operation="pet-search" data-page=(page-1){"上一页"}}span{(page)" / "(v["totalPages"])}@if v["totalPages"].as_u64().unwrap_or(0)>page as u64{button data-operation="pet-search" data-page=(page+1){"下一页"}}}
 }.into_string())
         }
-        "pet-pick" => input("#pet-url")
-            .ok_or("页面已变化")?
-            .set_value(&b.get_attribute("data-key").unwrap_or_default()),
+        "pet-pick" => {
+            input("#pet-url")
+                .ok_or("页面已变化")?
+                .set_value(&b.get_attribute("data-key").unwrap_or_default());
+            if let Some(b) = find("[data-operation=pet-import]") {
+                b.remove_attribute("disabled")?;
+            }
+        }
         "pet-import" => {
             let key = val("#pet-url");
             let price = val("#pet-price").parse::<u32>().map_err(|_| "请填写价格")?;

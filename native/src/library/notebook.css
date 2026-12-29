@@ -1,9 +1,18 @@
-.root .scroll[data-home=true]{background:var(--rail)}
+@media(min-width:961px){#notes-host .page nav.quick{display:none}}
+body:has(#notes-host){overflow:hidden;background:white}
+#notes-host .safety a{flex:1;gap:6px;white-space:nowrap}
+#notes-host .meta #clock-text{display:inline}
+#notes-host .side .index>a svg{color:#516174}
+#notes-host .index a small{line-height:1.65}
+#notes-host .navRow a{gap:11px;min-height:35px;font-weight:450;padding:0 12px}
+#notes-host .navRow a svg{color:#516174}
+#notes-host .side .index>a.child{padding-left:36px}
+#notes-host .side .index>a[aria-current=true] svg{color:inherit}
 .root .side .index>a,.root #local-folders a{gap:11px;font-weight:450;padding:0 12px;min-height:35px;margin:1px 0}
 .root .index>a[aria-current=true]{background:var(--tint);color:var(--accent);box-shadow:inset 3px 0 var(--accent);font-weight:600}
 .root .side .index>a.child{padding-left:36px;font-size:13px}
 .root .index>a.child svg{width:14px;height:14px}
-.root .meta .newMobile{min-height:35px}
+.root .meta .newMobile{min-height:34px}
 .root .meta .openRight span{font-weight:500}
 .root .formatBody{padding:18px;display:grid;gap:12px}
 .root .formatBody :is(textarea,section){width:100%;min-height:30vh;max-height:45vh;resize:vertical;overflow:auto;white-space:pre-wrap;border:1px solid var(--line);border-radius:10px;padding:15px}

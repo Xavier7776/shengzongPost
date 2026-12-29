@@ -37,10 +37,10 @@ fn close_editor(reset: bool) {
         let _ = b.set_attribute("aria-expanded", "false");
     }
 }
-fn toggle(button: &Element, index: Option<usize>) -> Option<()> {
+fn toggle(button: &Element, record: Option<(&str, usize)>) -> Option<()> {
     let editor = find(
-        &index
-            .map(|i| format!("#record-{i}"))
+        &record
+            .map(|(kind, i)| format!("#{kind}-{i}"))
             .unwrap_or_else(|| "#edit-day".into()),
     )?;
     let open = editor.has_attribute("data-open");
@@ -48,7 +48,7 @@ fn toggle(button: &Element, index: Option<usize>) -> Option<()> {
     if open {
         return None;
     }
-    if index.is_some() {
+    if record.is_some() {
         button.closest("li").ok()??.append_child(&editor).ok()?;
     } else {
         let header = button.closest("header").ok()??;
@@ -60,7 +60,7 @@ fn toggle(button: &Element, index: Option<usize>) -> Option<()> {
     editor.set_attribute("data-open", "").ok()?;
     button.set_attribute("aria-expanded", "true").ok()?;
     if let Some(el) = editor
-        .query_selector("select[name=outcome],input[placeholder='使用日常预算']")
+        .query_selector("[data-early] h2, [data-question], select[name=outcome],input[placeholder='使用日常预算']")
         .ok()?
     {
         let _ = el.unchecked_into::<web_sys::HtmlElement>().focus();
@@ -142,6 +142,11 @@ fn submit(e: Event) -> Option<()> {
     let mut s = state()?;
     let date = s["date"].as_str()?.to_owned();
     if f.has_attribute("data-record") {
+        let early = f.has_attribute("data-early");
+        if early && today() != date {
+            notice("日期已变化，请刷新后再记录。", true);
+            return None;
+        }
         let parent = f.parent_element()?;
         let id = parent.get_attribute("data-id").unwrap_or_else(|| {
             let uid = format!(
@@ -153,15 +158,21 @@ fn submit(e: Event) -> Option<()> {
         });
         let entry = json!({"id":id,"recordedAt":js_sys::Date::now() as u64,"date":val("date"),"track":val("track"),
             "title":val("title"),"minutes":number("minutes"),"note":val("note"),"outcome":val("outcome"),"review":data.has("review")});
-        let final_id =
-            (entry["date"] == date && date == today() && s["tasks"].as_array()?.len() == 1)
-                .then_some(id);
+        let final_id = (!early
+            && entry["date"] == date
+            && date == today()
+            && s["tasks"].as_array()?.len() == 1)
+            .then_some(id);
         save(
             &s,
             "study-records",
             &json!({"type":"create","entry":entry}),
             final_id,
-            "学习已记录，后续安排已更新。",
+            if early {
+                "已提前完成，计入明天的计划。"
+            } else {
+                "学习已记录，后续安排已更新。"
+            },
         )
     } else {
         let title = val("extra-title");
@@ -176,6 +187,7 @@ fn save(s: &Value, route: &str, data: &Value, confirmed: Option<String>, message
     if SAVING.replace(true) {
         return;
     }
+    let early = data["entry"]["date"].is_string() && data["entry"]["date"] == s["tomorrow"]["date"];
     let owner = s["owner"].to_string();
     let msg = message.to_owned();
     let payload = data.to_string();
@@ -226,7 +238,11 @@ fn save(s: &Value, route: &str, data: &Value, confirmed: Option<String>, message
                 return Ok(());
             }
             notice(&msg, false);
-            if let Some(heading) = find("#day-plan-heading") {
+            if let Some(heading) = find(if early {
+                "#upcoming-title"
+            } else {
+                "#day-plan-heading"
+            }) {
                 let _ = heading.unchecked_into::<web_sys::HtmlElement>().focus();
             }
             Ok::<_, JsValue>(())
@@ -387,15 +403,16 @@ fn click(e: Event) -> Option<()> {
         "reload" => {
             let _ = win().location().reload();
         }
-        a if a.starts_with("record/") => {
-            toggle(&b, Some(a[7..].parse().ok()?));
+        a if a.starts_with("record/") || a.starts_with("early/") => {
+            let (kind, index) = a.split_once('/')?;
+            toggle(&b, Some((kind, index.parse().ok()?)));
         }
-        "home" => {}
-        "notes" => go("/notes"),
-        "bank" => go("/study/questions"),
-        "practice" => go("/study/questions?mode=practice"),
-        "mistakes" => go("/study/questions?mode=mistakes"),
-        a if a.starts_with("practice/") => go("/study/questions?mode=practice"),
+        "home" => go("/study"),
+        "notes" => go("/notes?overview"),
+        "bank" => go("/study?view=bank"),
+        "practice" => go("/study?view=practice"),
+        "mistakes" => go("/study?view=mistakes"),
+        a if a.starts_with("practice/") => go("/study?view=practice"),
         _ => {}
     }
     Some(())

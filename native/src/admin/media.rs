@@ -1,5 +1,5 @@
 use super::*;
-pub(super) mod pets;
+pub(crate) mod pets;
 use axum::extract::{ConnectInfo, FromRequest, Multipart, Request};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader};
@@ -118,6 +118,170 @@ impl Storage {
             "https://raw.githubusercontent.com/{}/{rev}/{path}",
             self.repo
         ))
+    }
+}
+fn managed<'a>(repo: &str, id: &'a str) -> Result<&'a str> {
+    let path = id
+        .strip_prefix(&format!("github:{repo}:"))
+        .ok_or_else(invalid)?;
+    let mut parts = path
+        .strip_prefix("uploads/")
+        .ok_or_else(invalid)?
+        .rsplit('/');
+    let name = parts.next().ok_or_else(invalid)?;
+    if name.is_empty()
+        || name == "."
+        || name.contains("..")
+        || !name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+        || !parts.all(safe_part)
+    {
+        return Err(invalid());
+    }
+    Ok(path)
+}
+pub(super) fn project_id(url: &str) -> Option<String> {
+    let storage = Storage::load().ok()?;
+    let (rev, path) = url
+        .strip_prefix(&format!(
+            "https://raw.githubusercontent.com/{}/",
+            storage.repo
+        ))?
+        .split_once('/')?;
+    if rev.len() != 40
+        || !rev.bytes().all(|b| b.is_ascii_hexdigit())
+        || !path.starts_with("uploads/arc-portfolio/projects/")
+    {
+        return None;
+    }
+    let id = format!("github:{}:{path}", storage.repo);
+    managed(&storage.repo, &id).ok()?;
+    Some(id)
+}
+pub(super) async fn remove(id: &str) -> Result<()> {
+    if !id.starts_with("github:") {
+        return Ok(());
+    }
+    let storage = Storage::load()?;
+    let path = managed(&storage.repo, id)?;
+    #[cfg(not(test))]
+    let endpoint = format!(
+        "https://api.github.com/repos/{}/contents/{path}",
+        storage.repo
+    );
+    #[cfg(test)]
+    let endpoint = mock_removal(path).await;
+    remove_asset(&storage, path, &endpoint).await
+}
+async fn remove_asset(storage: &Storage, path: &str, endpoint: &str) -> Result<()> {
+    let fail = || Failure(StatusCode::BAD_GATEWAY, "无法清理托管资源，请稍后重试");
+    let client = Client::builder()
+        .redirect(Policy::none())
+        .timeout(Duration::from_secs(15))
+        .user_agent("MindStack-Asset-Storage")
+        .build()
+        .map_err(|_| fail())?;
+    let request = |method| {
+        client
+            .request(method, endpoint)
+            .header("accept", "application/vnd.github+json")
+            .header("X-GitHub-Api-Version", "2026-03-10")
+            .bearer_auth(&storage.token)
+    };
+    let r = request(reqwest::Method::GET)
+        .query(&[("ref", &storage.branch)])
+        .send()
+        .await
+        .map_err(|_| fail())?;
+    if r.status() == StatusCode::NOT_FOUND {
+        return Ok(());
+    }
+    if !r.status().is_success() {
+        return Err(fail());
+    }
+    let meta: Value =
+        serde_json::from_slice(&r.bytes().await.map_err(|_| fail())?).map_err(|_| fail())?;
+    let sha = field(&meta, "sha");
+    if meta["type"] != "file"
+        || meta["path"] != path
+        || sha.len() != 40
+        || !sha.bytes().all(|b| b.is_ascii_hexdigit())
+    {
+        return Err(fail());
+    }
+    let payload = json!({"message":format!("Remove blog asset {path} [skip ci]"),"branch":storage.branch,"sha":sha});
+    request(reqwest::Method::DELETE)
+        .header("content-type", "application/json")
+        .body(payload.to_string())
+        .send()
+        .await
+        .and_then(|r| r.error_for_status())
+        .map_err(|_| fail())
+        .and_then(|r| {
+            if r.status().is_success() {
+                Ok(())
+            } else {
+                Err(fail())
+            }
+        })
+}
+#[cfg(test)]
+async fn mock_removal(path: &str) -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}/contents", listener.local_addr().unwrap());
+    let name = path.to_owned();
+    let app = Router::new().route(
+        "/contents",
+        get(move |uri: Uri, h: HeaderMap| async move {
+            assert_eq!(h["authorization"], "Bearer fixture");
+            assert_eq!(
+                routes::params(uri.query().map(str::to_owned))["ref"],
+                "assets/test"
+            );
+            Json(json!({"type":"file","path":name,"sha":"c".repeat(40)}))
+        })
+        .delete(|h: HeaderMap, Json(v): Json<Value>| async move {
+            assert_eq!(h["authorization"], "Bearer fixture");
+            assert_eq!(v["branch"], "assets/test");
+            assert_eq!(v["sha"], "c".repeat(40));
+            StatusCode::OK
+        }),
+    );
+    tokio::spawn(async move {
+        let _ = tokio::time::timeout(Duration::from_secs(5), axum::serve(listener, app)).await;
+    });
+    endpoint
+}
+#[tokio::test]
+async fn delete_contract() {
+    let url = format!(
+        "https://raw.githubusercontent.com/fixture/media/{}/uploads/arc-portfolio/projects/example.png",
+        "a".repeat(40)
+    );
+    let id = project_id(&url).unwrap();
+    assert!(project_id(&url.replace("projects/", "gallery/")).is_none());
+    assert!(remove(&id).await.is_ok());
+    assert!(remove("legacy-id").await.is_ok());
+    assert!(
+        remove("github:another/repo:uploads/logo.png")
+            .await
+            .is_err()
+    );
+}
+#[test]
+fn managed_scope() {
+    assert_eq!(
+        managed("a/b", "github:a/b:uploads/x/y.png").ok(),
+        Some("uploads/x/y.png")
+    );
+    for bad in [
+        "github:z/b:uploads/a.png",
+        "github:a/b:uploads/../a",
+        "github:a/b:uploads/%2e",
+        "github:a/b:README.md",
+    ] {
+        assert!(managed("a/b", bad).is_err())
     }
 }
 struct Media {

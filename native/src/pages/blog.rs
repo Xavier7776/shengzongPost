@@ -69,7 +69,7 @@ fn ranking(posts: &[Value], hot: bool) -> Markup {
                         (thumb(p,true))
                     }@else{span class=(format!("text-2xl font-black flex-shrink-0 w-8 text-center {}",["text-blue-500","text-purple-400","text-gray-300"][i])){(i+1)}}
                     div class="flex-1 min-w-0"{
-                        h3 class="text-sm font-bold leading-snug group-hover:text-blue-600 transition-colors truncate text-gray-900"{(field(p,"title"))}
+                        h3 class="text-sm font-bold leading-snug group-hover:text-blue-600 transition-colors line-clamp-1 text-gray-900"{(field(p,"title"))}
                         div class="flex items-center gap-3 mt-1 text-xs text-gray-400"{
                             @if hot{span{(date(p))}}@else{(time_meta(p,false))}
                             @if let Some(t)=p["tags"][0].as_str(){span class="text-[10px] font-bold uppercase tracking-wider text-blue-500 bg-blue-50 px-1.5 py-0.5 rounded"{(t)}}
@@ -106,7 +106,7 @@ fn item(p: &Value, skip: bool) -> Markup {
                     }
                     h3 class="text-base md:text-lg font-black mb-1.5 leading-snug group-hover:text-blue-600 transition-colors line-clamp-2 text-gray-900"{(field(p,"title"))}
                     p class="text-sm text-gray-500 leading-relaxed line-clamp-2 mb-2 flex-1"{(field(p,"excerpt"))}
-                    div class="flex items-center gap-3 text-xs text-gray-400 mt-auto"{(time_meta(p,true))(author(p))}
+                    div class="flex items-center gap-3 text-xs text-gray-400 mt-auto"{(time_meta(p,false))(author(p,true))}
                 }
             }
         }

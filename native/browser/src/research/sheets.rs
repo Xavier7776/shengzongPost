@@ -6,9 +6,11 @@ mod merge;
 pub use controls::init;
 const ROWS: u64 = 40;
 const COLS: u64 = 26;
+type Spills = std::collections::HashMap<String, std::collections::HashMap<(u64, u64), String>>;
 #[derive(Default)]
 struct Book {
     snapshot: Value,
+    spills: Spills,
     rev: u64,
     id: String,
     row: u64,
@@ -88,8 +90,9 @@ fn draw() {
  @for c in start..end{
  @if let Some(((r,c),h,w))=merged.get(&(r,c)).copied().unwrap_or(Some(((r,c),1,1))){
  @let cell=&sheet["cellData"][r.to_string()][c.to_string()];
- @let locked=controls::locked(cell);
- @let value=controls::display(cell);
+ @let spill=b.spills.get(&b.id).and_then(|a|a.get(&(r,c)));
+ @let locked=spill.is_some()||controls::locked(cell);
+ @let value=spill.cloned().unwrap_or_else(||controls::display(cell));
  @let style=controls::style(&b.snapshot,cell);
  td rowspan=(h) colspan=(w){input data-r=(r) data-c=(c) aria-label=(format!("{}{}",label(c),r+1)) readonly[locked] value=(value) style=(style);}}
  }

@@ -446,7 +446,7 @@ pub(super) fn init() -> Outcome<()> {
             }
         }
         if k.key() == "Escape" {
-            go("/notes")
+            go("/notes?overview")
         }
     })
 }

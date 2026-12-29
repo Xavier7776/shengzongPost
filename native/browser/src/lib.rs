@@ -1,19 +1,24 @@
 //! Single page-level event delegation. No React hydration or JavaScript application state.
 mod account;
 mod admin;
+mod analytics;
 mod clipboard;
 mod community;
 mod discover;
 mod documents;
+mod drone;
 mod exams;
+mod footer;
 mod gallery;
 mod library;
 mod media;
+mod navigation;
 mod reader;
 mod research;
 mod search;
 mod shop;
 mod slides;
+mod social;
 mod study;
 
 use serde_json::{Value, json};
@@ -92,7 +97,7 @@ fn scroll(last: &Cell<f64>) {
     } else {
         "translate-y-0"
     };
-    if !bar.class_list().contains("reader-site-nav") {
+    if !bar.class_list().contains("reader-site-nav") && !bar.has_attribute("data-work-detail") {
         bar.set_class_name(&format!(
             "fixed top-0 left-0 right-0 z-50 transition-all duration-500 {offset} {mode}"
         ));
@@ -216,16 +221,14 @@ fn click(e: Event) {
         "grow" | "shrink" => documents::resize(action == "grow"),
         "menu" => {
             if let Some(d) = drawer() {
+                let _ = d.remove_attribute("data-closing");
                 if d.show_modal().is_ok() {
+                    scroll(&Cell::new(win().scroll_y().unwrap_or_default()));
                     let _ = button.set_attribute("aria-expanded", "true");
                 }
             }
         }
-        "close" => {
-            if let Some(d) = drawer() {
-                d.close()
-            }
-        }
+        "close" => navigation::close(),
         "top" => win().scroll_to_with_x_and_y(0., 0.),
         "bookmark" => account::bookmark(button, true),
         a if a.starts_with("reader-") => reader::apply(a),
@@ -303,11 +306,17 @@ fn key(e: Event) {
 }
 #[wasm_bindgen(start)]
 pub fn start() -> Result<(), JsValue> {
+    if find("#geo").is_some() && find("#craft").is_some() {
+        return drone::init();
+    }
+    let _ = analytics::visit();
+    navigation::init()?;
     if find("#research-host").is_some() {
         return research::init();
     }
     media::init()?;
     community::init()?;
+    social::init()?;
     admin::init()?;
     library::init()?;
     exams::init()?;
@@ -316,28 +325,6 @@ pub fn start() -> Result<(), JsValue> {
     }
     listen(&doc(), "click", click)?;
     listen(&doc(), "keydown", key)?;
-    if let Some(d) = drawer() {
-        listen(&d, "close", |_| {
-            if let Some(b) = find("[data-action=menu]") {
-                let _ = b.set_attribute("aria-expanded", "false");
-            }
-        })?;
-        listen(&win(), "resize", |_| {
-            if win()
-                .inner_width()
-                .ok()
-                .and_then(|w| w.as_f64())
-                .is_some_and(|w| w >= 768.)
-            {
-                if let Some(d) = drawer() {
-                    d.close()
-                }
-            }
-        })?;
-    }
-    let last = Cell::new(0.);
-    scroll(&last);
-    listen(&win(), "scroll", move |_| scroll(&last))?;
     if let Some(field) = input("#filter") {
         listen(&field, "input", |_| filter())?;
     }
@@ -354,7 +341,7 @@ pub fn start() -> Result<(), JsValue> {
     documents::init()?;
     discover::init()?;
     gallery::init()?;
-    footer()?;
+    let _ = footer::init();
     for el in elements("[data-card]") {
         let item = el.clone();
         listen(&el, "mousemove", move |e| {
@@ -375,53 +362,4 @@ pub fn start() -> Result<(), JsValue> {
         root.set_attribute("data-ready", "true")?;
     }
     Ok(())
-}
-
-fn footer() -> Result<(), JsValue> {
-    if win()
-        .match_media("(prefers-reduced-motion: reduce)")?
-        .is_some_and(|v| v.matches())
-    {
-        return Ok(());
-    }
-    let (Some(svg), Some(art), Some(gradient), Some(scale)) = (
-        find("#signature"),
-        find("#signature-art"),
-        find("#ripple"),
-        find("#warp-scale"),
-    ) else {
-        return Ok(());
-    };
-    let bounds = svg.clone();
-    let timer = Cell::new(0);
-    let reset = art.clone();
-    let relax = Closure::<dyn Fn()>::new(move || {
-        let _ = reset.remove_attribute("filter");
-    });
-    listen(&svg, "mousemove", move |ev| {
-        let Some(m) = ev.dyn_ref::<web_sys::MouseEvent>() else {
-            return;
-        };
-        let rect = bounds.get_bounding_client_rect();
-        let _ = gradient.set_attribute(
-            "cx",
-            &((m.client_x() as f64 - rect.left()) * 2299. / rect.width()).to_string(),
-        );
-        let _ = gradient.set_attribute(
-            "cy",
-            &((m.client_y() as f64 - rect.top()) * 600. / rect.height()).to_string(),
-        );
-        let _ = scale.set_attribute(
-            "scale",
-            &(m.movement_x() as f64 * 3.).clamp(-95., 95.).to_string(),
-        );
-        let _ = art.set_attribute("filter", "url(#warp)");
-        win().clear_timeout_with_handle(timer.get());
-        if let Ok(id) = win().set_timeout_with_callback_and_timeout_and_arguments_0(
-            relax.as_ref().unchecked_ref(),
-            130,
-        ) {
-            timer.set(id)
-        }
-    })
 }

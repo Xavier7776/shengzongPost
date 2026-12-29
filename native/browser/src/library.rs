@@ -78,7 +78,16 @@ async fn post(bank: bool, mut body: Value) -> Outcome<Value> {
     }
     Ok(data)
 }
-fn upload(file: File, side: String) -> Outcome<()> {
+fn upload(files: web_sys::FileList, side: String) -> Outcome<()> {
+    if find("#bank-host").is_some() {
+        let images = (0..files.length())
+            .filter_map(|n| files.get(n))
+            .collect::<Vec<_>>();
+        return bank::ocr::add(images, side);
+    }
+    let Some(file) = files.get(0) else {
+        return Ok(());
+    };
     if file.size() > 2_699_960.
         || !matches!(
             file.type_().as_str(),
@@ -92,15 +101,18 @@ fn upload(file: File, side: String) -> Outcome<()> {
     let r = reader.clone();
     let cb = Closure::once_into_js(move || {
         if let Some(url) = r.result().ok().and_then(|v| v.as_string()) {
-            if find("#notes-host").is_some() {
-                run(notes::attach(url))
-            } else {
-                run(bank::attach(url, side))
-            }
+            run(notes::attach(url))
         }
     });
     reader.set_onload(Some(cb.unchecked_ref()));
     reader.read_as_data_url(&file)
+}
+fn side(e: &Event) -> String {
+    target(e)
+        .and_then(|x| x.closest("[data-side]").ok().flatten())
+        .and_then(|x| x.get_attribute("data-side"))
+        .or_else(|| doc().active_element().map(|el| el.id()))
+        .unwrap_or_default()
 }
 pub fn init() -> Outcome<()> {
     if find("#new-visitor").is_some() {
@@ -141,7 +153,7 @@ pub fn init() -> Outcome<()> {
         }) else {
             return;
         };
-        if let Some(f) = i.files().and_then(|l| l.get(0)) {
+        if let Some(f) = i.files().filter(|l| l.length() > 0) {
             let _ = upload(f, attr(&el, "data-upload"));
             i.set_value("")
         }
@@ -153,9 +165,9 @@ pub fn init() -> Outcome<()> {
         else {
             return;
         };
-        if let Some(file) = data.files().and_then(|l| l.get(0)) {
+        if let Some(file) = data.files().filter(|l| l.length() > 0) {
             e.prevent_default();
-            let _ = upload(file, target(&e).map(|x| x.id()).unwrap_or_default());
+            let _ = upload(file, side(&e));
         } else if notes
             && target(&e).is_some_and(|x| x.closest("#note-editor").ok().flatten().is_some())
         {
@@ -176,9 +188,9 @@ pub fn init() -> Outcome<()> {
             .dyn_ref::<DragEvent>()
             .and_then(|d| d.data_transfer())
             .and_then(|d| d.files())
-            .and_then(|l| l.get(0))
+            .filter(|l| l.length() > 0)
         {
-            let _ = upload(f, target(&e).map(|x| x.id()).unwrap_or_default());
+            let _ = upload(f, side(&e));
         }
     })
 }

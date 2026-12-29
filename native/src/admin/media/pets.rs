@@ -54,7 +54,7 @@ async fn fetch(url: Url, _: usize) -> Result<Vec<u8>> {
             .unwrap();
         return Ok(img.into_inner());
     }
-    let p = json!({"id":"fixture-pet","displayName":"测试","spritesheetUrl":format!("{HOST}/assets/pets/test.png"),"validationReport":{"cellSize":"2x2"}});
+    let p = json!({"id":"fixture-pet","displayName":"测试","spritesheetUrl":format!("{HOST}/assets/pets/test.png"),"posterUrl":format!("{HOST}/assets/pets/test.png"),"validationReport":{"cellSize":"2x2"}});
     Ok(json!({"pets":[p],"pet":p}).to_string().into_bytes())
 }
 async fn metadata(key: Option<&str>, query: &[(&str, &str)]) -> Result<Value> {
@@ -106,6 +106,39 @@ async fn download(src: &str) -> Result<Media> {
     }
     Ok(m)
 }
+pub(crate) async fn lookup(key: &str) -> Result<Value> {
+    let data = metadata(Some(key), &[]).await.unwrap_or_default();
+    let mut pet = [&data["pet"], &data["data"], &data]
+        .into_iter()
+        .find(|p| {
+            field(p, "id").eq_ignore_ascii_case(key) || field(p, "key").eq_ignore_ascii_case(key)
+        })
+        .cloned();
+    if pet.is_none() {
+        let result = metadata(None, &[("search", key), ("pageSize", "50")]).await?;
+        pet = rows(&result["pets"])
+            .iter()
+            .chain(rows(&result["data"]))
+            .find(|p| field(p, "id").eq_ignore_ascii_case(key))
+            .cloned()
+    }
+    let p = pet.ok_or_else(missing)?;
+    Ok(p)
+}
+pub(crate) async fn local_asset(url: &str) -> Result<(Vec<u8>, u32, u32)> {
+    let m = download(url).await?;
+    let bytes = if m.ext == "webp" {
+        m.bytes
+    } else {
+        let decoded = image::load_from_memory(&m.bytes).map_err(|_| invalid())?;
+        let mut out = std::io::Cursor::new(Vec::new());
+        decoded
+            .write_to(&mut out, image::ImageFormat::WebP)
+            .map_err(|_| invalid())?;
+        out.into_inner()
+    };
+    Ok((bytes, m.w, m.h))
+}
 fn get_key(b: &Value) -> &str {
     if !field(b, "key").is_empty() {
         return field(b, "key");
@@ -129,22 +162,7 @@ pub(in crate::admin) async fn import(
     if key.is_empty() || key.len() > 50 {
         return Err(invalid());
     }
-    let data = metadata(Some(key), &[]).await.unwrap_or_default();
-    let mut pet = [&data["pet"], &data["data"], &data]
-        .into_iter()
-        .find(|p| {
-            field(p, "id").eq_ignore_ascii_case(key) || field(p, "key").eq_ignore_ascii_case(key)
-        })
-        .cloned();
-    if pet.is_none() {
-        let result = metadata(None, &[("search", key), ("pageSize", "50")]).await?;
-        pet = rows(&result["pets"])
-            .iter()
-            .chain(rows(&result["data"]))
-            .find(|p| field(p, "id").eq_ignore_ascii_case(key))
-            .cloned()
-    }
-    let p = pet.ok_or_else(missing)?;
+    let p = lookup(key).await?;
     let select = |keys: &[&str]| keys.iter().find_map(|k| p[*k].as_str()).unwrap_or("");
     let report = p.get("validationReport").unwrap_or(&p["validation_report"]);
     if !p["description"].is_null() && !p["description"].is_string()

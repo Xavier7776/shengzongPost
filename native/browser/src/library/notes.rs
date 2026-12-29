@@ -6,6 +6,7 @@ mod history;
 mod home;
 mod inbox;
 mod learn;
+mod shelf;
 use web_sys::{HtmlDocument, HtmlElement, Node};
 
 thread_local! {
@@ -274,6 +275,9 @@ async fn action(button: Element) -> Outcome<()> {
         }
         return Ok(());
     }
+    if host.has_attribute("data-library") && shelf::click(&button).await? {
+        return Ok(());
+    }
     if home::click(&button)? {
         return Ok(());
     }
@@ -399,7 +403,23 @@ async fn action(button: Element) -> Outcome<()> {
                 "browse" => go("/notes?list"),
                 "upload" => input("#note-upload").unwrap().click(),
                 "review" => return learn::tab("复习").await,
-                "知识总结" | "薄弱点" | "学习路径" => go(&format!("/notes?view={a}")),
+                "知识总结" | "薄弱点" | "学习路径" => {
+                    let source = el(&format!("template[data-overview-view='{a}']"))?
+                        .dyn_into::<web_sys::HtmlTemplateElement>()?;
+                    let panel = source
+                        .content()
+                        .query_selector("section")?
+                        .ok_or("未找到学习概览")?;
+                    let current = button.closest("section")?.ok_or("未找到学习概览")?;
+                    current.set_inner_html(&panel.inner_html());
+                    if let Some(active) = current.query_selector("nav [aria-pressed=true]")? {
+                        let options = web_sys::FocusOptions::new();
+                        options.set_prevent_scroll(true);
+                        active
+                            .dyn_into::<web_sys::HtmlElement>()?
+                            .focus_with_options(&options)?;
+                    }
+                }
                 _ => return learn::home(&a, &host).await,
             }
         }
@@ -408,6 +428,7 @@ async fn action(button: Element) -> Outcome<()> {
 }
 pub fn init() -> Outcome<()> {
     home::init()?;
+    shelf::init()?;
     backup::init()?;
     graph::init()?;
     learn::init()?;
@@ -495,7 +516,7 @@ pub fn init() -> Outcome<()> {
             set(&host, "data-right", false)
         } else if k.key() == "/" && target(&e).is_some_and(|t| t.tag_name() == "BODY") {
             e.prevent_default();
-            go("/notes?list")
+            shelf::focus_search()
         }
     })
 }
@@ -515,12 +536,13 @@ fn search(query: String) {
             if query != value("#library-filter") {
                 return Ok(());
             }
+            let query = query.trim();
             let hits = if query.is_empty() {
                 Value::Null
             } else {
                 collection("library", json!({"type":"search","query":query})).await?
             };
-            if query != value("#library-filter") {
+            if query != value("#library-filter").trim() {
                 return Ok(());
             }
             let rows: std::collections::HashMap<_, _> = hits
@@ -529,13 +551,23 @@ fn search(query: String) {
                 .flatten()
                 .filter_map(|h| Some((h["id"].as_str()?, h["excerpt"].as_str()?)))
                 .collect();
+            let mut any = false;
             for entry in elements("[data-entry]") {
                 let excerpt = rows.get(attr(&entry, "data-entry").as_str());
-                visible(&entry, query.is_empty() || excerpt.is_some());
+                let shown = query.is_empty() || excerpt.is_some();
+                any |= shown;
+                visible(&entry, shown);
+                let text = excerpt.copied().unwrap_or_default().trim();
+                if let Some(s) = entry.query_selector("[data-summary-text]")? {
+                    visible(&s, text.is_empty());
+                }
                 if let Some(s) = entry.query_selector("[data-excerpt]")? {
-                    s.set_text_content(excerpt.copied())
+                    s.set_text_content(Some(text));
+                    visible(&s, !text.is_empty());
                 }
             }
+            show("#no-note-match", !any && !query.is_empty());
+            show("#note-empty", !any && query.is_empty());
             Ok(())
         })
     });

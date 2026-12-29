@@ -14,7 +14,7 @@ const trackIcons = {
   ai: [Sparkles, 'text-indigo-600'], balanced: [ListTodo, 'text-slate-600'],
 } as const
 
-export default function PlanDay({ schedule, justSaved, practice, date, today, day, options, busy, canRecord, editing, activeTaskId, onEdit, onTogglePause, onRecord, editor }: {
+export default function PlanDay({ schedule, justSaved, practice, date, today, day, options, busy, canRecord, editing, activeTaskId, earlyTaskId, onEdit, onTogglePause, onRecord, editor }: {
   schedule: ReadonlyMap<string, PlannedDay>
   justSaved?: string
   practice: (task: PlannedTask) => void
@@ -26,9 +26,10 @@ export default function PlanDay({ schedule, justSaved, practice, date, today, da
   canRecord: boolean
   editing: boolean
   activeTaskId?: string
+  earlyTaskId?: string
   onEdit: () => void
   onTogglePause: () => void
-  onRecord: (task: PlannedTask) => void
+  onRecord: (task: PlannedTask, planDate?: string) => void
   editor?: ReactNode
 }) {
   const slots: Record<string, ReactNode> = {
@@ -45,11 +46,14 @@ export default function PlanDay({ schedule, justSaved, practice, date, today, da
     const href = task.url && !task.url.startsWith('#') ? task.url : embeddedIntroResource(task.id)?.url
     return { ...task, subject: focusLabels[task.track], href }
   })
+  const tomorrow = Array.from(schedule)[1]
   return <View view="ui.day" slots={slots} state={{
     stage: day.stage?.title, justSaved,
     upcoming: Array.from(schedule, ([key, next]) => ({
       date: key, label: shortDate(key), weekday: weekdayLabel(key),
       started: Boolean(next.stage), paused: next.paused, rest: next.sundayRest || next.budget === 0,
+      active: key === tomorrow?.[0] && earlyTaskId ? next.tasks.findIndex(t => t.id === earlyTaskId) : undefined,
+      done: next.completed.map(entry => entry.title),
       tasks: next.tasks.map(({ title, track, minutes, review, deferred }) => ({ title, track, minutes, review, deferred })),
     })).slice(1),
     date, today, label: shortDate(date) + ' · ' + weekdayLabel(date), started: Boolean(day.stage),
@@ -60,6 +64,7 @@ export default function PlanDay({ schedule, justSaved, practice, date, today, da
     if (action === 'pause') return onTogglePause()
     if (action === 'edit') return onEdit()
     const [type, index] = action.split('/')
+    if (type === 'early' && tomorrow) return onRecord(tomorrow[1].tasks[Number(index)], tomorrow[0])
     const task = day.tasks[Number(index)]
     if (type === 'practice') practice(task)
     if (type === 'record') onRecord(task)

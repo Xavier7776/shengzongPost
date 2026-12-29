@@ -13,8 +13,8 @@ pub async fn work(State(pool): State<PgPool>) -> Result<Html<String>> {
                         div class="lg:col-span-2"{
                             p class="text-lg text-gray-600 leading-relaxed mb-6"{"我是 "
                                 span class="font-black text-gray-900"{"Xavier"} "，一名专注于"
-                                span class="text-blue-600 font-bold"{"AI Agent 工程"} "的开发者，擅长构建"
-                                span class="text-blue-600 font-bold"{"Agentic RAG 系统"} "、"
+                                span class="text-blue-600 font-bold"{" AI Agent 工程"} "的开发者，擅长构建"
+                                span class="text-blue-600 font-bold"{" Agentic RAG 系统"} "、"
                                 span class="text-blue-600 font-bold"{"多智能体协作"} "与"
                                 span class="text-blue-600 font-bold"{"长期记忆架构"} "。以下是我近期的代表项目。"}
                             div class="flex flex-wrap gap-3"{
@@ -50,7 +50,10 @@ fn card(p: &Value, i: usize) -> Markup {
     let second = format!("flex flex-col lg:order-{}", 2 - i % 2);
     html! {div class="transition-all duration-1000" data-reveal style=(format!("transition-delay:{}ms",i*120)){
     article class="group grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center bg-white rounded-3xl overflow-hidden border-2 border-gray-100/80 shadow-sm hover:shadow-lg hover:border-blue-400 hover:-translate-y-0.5 transition-all duration-300 p-6 lg:p-8"{
-        a href=(&href) class=(first){ @if !cover.is_empty(){img src=(cover) alt=(name) loading="lazy" class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105";}
+        a href=(&href) class=(first){ @if !cover.is_empty(){picture{
+            @if let Some(set)=COVERS.get().and_then(|m|m.get(cover)){source type="image/avif" sizes="(max-width: 1024px) 100vw, 50vw" srcset=(set);}
+            img src=(cover) alt=(name) loading="lazy" class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105";
+        }}
             div class="absolute top-4 right-4 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-lg text-xs font-black text-gray-700 tracking-wider"{ (field(p,"year")) }
             div class="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-300 flex items-center justify-center"{
                 span class="opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-white/90 backdrop-blur-sm px-4 py-2 rounded-xl text-xs font-black text-gray-900 flex items-center gap-1.5"{ (icon("arrow-right","w-3.5 h-3.5")) "查看详情"} } }
@@ -125,7 +128,10 @@ pub async fn project(
             json!({"url":format!("{path}/pdf"),"filename":format!("{stem}.pdf")}),
         );
     }
-    page(
+    let suggestions = related::related(&pool, &p, true)
+        .await
+        .unwrap_or_else(|_| empty());
+    detail(
         &path,
         &format!("{name} - MindStack"),
         html! {
@@ -160,6 +166,7 @@ pub async fn project(
                         (content::attachments(&files))
                     }
                 }
+                div class="mx-auto max-w-3xl px-6"{(suggestions)}
                 div class="border-t border-gray-100 bg-white"{
                     div class="max-w-6xl mx-auto px-6 py-10 flex items-center justify-between"{
                         a href="/work" class="flex items-center gap-2 text-sm font-bold text-gray-600 hover:text-gray-900 transition-colors"{(icon("arrow-left","w-4 h-4"))"返回作品集"}
@@ -168,6 +175,7 @@ pub async fn project(
                 }
             }
         },
+        &p,
     )
 }
 
@@ -189,10 +197,10 @@ pub async fn print(State(pool): State<PgPool>, Param(slug): Param<String>) -> Re
         (maud::DOCTYPE) html lang="zh"{
             head{
                 meta charset="utf-8";meta name="viewport" content="width=device-width, initial-scale=1";
-                title{(title)}link rel="stylesheet" href=(asset_path("site.css"));link rel="stylesheet" href=(asset_path("print.css"));
+                title{(title)}link rel="stylesheet" href=(asset_path("site.css"));link rel="stylesheet" href=(asset_path("fonts.css"));link rel="stylesheet" href=(asset_path("print.css"));
                 script type="module" src=(asset_path("site.js")){}
             }
-            body{div class="pdf-page-body"{
+            body{(crate::layout::pointer_glow())div class="pdf-page-body"{
                 div class="toolbar"{
                     div class="toolbar-left"{(icon("file-text","w-5 h-5 text-blue-600"))div{p class="toolbar-title"{(title)}p class="toolbar-hint"{"PDF 预览 · 点击右侧按钮打印或另存为 PDF"}}}
                     div class="toolbar-right"{
@@ -204,7 +212,7 @@ pub async fn print(State(pool): State<PgPool>, Param(slug): Param<String>) -> Re
                         button data-action="print" class="download-btn"{(icon("printer","w-4 h-4"))"打印"}
                     }
                 }
-                div class="tip-bar"{(icon("printer","w-3.5 h-3.5 flex-shrink-0"))span{"点击「打印」后，在弹出的打印对话框中将"strong{"「目标」"}"选择为"strong{"「另存为 PDF」"}"，然后点击保存即可。"}}
+                div class="tip-bar"{(icon("printer","w-3.5 h-3.5 flex-shrink-0"))span{"点击「打印」后，在弹出的打印对话框中将" strong{"「目标」"}"选择为" strong{"「另存为 PDF」"}"，然后点击保存即可。"}}
                 div class="content-layout"{
                     aside hidden id="print-toc" class="toc-sidebar"{p class="toc-title"{"目录"}nav class="toc-nav"{}}
                     div class="print-root"{div class="print-body" style="font-size:16px"{(content::render(body,true))}}

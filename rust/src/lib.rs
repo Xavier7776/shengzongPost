@@ -1,5 +1,6 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
+pub mod video;
 use serde_json::Value;
 #[cfg(feature = "server")]
 mod api;

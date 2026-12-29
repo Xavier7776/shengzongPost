@@ -1,12 +1,13 @@
 use crate::{layout::icon, *};
 use maud::{Markup, PreEscaped, html};
 use std::sync::LazyLock;
-static CATALOG: LazyLock<Vec<Value>> =
+pub(crate) static CATALOG: LazyLock<Vec<Value>> =
     LazyLock::new(|| serde_json::from_str(include_str!("../../app/exams/catalog.json")).unwrap());
 static DATA: LazyLock<Value> =
     LazyLock::new(|| serde_json::from_str(include_str!("../assets/exams.json")).unwrap());
+use crate::layout::sized_icon;
 fn style() -> Markup {
-    html! {style{(PreEscaped(format!("@scope (main:has(.room)) {{ {} }}",include_str!("../../app/exams/room.module.css"))))}}
+    html! {style{(PreEscaped(format!("@scope (main:has(.room)) {{ {} }}",include_str!("../../app/exams/room.module.css").replace(".desk>section",".desk #exam>section").replace(".ring",".exam-ring"))))}}
 }
 pub async fn home() -> Result<Response> {
     let total: usize = CATALOG.iter().map(|v| rows(&v["q"]).len()).sum();
@@ -25,16 +26,16 @@ pub async fn home() -> Result<Response> {
  div.room{div.wrap{
  header.cover{div{span.kicker{"MINDSTACK　/　STUDY LAB"}h1{"考证练习室"}p{"选一科，做一组。每题都有解析，错题可以单独重练。"}div.stats{(CATALOG.len())" 个科目　 /　 "(total)" 道体验题　 /　 免登录"}}div.art aria-hidden="true"{}}
  nav.serviceLinks aria-label="备考工具"{@for (k,t) in [("essay","找出项目草稿缺少的环节"),("builder","把 Excel 表格变成单选练习")]{
- a href=(field(&DATA["studio"][k],"path")){div{strong{(field(&DATA["studio"][k],"name"))}span{(t)}}(icon("arrow-right","w-5 h-5"))}
+ a href=(field(&DATA["studio"][k],"path")){div{strong{(field(&DATA["studio"][k],"name"))}span{(t)}}(sized_icon("arrow-right","",20))}
  }}
- a.training href="/exams/training"{span{"员工培训试题模板 · 试做 3 题，免费下载 Excel 和学员试卷"}(icon("arrow-right","w-5 h-5"))}
+ a.training href="/exams/training"{span{"员工培训试题模板 · 试做 3 题，免费下载 Excel 和学员试卷"}(sized_icon("arrow-right","",18))}
  div.heading{h2{"今天练哪一科？"}span{"单选题 · 不限时"}}
  ul.grid{@for (idx,i) in CATALOG.iter().enumerate(){
  @let id=field(i,"id");
  li.card{a.start href=(format!("/exams/{id}")){
  div.line{span.icon{(icon(icons[idx],""))}span.count{(rows(&i["q"]).len())" 题"}}
- h3{(field(i,"short"))}span{(field(i,"name"))}p{(field(&DATA["focus"],id))}strong{"免费试做 "(icon("arrow-right","w-4 h-4"))}}
- a.buy href=(field(i,"url")) rel="noopener noreferrer sponsored" target="_blank" aria-label=(format!("{}，面包多购买完整版，{} 元，新窗口打开",field(i,"name"),price(i))){span{"完整版 · "(i["full"])" 题"}b{"¥"(price(i))(icon("arrow-up-right","w-4 h-4"))}}
+ h3{(field(i,"short"))}span{(field(i,"name"))}p{(field(&DATA["focus"],id))}strong{"免费试做 "(sized_icon("arrow-right","",17))}}
+ a.buy href=(field(i,"url")) rel="noopener noreferrer sponsored" target="_blank" aria-label=(format!("{}，面包多购买完整版，{} 元，新窗口打开",field(i,"name"),price(i))){span{"完整版 · "(i["full"])" 题"}b{"¥"(price(i))(sized_icon("arrow-up-right","",15))}}
  }
  }}
  section.fine{h2{"练习和下载说明"}p{"体验题可直接在网页作答，进度仅保留在当前标签页。题目为 AI 辅助编写的模拟练习，非官方真题，考纲以考试机构公布为准。"}p{"完整版为本站作者的付费数字资料，含体验题。点价格在新窗口打开面包多，核对科目和实际售价后购买。付款后在商品页下载 ZIP，建议在电脑上解压后使用离线刷题器。"}}
@@ -64,8 +65,8 @@ pub async fn subject(axum::extract::Path(slug): axum::extract::Path<String>) -> 
  header.intro{div{h1{(name)}p{(rows(&item["q"]).len())" 道免费模拟题 · "(field(&DATA["focus"],&slug))}}}
  div.desk{
  div id="exam" data-key=(&slug) data-questions=(item["q"]) style="display:contents"{section.quiz{h2{(field(&item["q"][0],"stem"))}}}
- aside.shop{(icon("book-open-check",""))h2{(field(item,"short"))" · 完整版"}p{"共 "(item["full"])" 题，含本组体验题，另附 Anki 卡片和速查 PDF。"}
- a href=(field(item,"url")) rel="noopener noreferrer sponsored" target="_blank"{"面包多购买　¥"(price(item))(icon("arrow-up-right","w-5 h-5"))}
+ aside.shop{(sized_icon("book-open-check","",26))h2{(field(item,"short"))" · 完整版"}p{"共 "(item["full"])" 题，含本组体验题，另附 Anki 卡片和速查 PDF。"}
+ a href=(field(item,"url")) rel="noopener noreferrer sponsored" target="_blank"{"面包多购买　¥"(price(item))(sized_icon("arrow-up-right","",18))}
  small{"作者自售 · 新窗口打开，以商品页为准。付款后下载 ZIP，建议在电脑上解压使用。"}}
  }
  div.fine{p{"进度仅保留在当前标签页。模拟题由 AI 辅助编写，非官方真题。考纲以考试机构公布为准。"}nav aria-label="其他科目"{@for i in CATALOG.iter().filter(|i|i["id"]!=slug){a href=(format!("/exams/{}",field(i,"id"))){(field(i,"short"))}}}}
@@ -111,10 +112,10 @@ fn studio(path: &str, kind: &str) -> Result<Response> {
  form.ms-editor id="studio" autocomplete="off" data-sample=(if builder{sample.as_str()}else{field(&DATA,"sample")}){
  @if builder{
  div.ms-row{h2{"导入你的题目"}a.ms-lite download="单选题模板.csv" href="/exams/template.csv"{"下载模板 ↓"}}
- label for="bank-name"{"练习名称"}input id="bank-name" required maxlength="50" value="我的专项练习";
+ label for="bank-name"{"练习名称（必填）"}input id="bank-name" name="title" pattern=r".*\S.*" required maxlength="50" value="我的专项练习";
+ label for="csv"{"题目表格（必填）"}p id="csv-help"{"从 Excel 连表头复制七列，或导入 UTF-8 编码的 CSV。每题一行，最多 5 题，四选一。"}
  div.ms-row.ms-tools{label.ms-file{"导入 CSV" input type="file" id="csv-file" accept=".csv,.tsv,.txt" aria-label="导入 CSV";}button.ms-lite type="button" id="sample"{"填入示例"}button.ms-lite type="button" id="clear"{"清空"}}
- label for="csv"{"题目、A、B、C、D、答案、解析"}
- textarea id="csv" required spellcheck="false" rows="6"{}
+ textarea id="csv" name="table" placeholder="题目　A　B　C　D　答案　解析" aria-describedby="csv-help studio-error" required spellcheck="false" rows="6"{}
  }@else{
  div.ms-row{h2{"检查你的草稿"}button.ms-lite type="button" id="sample"{"填入示例"}}
  label for="keywords"{"题目关键词（选填）"}input id="keywords" maxlength="100" placeholder="例如 风险、沟通、进度";
@@ -131,13 +132,12 @@ fn studio(path: &str, kind: &str) -> Result<Response> {
  }
  aside{
  @if training{section.ms-info id="samples"{h2{"免费拿走这套样题"}p{"含 3 题、培训条款、学员卷、讲师解析、Excel 出处表、问卷星导入文本和离线练习网页。"}
- a.ms-main download="门店培训三题样品.zip" href="/training/bookstore-3.zip"{"下载样品包 ZIP"}a download="培训单选题模板.csv" href="/training/template.csv"{"只下载七列 CSV 模板"}}
+ a.ms-main download="门店培训三题样品.zip" href="/training/bookstore-3.zip"{(sized_icon("download","",18))" 下载样品包 ZIP"}a download="培训单选题模板.csv" href="/training/template.csv"{(sized_icon("file-spreadsheet","",17))" 只下载七列 CSV 模板"}}
  }
- section.ms-sale{span.ms-over{"OFFLINE EDITION"}h2{(if training{"已有题目，想自己出卷？"}else{"电脑离线完整版"})}
- @if training{a.try href="/exams/builder"{"免费试做最多 5 题 →"}}
+ section.ms-sale{@if training{h2{"已有题目，想自己出卷？"}p{"用自定义题库生成器，把七列表格转成可以离线答题的网页。自备题目和解析，工具不会自动出题。"}a.try href="/exams/builder"{"免费试做最多 5 题 "(sized_icon("arrow-right","",17))}p{"电脑版一次最多 500 题，可导出独立 HTML，支持判分和错题重练。原文摘录需自行写入解析栏。"}a.ms-main href=(field(tool,"url")) rel="sponsored noopener noreferrer" target="_blank"{"面包多购买工具 ¥"(price(tool))" "(sized_icon("arrow-up-right","",17))}small{"作者自售，一次付费。下载 ZIP 后解压，用电脑 Chrome 或 Edge 打开。仅含工具，不含定制出题服务。"}}@else{span.ms-over{"OFFLINE EDITION"}h2{"电脑离线完整版"}
  p{"一次购买，无需订阅或 API 密钥。"}ul{@for v in rows(&tool["benefits"]){li{(v.as_str().unwrap_or_default())}}}
  a.ms-main href=(field(tool,"url")) target="_blank" rel="noopener noreferrer sponsored"{"面包多购买　¥"(price(tool))" ↗"}
- small{"作者自售 · 新窗口打开，以商品页为准。付款后下载 ZIP，完整解压，用电脑 Chrome 或 Edge 打开 index.html。"}}
+ small{"作者自售 · 新窗口打开，以商品页为准。付款后下载 ZIP，完整解压，用电脑 Chrome 或 Edge 打开 index.html。"}}}
  @if !training{section.ms-info{
  h2{(if builder{"题目从哪里来？"}else{"先试一段，再读报告"})}
  p{(if builder{"用自己的题目和解析，或点「填入示例」先试做 3 道挣值计算题。仅支持单选。"}else{"点「填入示例」，看看缺少复盘的草稿会得到什么提示。轻量分类模型可能误判，不能用于评分或查重。"})}
@@ -147,7 +147,15 @@ fn studio(path: &str, kind: &str) -> Result<Response> {
  }}
  }
  }
- section.ms-faq{h2{"使用说明"}@for faq in rows(&tool["faq"]){div{h3{(faq[0].as_str().unwrap_or_default())}p{(faq[1].as_str().unwrap_or_default())}}}}
+ section.ms-faq{@if training{(PreEscaped(r#"<h2>怎么把培训材料改成单选题？</h2>
+        <h3>先找新人最容易做错的一步</h3>
+        <p>把“顾客可以保留几天”换成“8 日下午收到通知，哪天几点前要来取”。在原文里圈出起算日、保留天数和闭店时间。每个错误选项只改变一个条件，讲解时就能看出学员漏看了哪里。</p>
+        <h3>怎样编辑 Excel 题库？</h3>
+        <p>模板第一行保留题目、A、B、C、D、答案、解析七列，答案填一个大写字母。编辑后从 Excel 连表头复制，或另存为 CSV UTF-8，再到<a href="/exams/builder">自定义题库生成器</a>导入。暂不直接读取 xlsx。</p>
+        <h3>如何将试题导入问卷星？</h3>
+        <p>解压后打开 07 号文本，在问卷星的在线考试中选择文本导入。粘贴后逐题检查题目、答案和解析，确认无误再使用。格式可参考<a href="https://www.wjx.cn/Help/Help.aspx?helpid=252" target="_blank" rel="noopener noreferrer">问卷星导入说明</a>。</p>
+        <h3>给学员发哪个文件？</h3>
+        <p>先发 01 号材料和 02 号试卷。讲解时再发 03 号解析。离线网页和表格内含答案，适合自测，不适合保密考试。只分发你有权使用的内容。</p>"#))}@else{h2{"使用说明"}@for faq in rows(&tool["faq"]){div{h3{(faq[0].as_str().unwrap_or_default())}p{(faq[1].as_str().unwrap_or_default())}}}}}
  }}
  })?.into_response())
 }

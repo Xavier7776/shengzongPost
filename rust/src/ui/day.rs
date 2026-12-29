@@ -55,6 +55,9 @@ struct Preview {
     paused: bool,
     rest: bool,
     tasks: Vec<PreviewTask>,
+    #[serde(default)]
+    done: Vec<String>,
+    active: Option<usize>,
 }
 #[derive(Deserialize)]
 struct PreviewTask {
@@ -193,23 +196,24 @@ impl Day {
             )
         };
         let active = self.active.as_ref() == Some(&t.id);
-        let mut buttons = vec![
-            element(
-                "span",
-                json!({"className":"whitespace-nowrap text-xs font-medium tabular-nums text-slate-600 sm:text-sm"}),
-                vec![text(&format!("{} 分钟", t.minutes))],
-            ),
-            element(
+        let quiz = t.id.ends_with("-recall");
+        let mut buttons = vec![element(
+            "span",
+            json!({"className":"whitespace-nowrap text-xs font-medium tabular-nums text-slate-600 sm:text-sm"}),
+            vec![text(&format!("{} 分钟", t.minutes))],
+        )];
+        if !quiz {
+            buttons.push(element(
                 "button",
                 json!({"className":"px-2 py-1.5 text-sm font-medium text-sky-700 hover:underline","action":format!("practice/{i}")}),
                 vec![text("练习")],
-            ),
-        ];
+            ));
+        }
         if self.date <= self.today {
-            buttons.push(element("button",json!({"type":"button","aria-label":format!("记录 {}",t.title),"aria-expanded":active,
+            buttons.push(element("button",json!({"type":"button","aria-label":format!("{} {}",if quiz {"开始自测"}else{"记录"},t.title),"aria-expanded":active,
                 "action":format!("record/{i}"),"disabled":self.busy||!self.can_record,
                 "className":"inline-flex min-h-9 items-center justify-center gap-1 rounded-lg border border-sky-200 px-3 text-sm font-medium text-sky-700 enabled:hover:bg-sky-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-50"
-            }),vec![slot("edit"),text("记录")]));
+            }),vec![slot("edit"),text(if quiz {"开始自测"}else{"记录"})]));
         }
         let mut row = vec![
             block(
@@ -440,11 +444,12 @@ impl Day {
     fn forecast(&self) -> Node {
         let mut items = vec![element(
             "h2",
-            json!({"id":"upcoming-title"}),
+            json!({"id":"upcoming-title","tabIndex":-1}),
             vec![slot("upcoming"), text("未来三天")],
         )];
         for (i, d) in self.upcoming.iter().enumerate() {
             let minutes: i32 = d.tasks.iter().map(|t| t.minutes).sum();
+            let early = i == 0 && self.today == self.date && self.can_record;
             let label = match i {
                 0 => "明天",
                 1 => "后天",
@@ -470,6 +475,10 @@ impl Day {
                             "未开始".to_owned()
                         } else if d.rest {
                             "休息日".to_owned()
+                        } else if !d.done.is_empty() && minutes == 0 {
+                            "已完成".to_owned()
+                        } else if minutes > 0 && !d.done.is_empty() {
+                            format!("剩余 {minutes} 分钟")
                         } else if minutes > 0 {
                             format!("{minutes} 分钟")
                         } else {
@@ -479,12 +488,20 @@ impl Day {
                 ],
             )];
             if !d.tasks.is_empty() {
+                if early {
+                    row.push(element(
+                        "p",
+                        json!({"data-early-hint":true}),
+                        vec![text("点击任务可提前完成")],
+                    ));
+                }
                 row.push(element(
                     "ul",
                     json!({}),
                     d.tasks
                         .iter()
-                        .map(|task| {
+                        .enumerate()
+                        .map(|(index, task)| {
                             let prefix = if task.deferred == Some(true) {
                                 "顺延 · "
                             } else if task.review {
@@ -492,21 +509,45 @@ impl Day {
                             } else {
                                 ""
                             };
+                            let mut children = vec![
+                                element("span", json!({}), vec![text(prefix), text(&task.title)]),
+                                element(
+                                    "small",
+                                    json!({}),
+                                    vec![text(&format!("{} 分", task.minutes))],
+                                ),
+                            ];
+                            if early {
+                                let active = d.active == Some(index);
+                                children = vec![element(
+                                    "button",
+                                    json!({
+                                        "type":"button","action":format!("early/{index}"),
+                                        "aria-label":format!("提前完成 {prefix}{}",task.title),
+                                        "aria-expanded":active,"disabled":self.busy
+                                    }),
+                                    children,
+                                )];
+                                if active {
+                                    children.push(slot("editor"));
+                                }
+                            }
+                            element("li", json!({"data-track":task.track}), children)
+                        })
+                        .collect(),
+                ));
+            }
+            if !d.done.is_empty() {
+                row.push(element(
+                    "div",
+                    json!({"data-early-done":true}),
+                    d.done
+                        .iter()
+                        .map(|title| {
                             element(
-                                "li",
-                                json!({"data-track":task.track}),
-                                vec![
-                                    element(
-                                        "span",
-                                        json!({}),
-                                        vec![text(prefix), text(&task.title)],
-                                    ),
-                                    element(
-                                        "small",
-                                        json!({}),
-                                        vec![text(&format!("{} 分", task.minutes))],
-                                    ),
-                                ],
+                                "p",
+                                json!({}),
+                                vec![slot("check"), text(&format!("已提前完成 · {title}"))],
                             )
                         })
                         .collect(),

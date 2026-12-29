@@ -7,6 +7,8 @@ mkdir "$dest"
 dest=$(CDPATH='' cd -- "$dest" && pwd)
 cd "$dir"
 for path in \
+    scripts/backup-key.ps1 \
+    __tests__/fixtures/search-relevance-queries.json \
     native/src \
     native/assets \
     native/Cargo.toml \
@@ -18,6 +20,7 @@ for path in \
     native/sql \
     native/container.sh \
     native/Dockerfile \
+    native/ocr.sh \
     native/build.sh \
     native/rust-toolchain.toml \
     native/export.sh \
@@ -42,6 +45,7 @@ for path in \
     features/desk/desk.module.css \
     public/training \
     public/cursor-effects \
+    public/*-share.png \
     public/logo.png \
     public/exam-notes.svg \
     public/favicon.ico \

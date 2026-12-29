@@ -1112,19 +1112,8 @@
       "url": "https://www.javaguide.cn/java/collection/java-collection-questions-01.html#⭐️-说说-list-set-queue-map-四者的区别"
     },
     {
-      "id": "java-1-lab",
-      "title": "集合选型：List、Set、Map · 验证",
-      "track": "backend",
-      "phase": 1,
-      "minutes": 30,
-      "reviewable": false,
-      "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/collection/java-collection-questions-01.html#⭐️-说说-list-set-queue-map-四者的区别"
-    },
-    {
       "id": "java-1-recall",
-      "title": "集合选型：List、Set、Map · 复述",
+      "title": "集合选型：List、Set、Map · 自测",
       "track": "backend",
       "phase": 1,
       "minutes": 30,
@@ -1145,19 +1134,8 @@
       "url": "https://www.javaguide.cn/java/basis/java-basic-questions-02.html#为什么重写-equals-时必须重写-hashcode-方法"
     },
     {
-      "id": "java-2-lab",
-      "title": "equals 与 hashCode 的约定 · 验证",
-      "track": "backend",
-      "phase": 1,
-      "minutes": 30,
-      "reviewable": false,
-      "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/basis/java-basic-questions-02.html#为什么重写-equals-时必须重写-hashcode-方法"
-    },
-    {
       "id": "java-2-recall",
-      "title": "equals 与 hashCode 的约定 · 复述",
+      "title": "equals 与 hashCode 的约定 · 自测",
       "track": "backend",
       "phase": 1,
       "minutes": 30,
@@ -1178,19 +1156,8 @@
       "url": "https://www.javaguide.cn/java/collection/hashmap-source-code.html"
     },
     {
-      "id": "java-3-lab",
-      "title": "HashMap：定位、冲突与扩容 · 验证",
-      "track": "backend",
-      "phase": 1,
-      "minutes": 30,
-      "reviewable": false,
-      "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/collection/hashmap-source-code.html"
-    },
-    {
       "id": "java-3-recall",
-      "title": "HashMap：定位、冲突与扩容 · 复述",
+      "title": "HashMap：定位、冲突与扩容 · 自测",
       "track": "backend",
       "phase": 1,
       "minutes": 30,
@@ -1211,19 +1178,8 @@
       "url": "https://www.javaguide.cn/java/collection/arraylist-source-code.html"
     },
     {
-      "id": "java-4-lab",
-      "title": "ArrayList 的增长与删除 · 验证",
-      "track": "backend",
-      "phase": 1,
-      "minutes": 30,
-      "reviewable": false,
-      "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/collection/arraylist-source-code.html"
-    },
-    {
       "id": "java-4-recall",
-      "title": "ArrayList 的增长与删除 · 复述",
+      "title": "ArrayList 的增长与删除 · 自测",
       "track": "backend",
       "phase": 1,
       "minutes": 30,
@@ -1244,19 +1200,8 @@
       "url": "https://www.javaguide.cn/java/basis/generics-and-wildcards.html"
     },
     {
-      "id": "java-5-lab",
-      "title": "泛型与类型擦除 · 验证",
-      "track": "backend",
-      "phase": 1,
-      "minutes": 30,
-      "reviewable": false,
-      "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/basis/generics-and-wildcards.html"
-    },
-    {
       "id": "java-5-recall",
-      "title": "泛型与类型擦除 · 复述",
+      "title": "泛型与类型擦除 · 自测",
       "track": "backend",
       "phase": 1,
       "minutes": 30,
@@ -1277,19 +1222,8 @@
       "url": "https://www.javaguide.cn/java/basis/syntactic-sugar.html#try-with-resource"
     },
     {
-      "id": "java-6-lab",
-      "title": "异常与资源关闭 · 验证",
-      "track": "backend",
-      "phase": 1,
-      "minutes": 30,
-      "reviewable": false,
-      "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/basis/syntactic-sugar.html#try-with-resource"
-    },
-    {
       "id": "java-6-recall",
-      "title": "异常与资源关闭 · 复述",
+      "title": "异常与资源关闭 · 自测",
       "track": "backend",
       "phase": 1,
       "minutes": 30,
@@ -1310,19 +1244,8 @@
       "url": "https://www.javaguide.cn/java/concurrent/java-concurrent-questions-01.html#如何理解线程安全和不安全"
     },
     {
-      "id": "java-7-lab",
-      "title": "线程安全与竞态条件 · 验证",
-      "track": "backend",
-      "phase": 2,
-      "minutes": 30,
-      "reviewable": false,
-      "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/concurrent/java-concurrent-questions-01.html#如何理解线程安全和不安全"
-    },
-    {
       "id": "java-7-recall",
-      "title": "线程安全与竞态条件 · 复述",
+      "title": "线程安全与竞态条件 · 自测",
       "track": "backend",
       "phase": 2,
       "minutes": 30,
@@ -1343,19 +1266,8 @@
       "url": "https://www.javaguide.cn/java/concurrent/java-thread-pool-summary.html#线程池参数分析"
     },
     {
-      "id": "java-8-lab",
-      "title": "线程池参数与拒绝策略 · 验证",
-      "track": "backend",
-      "phase": 2,
-      "minutes": 30,
-      "reviewable": false,
-      "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/concurrent/java-thread-pool-summary.html#线程池参数分析"
-    },
-    {
       "id": "java-8-recall",
-      "title": "线程池参数与拒绝策略 · 复述",
+      "title": "线程池参数与拒绝策略 · 自测",
       "track": "backend",
       "phase": 2,
       "minutes": 30,
@@ -1376,19 +1288,8 @@
       "url": "https://www.javaguide.cn/java/concurrent/completablefuture-intro.html#future-介绍"
     },
     {
-      "id": "java-9-lab",
-      "title": "Future、异常与超时 · 验证",
-      "track": "backend",
-      "phase": 2,
-      "minutes": 30,
-      "reviewable": false,
-      "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/concurrent/completablefuture-intro.html#future-介绍"
-    },
-    {
       "id": "java-9-recall",
-      "title": "Future、异常与超时 · 复述",
+      "title": "Future、异常与超时 · 自测",
       "track": "backend",
       "phase": 2,
       "minutes": 30,
@@ -1409,19 +1310,8 @@
       "url": "https://www.javaguide.cn/java/concurrent/jmm.html"
     },
     {
-      "id": "java-10-lab",
-      "title": "JMM：可见性与 happens-before · 验证",
-      "track": "backend",
-      "phase": 2,
-      "minutes": 30,
-      "reviewable": false,
-      "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/concurrent/jmm.html"
-    },
-    {
       "id": "java-10-recall",
-      "title": "JMM：可见性与 happens-before · 复述",
+      "title": "JMM：可见性与 happens-before · 自测",
       "track": "backend",
       "phase": 2,
       "minutes": 30,
@@ -1442,19 +1332,8 @@
       "url": "https://www.javaguide.cn/java/concurrent/java-concurrent-questions-01.html#⭐️-死锁"
     },
     {
-      "id": "java-11-lab",
-      "title": "锁、死锁与线程诊断 · 验证",
-      "track": "backend",
-      "phase": 2,
-      "minutes": 30,
-      "reviewable": false,
-      "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/concurrent/java-concurrent-questions-01.html#⭐️-死锁"
-    },
-    {
       "id": "java-11-recall",
-      "title": "锁、死锁与线程诊断 · 复述",
+      "title": "锁、死锁与线程诊断 · 自测",
       "track": "backend",
       "phase": 2,
       "minutes": 30,
@@ -1475,19 +1354,8 @@
       "url": "https://www.javaguide.cn/java/collection/java-collection-questions-02.html#⭐️-concurrenthashmap-能保证复合操作的原子性吗"
     },
     {
-      "id": "java-12-lab",
-      "title": "ConcurrentHashMap 的复合操作 · 验证",
-      "track": "backend",
-      "phase": 2,
-      "minutes": 30,
-      "reviewable": false,
-      "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/collection/java-collection-questions-02.html#⭐️-concurrenthashmap-能保证复合操作的原子性吗"
-    },
-    {
       "id": "java-12-recall",
-      "title": "ConcurrentHashMap 的复合操作 · 复述",
+      "title": "ConcurrentHashMap 的复合操作 · 自测",
       "track": "backend",
       "phase": 2,
       "minutes": 30,
@@ -1508,19 +1376,8 @@
       "url": "https://www.javaguide.cn/java/jvm/memory-area.html"
     },
     {
-      "id": "java-13-lab",
-      "title": "JVM 内存与对象生命周期 · 验证",
-      "track": "backend",
-      "phase": 2,
-      "minutes": 30,
-      "reviewable": false,
-      "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/jvm/memory-area.html"
-    },
-    {
       "id": "java-13-recall",
-      "title": "JVM 内存与对象生命周期 · 复述",
+      "title": "JVM 内存与对象生命周期 · 自测",
       "track": "backend",
       "phase": 2,
       "minutes": 30,
@@ -1541,19 +1398,8 @@
       "url": "https://www.javaguide.cn/java/jvm/jvm-in-action.html#full-gc-频繁怎么排查"
     },
     {
-      "id": "java-14-lab",
-      "title": "GC 日志与停顿分析 · 验证",
-      "track": "backend",
-      "phase": 2,
-      "minutes": 30,
-      "reviewable": false,
-      "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/jvm/jvm-in-action.html#full-gc-频繁怎么排查"
-    },
-    {
       "id": "java-14-recall",
-      "title": "GC 日志与停顿分析 · 复述",
+      "title": "GC 日志与停顿分析 · 自测",
       "track": "backend",
       "phase": 2,
       "minutes": 30,
@@ -1574,19 +1420,8 @@
       "url": "https://www.javaguide.cn/system-design/framework/spring/spring-knowledge-and-questions-summary.html#⭐️bean-的生命周期了解么"
     },
     {
-      "id": "java-15-lab",
-      "title": "Spring IoC 与 Bean 生命周期 · 验证",
-      "track": "backend",
-      "phase": 3,
-      "minutes": 30,
-      "reviewable": false,
-      "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/system-design/framework/spring/spring-knowledge-and-questions-summary.html#⭐️bean-的生命周期了解么"
-    },
-    {
       "id": "java-15-recall",
-      "title": "Spring IoC 与 Bean 生命周期 · 复述",
+      "title": "Spring IoC 与 Bean 生命周期 · 自测",
       "track": "backend",
       "phase": 3,
       "minutes": 30,
@@ -1607,19 +1442,8 @@
       "url": "https://www.javaguide.cn/system-design/framework/spring/ioc-and-aop.html#aop-aspect-oriented-programming"
     },
     {
-      "id": "java-16-lab",
-      "title": "AOP 与代理调用边界 · 验证",
-      "track": "backend",
-      "phase": 3,
-      "minutes": 30,
-      "reviewable": false,
-      "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/system-design/framework/spring/ioc-and-aop.html#aop-aspect-oriented-programming"
-    },
-    {
       "id": "java-16-recall",
-      "title": "AOP 与代理调用边界 · 复述",
+      "title": "AOP 与代理调用边界 · 自测",
       "track": "backend",
       "phase": 3,
       "minutes": 30,
@@ -1640,19 +1464,8 @@
       "url": "https://www.javaguide.cn/system-design/framework/spring/spring-transaction.html"
     },
     {
-      "id": "java-17-lab",
-      "title": "事务提交、回滚与自调用 · 验证",
-      "track": "backend",
-      "phase": 3,
-      "minutes": 30,
-      "reviewable": false,
-      "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/system-design/framework/spring/spring-transaction.html"
-    },
-    {
       "id": "java-17-recall",
-      "title": "事务提交、回滚与自调用 · 复述",
+      "title": "事务提交、回滚与自调用 · 自测",
       "track": "backend",
       "phase": 3,
       "minutes": 30,
@@ -1673,19 +1486,8 @@
       "url": "https://www.xiaolincoding.com/mysql/transaction/mvcc.html"
     },
     {
-      "id": "java-18-lab",
-      "title": "隔离级别与并发冲突 · 验证",
-      "track": "backend",
-      "phase": 3,
-      "minutes": 30,
-      "reviewable": false,
-      "ai": false,
-      "requires": [],
-      "url": "https://www.xiaolincoding.com/mysql/transaction/mvcc.html"
-    },
-    {
       "id": "java-18-recall",
-      "title": "隔离级别与并发冲突 · 复述",
+      "title": "隔离级别与并发冲突 · 自测",
       "track": "backend",
       "phase": 3,
       "minutes": 30,
@@ -1706,19 +1508,8 @@
       "url": "https://www.xiaolincoding.com/interview/mysql.html#mysql的explain有什么作用"
     },
     {
-      "id": "java-19-lab",
-      "title": "索引与执行计划 · 验证",
-      "track": "backend",
-      "phase": 3,
-      "minutes": 30,
-      "reviewable": false,
-      "ai": false,
-      "requires": [],
-      "url": "https://www.xiaolincoding.com/interview/mysql.html#mysql的explain有什么作用"
-    },
-    {
       "id": "java-19-recall",
-      "title": "索引与执行计划 · 复述",
+      "title": "索引与执行计划 · 自测",
       "track": "backend",
       "phase": 3,
       "minutes": 30,
@@ -1739,19 +1530,8 @@
       "url": "https://www.xiaolincoding.com/redis/architecture/mysql_redis_consistency.html"
     },
     {
-      "id": "java-20-lab",
-      "title": "Redis 缓存与一致性 · 验证",
-      "track": "backend",
-      "phase": 4,
-      "minutes": 30,
-      "reviewable": false,
-      "ai": false,
-      "requires": [],
-      "url": "https://www.xiaolincoding.com/redis/architecture/mysql_redis_consistency.html"
-    },
-    {
       "id": "java-20-recall",
-      "title": "Redis 缓存与一致性 · 复述",
+      "title": "Redis 缓存与一致性 · 自测",
       "track": "backend",
       "phase": 4,
       "minutes": 30,
@@ -1772,19 +1552,8 @@
       "url": "https://www.xiaolincoding.com/interview/mq.html#消息队列的可靠性、顺序性怎么保证"
     },
     {
-      "id": "java-21-lab",
-      "title": "消息确认、重复与幂等 · 验证",
-      "track": "backend",
-      "phase": 4,
-      "minutes": 30,
-      "reviewable": false,
-      "ai": false,
-      "requires": [],
-      "url": "https://www.xiaolincoding.com/interview/mq.html#消息队列的可靠性、顺序性怎么保证"
-    },
-    {
       "id": "java-21-recall",
-      "title": "消息确认、重复与幂等 · 复述",
+      "title": "消息确认、重复与幂等 · 自测",
       "track": "backend",
       "phase": 4,
       "minutes": 30,
@@ -1805,19 +1574,8 @@
       "url": "https://www.xiaolincoding.com/interview/spring.html#微服务调用失败后-能不能直接重试"
     },
     {
-      "id": "java-22-lab",
-      "title": "超时、重试与退避 · 验证",
-      "track": "backend",
-      "phase": 4,
-      "minutes": 30,
-      "reviewable": false,
-      "ai": false,
-      "requires": [],
-      "url": "https://www.xiaolincoding.com/interview/spring.html#微服务调用失败后-能不能直接重试"
-    },
-    {
       "id": "java-22-recall",
-      "title": "超时、重试与退避 · 复述",
+      "title": "超时、重试与退避 · 自测",
       "track": "backend",
       "phase": 4,
       "minutes": 30,
@@ -1838,19 +1596,8 @@
       "url": "https://platform.openai.com/docs/guides/evals"
     },
     {
-      "id": "java-23-lab",
-      "title": "AI 调用链与效果评估 · 验证",
-      "track": "backend",
-      "phase": 5,
-      "minutes": 30,
-      "reviewable": false,
-      "ai": true,
-      "requires": [],
-      "url": "https://platform.openai.com/docs/guides/evals"
-    },
-    {
       "id": "java-23-recall",
-      "title": "AI 调用链与效果评估 · 复述",
+      "title": "AI 调用链与效果评估 · 自测",
       "track": "backend",
       "phase": 5,
       "minutes": 30,
@@ -1871,19 +1618,8 @@
       "url": "https://www.xiaolincoding.com/interview/systemdesign.html#对外提供一个api服务-客户说请求接口超时了-怎么排查"
     },
     {
-      "id": "java-24-lab",
-      "title": "性能与可观测性 · 验证",
-      "track": "backend",
-      "phase": 5,
-      "minutes": 30,
-      "reviewable": false,
-      "ai": false,
-      "requires": [],
-      "url": "https://www.xiaolincoding.com/interview/systemdesign.html#对外提供一个api服务-客户说请求接口超时了-怎么排查"
-    },
-    {
       "id": "java-24-recall",
-      "title": "性能与可观测性 · 复述",
+      "title": "性能与可观测性 · 自测",
       "track": "backend",
       "phase": 5,
       "minutes": 30,

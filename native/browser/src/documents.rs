@@ -19,10 +19,26 @@ pub fn resize(grow: bool) {
 }
 
 fn active(entries: &[(Element, Element)], print: bool) {
-    let index = entries
-        .iter()
-        .rposition(|(h, _)| h.get_bounding_client_rect().top() < 130.)
-        .unwrap_or_default();
+    let bottom = print
+        && doc().body().is_some_and(|b| {
+            win()
+                .inner_height()
+                .ok()
+                .and_then(|h| h.as_f64())
+                .unwrap_or_default()
+                + win().scroll_y().unwrap_or_default()
+                >= b.scroll_height() as f64 - 50.
+        });
+    let index = if bottom {
+        entries.len().saturating_sub(1)
+    } else {
+        entries
+            .iter()
+            .rposition(|(h, _)| {
+                h.get_bounding_client_rect().top() <= if print { 120. } else { 130. }
+            })
+            .unwrap_or_default()
+    };
     for (i, (h, a)) in entries.iter().enumerate() {
         let class = if print {
             format!(

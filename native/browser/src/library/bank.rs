@@ -1,4 +1,5 @@
 use super::*;
+pub(super) mod ocr;
 mod transfer;
 use std::cell::RefCell;
 thread_local! {
@@ -213,7 +214,9 @@ async fn edit(article: Option<Element>) -> Outcome<()> {
     ] {
         assign(s, i[k].as_str().unwrap_or_default())
     }
+    ocr::reset();
     DRAFT.replace(i);
+    ocr::available();
     thumbs()?;
     notify("");
     caption(
@@ -232,17 +235,40 @@ async fn edit(article: Option<Element>) -> Outcome<()> {
     }
     el("#q")?.dyn_into::<web_sys::HtmlElement>()?.focus()
 }
-pub(super) async fn attach(url: String, side: String) -> Outcome<()> {
-    if !form()?.open() {
-        edit(None).await?
+async fn paste_images(side: String) -> Outcome<()> {
+    use wasm_bindgen_futures::JsFuture;
+    let clipboard = win().navigator().clipboard();
+    if js_sys::Reflect::get(&clipboard, &"read".into())?.is_undefined() {
+        return Err("请在输入框中使用粘贴快捷键".into());
     }
-    DRAFT.with_borrow_mut(|i| {
-        let side = if side == "a" { "a" } else { "q" };
-        if let Some(a) = i["images"][side].as_array_mut() {
-            a.push(json!(url))
-        }
-    });
-    thumbs()
+    let items = JsFuture::from(clipboard.read())
+        .await
+        .map_err(|_| "无法读取剪贴板，请检查浏览器权限")?;
+    let mut files = Vec::new();
+    for entry in js_sys::Array::from(&items).iter() {
+        let item = entry.dyn_into::<web_sys::ClipboardItem>()?;
+        let Some(mime) = item
+            .types()
+            .iter()
+            .filter_map(|v| v.as_string())
+            .find(|s| matches!(s.as_str(), "image/png" | "image/jpeg" | "image/webp"))
+        else {
+            continue;
+        };
+        let blob = JsFuture::from(item.get_type(&mime)).await?;
+        let parts = js_sys::Array::of1(&blob);
+        let opts = web_sys::FilePropertyBag::new();
+        opts.set_type(&mime);
+        files.push(File::new_with_blob_sequence_and_options(
+            &parts,
+            "clipboard",
+            &opts,
+        )?);
+    }
+    if files.is_empty() {
+        return Err("剪贴板中没有支持的图片".into());
+    }
+    ocr::add(files, side)
 }
 async fn action(b: Element) -> Outcome<()> {
     let host = el("#bank-host")?;
@@ -258,6 +284,8 @@ async fn action(b: Element) -> Outcome<()> {
                 a.remove(idx);
             }
         });
+        ocr::reset();
+        ocr::available();
         return thumbs();
     }
     if let Some(v) = b.get_attribute("data-group") {
@@ -307,6 +335,12 @@ async fn action(b: Element) -> Outcome<()> {
             let i = input("#question-import").ok_or("选择文件")?;
             i.set_value("");
             i.click()
+        }
+        "paste-image" => paste_images(attr(&b, "data-side")).await?,
+        "insert-image" => {
+            el(&format!("#{}-files", attr(&b, "data-side")))?
+                .dyn_into::<web_sys::HtmlInputElement>()?
+                .click();
         }
         "format" => {
             let (q, a) = (value("#q"), value("#a"));
@@ -509,7 +543,12 @@ pub fn init() -> Outcome<()> {
             a.scroll_into_view()
         }
     }
+    ocr::init()?;
     listen(form()?.as_ref(), "close", move |_| {
+        ocr::reset();
+        if let Some(a) = input("#ocr-auto") {
+            a.set_checked(false);
+        }
         if attr(&host, "data-stale") == "true" {
             let _ = win().location().reload();
         }
@@ -517,6 +556,7 @@ pub fn init() -> Outcome<()> {
     listen(&doc(), "click", |e| {
         if let Some(t) = target(&e)
             && let Ok(Some(b)) = t.closest("#bank-host button")
+            && !b.has_attribute("data-ocr")
             && !BUSY.replace(true)
         {
             run(async move {

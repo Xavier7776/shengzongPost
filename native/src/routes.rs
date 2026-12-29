@@ -91,7 +91,7 @@ pub async fn skill(State(pool): State<PgPool>, Param(slug): Param<String>) -> Re
     handle(pool, "skills.detail", Value::Null, json!({"slug":slug})).await
 }
 
-fn base() -> String {
+pub(crate) fn base() -> String {
     env::var("MINDSTACK_ORIGIN")
         .or_else(|_| env::var("NEXT_PUBLIC_SITE_URL"))
         .unwrap_or_else(|_| "https://www.zshengzong.top".into())
@@ -137,9 +137,10 @@ pub async fn sitemap(State(pool): State<PgPool>) -> Result<Response> {
     let xml = html! {
         (maud::PreEscaped(XML))
         urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"{
-            @for (path,freq,rank) in [("","weekly","1"),("/blog","weekly","0.9"),("/skills","daily","0.9"),("/work","monthly","0.8"),("/gallery","monthly","0.7")]{
+            @for (path,freq,rank) in [("","weekly","1"),("/blog","weekly","0.9"),("/skills","daily","0.9"),("/work","monthly","0.8"),("/gallery","monthly","0.8"),("/projects","monthly","0.7"),("/shop","weekly","0.6"),("/exams","monthly","0.9"),("/exams/builder","monthly","0.8"),("/exams/training","monthly","0.8"),("/exams/essay","monthly","0.8")]{
                 url{loc{(base())(path)}changefreq{(freq)}priority{(rank)}}
             }
+            @for item in exams::CATALOG.iter(){url{loc{(base())"/exams/"(layout::segment(field(item,"id")))}changefreq{"monthly"}priority{"0.8"}}}
             @for item in items{
                 url{
                     loc{(base())"/"(field(&item,"kind"))"/"(layout::segment(field(&item,"slug")))}

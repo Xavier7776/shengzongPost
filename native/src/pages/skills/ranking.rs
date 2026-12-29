@@ -36,6 +36,21 @@ fn color(language: &str) -> &'static str {
 fn percent(i: u64, max: u64) -> f64 {
     100. * i as f64 / max.max(1) as f64
 }
+fn sector(start: f64, sweep: f64) -> String {
+    let point = |degrees: f64, r: f64| {
+        let a = degrees.to_radians();
+        format!("{:.4},{:.4}", 70. + r * a.cos(), 70. - r * a.sin())
+    };
+    let big = u8::from(sweep > 180.);
+    let end = start + sweep;
+    format!(
+        "M {} A 65,65,0,{big},0,{} L {} A 38,38,0,{big},1,{} Z",
+        point(start, 65.),
+        point(end, 65.),
+        point(end, 38.),
+        point(start, 38.)
+    )
+}
 fn charts(items: &[Value], label: &str, maximum: u64) -> Markup {
     let sum = |key: &str| items.iter().map(|v| number(v, key)).sum::<u64>();
     let mut langs = Vec::<(&str, u64)>::new();
@@ -82,8 +97,15 @@ fn charts(items: &[Value], label: &str, maximum: u64) -> Markup {
     ];
     langs.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
     langs.truncate(8);
-    let total = langs.iter().map(|(_, n)| *n).sum();
+    let total: u64 = langs.iter().map(|(_, n)| *n).sum();
+    let gap = if langs.len() > 1 { 2. } else { 0. };
+    let sweep = 360. - gap * langs.len() as f64;
     let mut offset = 0.;
+    let shown = items.len().min(10);
+    let interval = 240. / shown.max(1) as f64;
+    let step = 10f64.powf((maximum.max(1) as f64).log10().floor() - 1.);
+    let ceiling = ((maximum as f64 / step).ceil() * step).max(1.);
+
     html! {div class="mb-10 space-y-4"{
         div class="grid grid-cols-2 md:grid-cols-4 gap-4"{
             @for (k,value,symbol,bg,fg) in kpis{
@@ -104,9 +126,9 @@ fn charts(items: &[Value], label: &str, maximum: u64) -> Markup {
                 @else{div class="flex items-center gap-4"{
                     svg width="140" height="140" viewBox="0 0 140 140" role="img" aria-label="语言分布"{
                         @for (name,n) in &langs{
-                            @let length=percent(*n,total);
-                            circle cx="70" cy="70" r="49" fill="none" stroke=(color(name)) stroke-width="25" transform="rotate(-90 70 70)" pathLength="100" stroke-dasharray=(format!("{} 100",(length-0.4).max(0.))) stroke-dashoffset=(-offset){title{(name)" "(n)}}
-                            @let _= {offset+=length;};
+                            @let length=(sweep*(*n as f64)/total.max(1) as f64).min(359.9999);
+                            path d=(sector(offset,length)) fill=(color(name)) stroke="none"{title{(name)" "(n)}}
+                            @let _= {offset+=length+gap;};
                         }
                     }
                     div class="flex-1 space-y-1.5 min-w-0"{@for (lang,n) in langs{div class="flex items-center gap-2 text-xs"{
@@ -116,14 +138,20 @@ fn charts(items: &[Value], label: &str, maximum: u64) -> Markup {
             }
             div class="lg:col-span-3 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm"{
                 div class="flex items-center justify-between mb-4"{h3 class="text-sm font-bold text-gray-900"{"Top 10 Stars 排行"}span class="text-[10px] text-gray-400 font-mono"{(label)}}
-                div class="flex flex-col justify-around h-[240px]"{
-                    @for item in items.iter().take(10){
+                div style="width:100%;height:240px;overflow:hidden"{
+                    svg width="100%" height="240" role="img" aria-label="Stars 排行"{
+                    @for (i,item) in items.iter().take(10).rev().enumerate(){
                         @let stars=number(item,"stars");
-                        div class="flex gap-3 items-center text-xs text-gray-500 hover:bg-gray-50" title=(format!("{} · {} ★",field(item,"full_name"),digits(stars))){
-                            span class="w-24 truncate text-right"{(field(item,"full_name").split('/').next_back().unwrap_or_default())}
-                            div class="flex-1"{div style=(format!("background:{};width:{}%;height:14px;border-radius:0 4px 4px 0",color(field(item,"language")),percent(stars,maximum))){}}
-                        }
-                    }
+                        @let y=(i as f64+0.5)*interval;
+                        @let frac=stars as f64/ceiling;
+                        @let name=field(item,"full_name").split('/').next_back().unwrap_or_default();
+                        g{
+                        title{(name)" · "(digits(stars))" ★"}
+                        text fill="#6b7280" font-size="11" text-anchor="end" x="102" y=(y){tspan x="102" dy="0.355em"{(name)}}
+                        svg x="110" width="100%" height="240" style="overflow:hidden"{
+                        rect x="-4" y=(y-0.4*interval) height=(interval*0.8) rx="4" fill=(color(field(item,"language"))) style=(format!("width:calc({}% - {}px + 4px)",100.*frac,122.*frac)){}
+                        }}
+                    }}
                 }
             }
         }
@@ -167,31 +195,51 @@ fn card(item: &Value, max: u64) -> Markup {
         ),
     };
     let top = rank <= 3;
+    let glow = match rank {
+        1 => "shadow-[0_8px_30px_-8px_rgba(251,191,36,0.25)]",
+        2 => "shadow-[0_8px_24px_-10px_rgba(148,163,184,0.2)]",
+        _ => "shadow-[0_8px_24px_-10px_rgba(251,146,60,0.2)]",
+    };
+    let desc = if field(item, "description").is_empty() {
+        "No description"
+    } else {
+        field(item, "description")
+    };
+    let lang = field(item, "language");
+    let lang_style = format!("background:{}", color(lang));
+    let progress = format!("width:{}%", percent(stars, max).max(2.));
+
     let count = html! {div class="flex items-center gap-1 text-xs text-amber-500 font-bold tabular-nums"{(icon("star","w-3 h-3 fill-amber-400 text-amber-400"))(compact(stars))}};
     let growth = html! {@if item["period"]=="growth"&&gain>0{span class="flex items-center gap-1 text-xs font-bold text-emerald-600 bg-emerald-50 border border-emerald-100 px-2 py-1 rounded-lg"{(icon("trending-up","w-3 h-3"))"+"(compact(gain))}}};
     html! {div data-card[top]{
-        a href=(link) target="_blank" rel="noopener noreferrer" class="group block h-full"{
-            article class=(if top{format!("relative overflow-hidden rounded-2xl border border-{tone}-200 bg-gradient-to-br from-{tone}-50/80 via-white to-white p-6 h-full flex flex-col")}else{"relative overflow-hidden rounded-xl border border-gray-100 bg-white hover:border-gray-200 hover:shadow-sm transition-all duration-200 p-4".into()}){
+        a href=(link) aria-label=(name) target="_blank" rel="noopener noreferrer" class="group block h-full"{
+            article class=(if top{format!("relative overflow-hidden rounded-2xl border border-{tone}-200 {glow} bg-gradient-to-br from-{tone}-50/80 via-white to-white p-6 h-full flex flex-col")}else{"relative overflow-hidden rounded-xl border border-gray-100 bg-white hover:border-gray-200 hover:shadow-sm transition-all duration-200 p-4".into()}){
                 @if top{
                     div class="flex items-start justify-between mb-4"{div class="flex items-center gap-3"{
                         div class="flex flex-col items-center"{(icon(symbol,&format!("w-6 h-6 {fg} mb-1")))span class=(format!("text-3xl font-black tabular-nums {fg}")){(format!("{rank:02}"))}}
                         div class="h-12 w-px bg-gray-200"{}
-                        @if !avatar.is_empty(){img class="w-9 h-9 rounded-full border border-gray-100" src=(avatar) alt=(name);}
-                        div class="text-[10px] text-gray-400"{(label) br;(name.split('/').next().unwrap_or_default())}
+                        div class="flex items-center gap-2"{@if !avatar.is_empty(){img class="w-9 h-9 rounded-full border border-gray-100" src=(avatar) alt=(name);}
+                        div{div class="text-[10px] text-gray-400 font-mono"{(label)}div class="text-[10px] text-gray-400"{(name.split('/').next().unwrap_or_default())}}}
                     }(growth)}
-                    h3 class=(format!("text-lg font-black text-gray-900 mb-2 leading-snug transition-colors group-hover:text-{tone}-600")){(name)}
-                    p class="text-sm text-gray-500 leading-relaxed line-clamp-3 flex-1 mb-4"{(field(item,"description"))}
-                    div class="flex items-center gap-3 text-xs text-gray-400"{(count)(icon("git-fork","w-3 h-3"))(compact(number(item,"forks")))(field(item,"language"))(icon("external-link","ml-auto w-3 h-3"))}
+                    h3 class=(format!("text-lg font-black text-gray-900 mb-2 leading-snug transition-colors group-hover:text-{tone}-600")){(name.split('/').nth(1).unwrap_or(name))}
+                    p class="text-sm text-gray-500 leading-relaxed mb-4 flex-1 line-clamp-2"{(desc)}
+                    div class="mb-3"{
+                        div class="flex items-center justify-between text-[10px] text-gray-400 font-mono mb-1.5"{span{"STARS"}span class="text-amber-500 font-bold"{(compact(stars))}}
+                        div class="h-1.5 bg-gray-100 rounded-full overflow-hidden"{div class=(format!("h-full bg-gradient-to-r {bar} rounded-full transition-all duration-1000")) style=(progress){}}}
+                    div class="flex items-center gap-3 text-xs text-gray-400 pt-3 border-t border-gray-100"{
+                        @if !lang.is_empty(){span class="flex items-center gap-1.5"{span class="w-2.5 h-2.5 rounded-full" style=(lang_style){}(lang)}}
+                        span class="flex items-center gap-1"{(icon("git-fork","w-3 h-3"))(compact(number(item,"forks")))}
+                        span class="ml-auto flex items-center gap-1 text-gray-300 group-hover:text-blue-400 transition-colors"{(icon("external-link","w-3 h-3"))}}
                 }@else{
                     div class="flex items-center gap-4"{
                         div class="flex-shrink-0 w-10 text-center text-xl font-black text-gray-300 tabular-nums group-hover:text-gray-500 transition-colors"{(format!("{rank:02}"))}
                         @if !avatar.is_empty(){img class="w-8 h-8 rounded-full border border-gray-100 flex-shrink-0" src=(avatar) alt=(name);}
-                        div class="flex-1 min-w-0"{h3 class="text-sm font-bold text-gray-900 truncate group-hover:text-blue-600 transition-colors"{(name)}p class="text-xs text-gray-400 leading-relaxed line-clamp-2 mt-0.5"{(field(item,"description"))}}
-                        (growth)(count)
+                        div class="flex-1 min-w-0"{h3 class="text-sm font-bold text-gray-900 truncate group-hover:text-blue-600 transition-colors"{(name)}p class="text-xs text-gray-400 leading-relaxed line-clamp-2 mt-0.5"{(desc)}}
+                        div class="flex items-center gap-3 flex-shrink-0"{(growth)(count)@if !lang.is_empty(){span class="hidden md:block w-2 h-2 rounded-full flex-shrink-0" style=(lang_style) title=(lang){}}}
                     }
-                    div class="flex flex-wrap gap-1 mt-2 ml-14"{@for tag in rows(&item["topics"]).iter().take(5){span class="text-[9px] font-medium px-1.5 py-0.5 rounded bg-gray-50 text-gray-400 border border-gray-100"{(tag.as_str().unwrap_or_default())}}}
+                    @if !rows(&item["topics"]).is_empty(){div class="flex flex-wrap gap-1 mt-2 ml-14"{@for tag in rows(&item["topics"]).iter().take(4){span class="text-[9px] font-medium px-1.5 py-0.5 rounded bg-gray-50 text-gray-400 border border-gray-100"{(tag.as_str().unwrap_or_default())}}}
                 }
-                div class="mt-3 h-0.5 bg-gray-100 rounded-full overflow-hidden"{div class=(format!("h-full bg-gradient-to-r {bar} rounded-full transition-all duration-1000")) style=(format!("width:{}%",percent(stars,max).max(2.))){}}
+                div class="mt-3 h-0.5 bg-gray-100 rounded-full overflow-hidden"{div class=(format!("h-full bg-gradient-to-r {bar} rounded-full transition-all duration-1000")) style=(progress){}}}
             }
         }
     }}
@@ -226,7 +274,7 @@ pub(super) fn render(items: &[Value], period: &str) -> Result<Markup> {
         @for (key,classes) in [("top","grid grid-cols-1 md:grid-cols-3 gap-4"),("others","space-y-2")]{
             @let group=rows(&rank[key]);
             @if !group.is_empty(){
-                div class="mb-6"{
+                div class=(if key=="top"{"mb-6"}else{""}){
                     div class="flex items-center gap-2 mb-4"{
                         div class=(if key=="top"{"w-1 h-4 bg-amber-400 rounded-full"}else{"w-1 h-4 bg-blue-500 rounded-full"}){}
                         h2 class="text-xs font-black tracking-widest uppercase text-gray-500"{

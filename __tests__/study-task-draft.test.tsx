@@ -28,3 +28,17 @@ it('keeps unfinished fields with their task until explicitly cancelled', () => {
   expect(editor().getByLabelText('笔记（选填）')).toHaveValue('')
   expect(editor().getByLabelText('日期')).toHaveValue(today)
 })
+
+it('opens tomorrow’s tasks against their scheduled date and keeps them separate from today', () => {
+  const today = '2026-11-23'
+  render(<StudyWorkspace owner={7} bank={[]} start="plan" today={today} initialPlan={{ snapshot: defaultPlan(today), revision: 0 }}
+    initialRecords={[]} loadFailed={false} />)
+  const task = screen.getAllByRole('button', { name: /^提前完成 / })[0]
+  fireEvent.click(task)
+  const editor = within(screen.getByRole('form', { name: '提前完成明日任务' }))
+  expect(editor.getByLabelText('日期')).toHaveValue('2026-11-24')
+  expect(editor.getByLabelText('日期')).toHaveAttribute('readonly')
+  expect(editor.getByRole('link', { name: '打开题目' })).toHaveAttribute('href', expect.stringContaining('leetcode.cn'))
+  fireEvent.click(editor.getByRole('button', { name: '取消' }))
+  expect(task).toHaveAttribute('aria-expanded', 'false')
+})

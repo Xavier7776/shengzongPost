@@ -9,6 +9,9 @@ members=["browser"]
 resolver="3"
 
 [dependencies]
+dotenvy="0.15"
+percent-encoding="2"
+zeroize="1"
 mindstack={path="../rust",features=["server","web","panels","planner"]}
 axum={version="0.8",features=["multipart"]}
 image={version="0.25",default-features=false,features=["jpeg","png","webp","gif"]}
@@ -27,6 +30,7 @@ sqlx={version="0.8.6",default-features=false,features=["runtime-tokio","tls-rust
 sha2="0.10"
 hmac="0.12"
 ammonia="4"
+ab_glyph="0.2"
 reqwest={version="0.12",default-features=false,features=["rustls-tls"]}
 pulldown-cmark={version="0.13",default-features=false,features=["html"]}
 
