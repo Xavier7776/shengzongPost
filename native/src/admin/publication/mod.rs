@@ -2,6 +2,7 @@ use super::*;
 use chrono::Utc;
 use hmac::{Hmac, Mac};
 use sha2::{Digest, Sha256};
+pub(crate) mod audit;
 mod quality;
 mod text;
 use quality::validate;
@@ -15,6 +16,32 @@ fn topic(e: &Value) -> Option<&'static str> {
         _ => return None,
     })
 }
+pub(crate) fn preflight(e: &Value, today: &str) -> Value {
+    let (mut errors, count) = quality::inspect(e);
+    if e["date"] != today {
+        errors.push(format!(
+            "edition date must be today in Asia/Shanghai ({today})"
+        ))
+    }
+    if !errors.is_empty() {
+        return json!({"ok":false,"errors":errors,"charCount":count});
+    }
+    json!({"ok":true,"scope":"offline_validation_only","date":today,"version":e["version"],"slug":slug(e),"fingerprint":fingerprint(e),"charCount":count,"canonicalBytes":e.to_string().len(),"textBytes":body(e).len()})
+}
+#[test]
+fn offline_publication_errors() {
+    let mut e = example();
+    assert_eq!(preflight(&e, field(&e, "date"))["ok"], true);
+    let mut expected = Vec::new();
+    for (i, b) in e["blocks"].as_array_mut().unwrap().iter_mut().enumerate() {
+        if b["type"] == "quiz" {
+            b["question"] = json!("问".repeat(19));
+            expected.push(format!("block {i}: quiz"));
+        }
+    }
+    assert!(expected.len() >= 2);
+    assert_eq!(preflight(&e, field(&e, "date"))["errors"], json!(expected));
+}
 fn fingerprint(e: &Value) -> String {
     format!("{:x}", Sha256::digest(e.to_string()))
 }
@@ -22,10 +49,17 @@ fn slug(e: &Value) -> String {
     format!("daily-learn-{}", field(e, "date"))
 }
 pub(crate) async fn article(db: &PgPool, key: &str) -> Result<Option<maud::Markup>> {
-    let doc:Option<Value>=sqlx::query_scalar("SELECT l.document FROM learn_editions l JOIN posts p ON l.post_id=p.id WHERE p.published AND p.slug=$1 AND l.status='published'").bind(key).fetch_optional(db).await?;
-    Ok(doc
-        .filter(|v| validate(v).is_some() && slug(v) == key)
-        .map(|e| text::reader(&e, key)))
+    let row=sqlx::query_scalar::<_,Value>("SELECT jsonb_build_object('doc',l.document,'body',p.content,'title',p.title,'date',l.edition_date,'topic',l.topic) FROM learn_editions l JOIN posts p ON l.post_id=p.id WHERE p.published AND p.slug=$1 AND l.status='published'").bind(key).fetch_optional(db).await?;
+    Ok(row.and_then(|r| {
+        let v = &r["doc"];
+        ((validate(v).is_some() || audit::historical(v))
+            && slug(v) == key
+            && r["body"] == body(v)
+            && r["title"] == v["title"]
+            && r["topic"] == v["topic"]
+            && r["date"] == v["date"])
+            .then(|| text::reader(v, key))
+    }))
 }
 pub(super) async fn read(
     Extension(auth): Extension<Auth>,

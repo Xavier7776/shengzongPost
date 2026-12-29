@@ -61,7 +61,7 @@ describe('StudyPilot web plan', () => {
     const schedule = planSchedule(plan, day, '2026-11-29', day, [])
     const todayIds = schedule.get(day)!.tasks.map(task => task.id)
     const tomorrowIds = schedule.get('2026-11-21')!.tasks.map(task => task.id)
-    expect(tomorrowIds).toEqual(['java-1-lab', 'hw-1', 'lc-3', 'project-1'])
+    expect(tomorrowIds).toEqual(['java-2-read', 'hw-1', 'lc-3', 'project-1'])
     expect(tomorrowIds.some(id => todayIds.includes(id))).toBe(false)
     const nextWeek = planSchedule(plan, '2026-11-23', '2026-11-29', day, [])
     expect(nextWeek.get('2026-11-23')!.tasks).toEqual(schedule.get('2026-11-23')!.tasks)

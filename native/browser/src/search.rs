@@ -92,6 +92,8 @@ async fn load(path: &str, seq: u64) -> Result<(), JsValue> {
     let old = find("#matches").ok_or(JsValue::NULL)?;
     let new = page.get_element_by_id("matches").ok_or(JsValue::NULL)?;
     old.replace_with_with_node_1(&new)?;
+    show("#pointer-glow", false);
+    footer::reset_visibility()?;
     Ok(())
 }
 fn navigate(kind: Option<&str>, sort: Option<&str>, page: &str, replace: bool) {
@@ -167,6 +169,7 @@ pub fn action(action: &str, b: &Element) {
         _ => {
             if let Some(i) = input("#q") {
                 i.set_value(&b.text_content().unwrap_or_default());
+                let _ = i.focus();
                 navigate(None, None, "1", false);
             }
         }

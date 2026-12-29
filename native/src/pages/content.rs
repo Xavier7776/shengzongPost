@@ -3,7 +3,7 @@ use pulldown_cmark::{Options, Parser, html::push_html};
 
 // The rich text editor stores HTML. Older articles, projects and skills
 // contain Markdown. Both paths go through the same allowlist after parsing.
-pub(super) fn render(text: &str, markdown: bool) -> Markup {
+pub(crate) fn render(text: &str, markdown: bool) -> Markup {
     let mut html = String::new();
     let body = if markdown || !text.trim_start().starts_with('<') {
         push_html(
@@ -17,17 +17,38 @@ pub(super) fn render(text: &str, markdown: bool) -> Markup {
     } else {
         text
     };
-    PreEscaped(
-        ammonia::Builder::default()
-            .add_generic_attributes(["class"])
-            .add_tags(["mark", "u", "strike"])
-            .add_tag_attributes("td", ["colspan", "rowspan"])
-            .add_tag_attributes("th", ["colspan", "rowspan"])
-            .add_tag_attributes("ol", ["start"])
-            .add_tag_attributes("img", ["loading", "decoding"])
-            .clean(body)
-            .to_string(),
-    )
+    PreEscaped(clean(body))
+}
+pub(crate) fn clean(body: &str) -> String {
+    ammonia::Builder::default()
+        .add_generic_attributes(["class"])
+        .add_tags(["mark", "u", "strike", "iframe"])
+        .add_tag_attributes("iframe", ["src", "allowfullscreen", "title"])
+        .add_tag_attributes("div", ["data-video-embed", "data-src", "data-provider"])
+        .attribute_filter(|tag, attr, value| {
+            if tag == "iframe" && attr == "src" {
+                mindstack::video::embed(value).map(std::borrow::Cow::Owned)
+            } else {
+                Some(std::borrow::Cow::Borrowed(value))
+            }
+        })
+        .add_tag_attributes("td", ["colspan", "rowspan"])
+        .add_tag_attributes("th", ["colspan", "rowspan"])
+        .add_tag_attributes("ol", ["start"])
+        .add_tag_attributes("img", ["loading", "decoding"])
+        .clean(body)
+        .to_string()
+}
+#[test]
+fn video_policy() {
+    let v = clean(
+        r#"<iframe src="https://youtu.be/AbcdEFg_012" srcdoc="bad" onload="bad"></iframe><iframe src="https://bad.example/"></iframe>"#,
+    );
+    assert!(v.contains("https://www.youtube.com/embed/AbcdEFg_012") && !v.contains("bad"));
+    assert!(
+        clean(r#"<iframe src="https://www.bilibili.com/video/BV1234567890/"></iframe>"#)
+            .contains("player.bilibili.com/player.html?bvid=BV1234567890")
+    );
 }
 
 fn size(bytes: u64) -> String {

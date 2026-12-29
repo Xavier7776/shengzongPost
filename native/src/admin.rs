@@ -10,7 +10,7 @@ mod catalog;
 pub(crate) mod media;
 mod moderate;
 pub(crate) mod publication;
-mod views;
+pub(crate) mod views;
 
 pub fn routes() -> Router<PgPool> {
     Router::new()
@@ -28,7 +28,12 @@ pub fn routes() -> Router<PgPool> {
         .route("/admin/post-images", get(catalog::manage))
         .route("/admin/analytics", get(catalog::analytics))
         .route("/api/analytics/stats", get(catalog::analytics))
-        .route("/api/posts/image", get(catalog::read).post(media::upload))
+        .route(
+            "/api/posts/image",
+            get(catalog::read)
+                .post(media::upload)
+                .delete(catalog::write),
+        )
         .route("/api/upload-md", post(media::upload))
         .route("/api/user/avatar", post(media::upload))
         .route("/api/user/upload", post(media::upload))
@@ -47,7 +52,10 @@ pub fn routes() -> Router<PgPool> {
             "/api/projects/{id}",
             patch(catalog::write).delete(catalog::write),
         )
-        .route("/api/gallery/{id}", patch(catalog::write))
+        .route(
+            "/api/gallery/{id}",
+            patch(catalog::write).delete(catalog::write),
+        )
         .route(
             "/api/admin/shop/frames",
             get(catalog::read).post(catalog::write),
@@ -87,6 +95,7 @@ pub fn routes() -> Router<PgPool> {
             get(moderate::detail).patch(moderate::decision),
         )
         .route("/api/admin/preview", post(preview))
+        .route("/api/edit-requests/preview", post(submission_preview))
 }
 fn bad() -> Failure {
     Failure(StatusCode::BAD_REQUEST, "请检查提交内容")
@@ -174,11 +183,20 @@ async fn read(
     Ok(Json(data::post(&public, &slug).await?))
 }
 fn clean(s: &str) -> String {
-    ammonia::Builder::default()
-        .add_generic_attributes(["class"])
-        .add_tag_attributes("img", ["loading", "decoding"])
-        .clean(s)
-        .to_string()
+    pages::content::clean(s)
+}
+async fn submission_preview(
+    Extension(auth): Extension<Auth>,
+    h: HeaderMap,
+    raw: Body,
+) -> Result<Json<Value>> {
+    let c = auth.config()?;
+    c.guard(&h)?;
+    c.actor(&h).await?;
+    let b = workspace::body(raw, 1024 * 1024).await?;
+    Ok(Json(
+        json!({"html":pages::content::render(field(&b,"content"),false).into_string()}),
+    ))
 }
 async fn preview(Extension(auth): Extension<Auth>, h: HeaderMap, raw: Body) -> Result<Json<Value>> {
     gate(&auth, &h, true).await?;

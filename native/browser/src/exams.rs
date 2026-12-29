@@ -45,6 +45,26 @@ thread_local! {static CURRENT:RefCell<Option<Exam>>=const{RefCell::new(None)};}
 fn field<'a>(v: &'a Value, k: &str) -> &'a str {
     v[k].as_str().unwrap_or_default()
 }
+fn glyph(name: &str, size: u8, fill: bool) -> Markup {
+    let paths = match name {
+        "type" => {
+            r#"<polyline points="4 7 4 4 20 4 20 7"/><line x1="9" x2="15" y1="20" y2="20"/><line x1="12" x2="12" y1="4" y2="20"/>"#
+        }
+        "bookmark" => r#"<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>"#,
+        "list-checks" => {
+            r#"<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>"#
+        }
+        "rotate-ccw" => {
+            r#"<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>"#
+        }
+        "check" => r#"<path d="M20 6 9 17l-5-5"/>"#,
+        "x" => r#"<path d="M18 6 6 18"/><path d="m6 6 12 12"/>"#,
+        "arrow-left" => r#"<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>"#,
+        "arrow-right" => r#"<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>"#,
+        _ => "",
+    };
+    html! {svg xmlns="http://www.w3.org/2000/svg" width=(size) height=(size) viewBox="0 0 24 24" fill=(if fill{"currentColor"}else{"none"}) stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"{(maud::PreEscaped(paths))}}
+}
 fn options(q: &Value, choice: &str, small: bool) -> Markup {
     let answered = !choice.is_empty();
     html! {@for (i,k) in LETTERS.into_iter().enumerate(){
@@ -55,7 +75,7 @@ fn options(q: &Value, choice: &str, small: bool) -> Markup {
     class=(if small{"ms-choice"}else if right{"right"}else if wrong{"wrong"}else{""})
     data-status=(if right{"correct"}else if wrong{"miss"}else{""}){
     b{(k)}span{(text)}
-    @if right||wrong{i aria-label=(if right{"正确答案"}else{"选错了"}){(if right{"✓"}else{"×"})}}
+    @if !small&&(right||wrong){(glyph(if right{"check"}else{"x"},24,false))}@else if right||wrong{i aria-label=(if right{"正确答案"}else{"选错了"}){(if right{"✓"}else{"×"})}}
     }
     }}
 }
@@ -125,15 +145,44 @@ impl Exam {
             let _ = storage.set_item(&self.key(), &serde_json::to_string(&self.round).unwrap());
         }
         self.render();
-        let selector = match cmd {
-            "large" => "[data-exam=large]",
-            "mark" => "[data-exam=mark]",
-            k if LETTERS.contains(&k) => "#exam [role=status]",
-            _ => "#exam h2[tabindex],#exam .ms-result",
-        };
-        if let Some(e) = find(selector).and_then(|e| e.dyn_into::<web_sys::HtmlElement>().ok()) {
-            let _ = e.focus();
+        if matches!(cmd, "large" | "mark") {
+            return;
         }
+        let answer = LETTERS.contains(&cmd);
+        if matches!(self.key.as_str(), "builder" | "training") {
+            if !answer
+                && let Some(e) =
+                    find("#exam .ms-result").and_then(|e| e.dyn_into::<web_sys::HtmlElement>().ok())
+            {
+                let _ = e.focus();
+            }
+            return;
+        }
+        let focus = Closure::once_into_js(move || {
+            use web_sys::{
+                FocusOptions, ScrollBehavior, ScrollIntoViewOptions, ScrollLogicalPosition,
+            };
+            let selector = if answer {
+                "#exam [role=status]"
+            } else {
+                "#exam h2[tabindex]"
+            };
+            if let Some(e) = find(selector).and_then(|e| e.dyn_into::<web_sys::HtmlElement>().ok())
+            {
+                let opts = FocusOptions::new();
+                opts.set_prevent_scroll(true);
+                let _ = e.focus_with_options(&opts);
+                let scroll = ScrollIntoViewOptions::new();
+                scroll.set_block(if answer {
+                    ScrollLogicalPosition::Nearest
+                } else {
+                    ScrollLogicalPosition::Start
+                });
+                scroll.set_behavior(ScrollBehavior::Instant);
+                e.scroll_into_view_with_scroll_into_view_options(&scroll);
+            }
+        });
+        let _ = win().request_animation_frame(focus.unchecked_ref());
     }
     fn view(&self) -> Markup {
         let r = &self.round;
@@ -172,8 +221,8 @@ impl Exam {
         html! {
         section.quiz aria-label="答题区" data-large=(self.large){
         div.bar{div.index{span{(format!("{:02}",pos+1))}" / "(n)b{"单选题"}}
-        div.toggles{button data-exam="large" aria-label="大字号" aria-pressed=(self.large){"Tᴛ"}
-        button data-exam="mark" aria-pressed=(marked){(if marked{"⚑ 已标记"}else{"⚐ 标记"})}}}
+        div.toggles{button data-exam="large" aria-label="大字号" aria-pressed=(self.large){(glyph("type",18,false))}
+        button data-exam="mark" aria-pressed=(marked){(glyph("bookmark",17,marked))(if marked{"已标记"}else{"标记"})}}}
         div.topic{(field(q,"domain"))}h2 tabindex="-1"{(field(q,"stem"))}
         div.answers role="group" aria-label="选择答案，选中后立即判题"{(options(q,choice,false))}
         @if answered{
@@ -182,33 +231,79 @@ impl Exam {
         p{b{"解析　"}(field(q,"why"))}}
         div.actions{
         @if done==n{strong{"本轮答对 "(score)" / "(n)" 题"}
-        @if wrong>0{button.primary data-exam="wrong"{"重练 "(wrong)" 道错题 →"}}
-        button.back data-exam="restart"{"↺ 重做整组"}
-        }@else{button.primary data-exam="unanswered"{"下一道未答题 →"}}
+        @if wrong>0{button.primary data-exam="wrong"{"重练 "(wrong)" 道错题 "(glyph("arrow-right",17,false))}}
+        button.back data-exam="restart"{(glyph("rotate-ccw",16,false))"重做整组"}
+        }@else{button.primary data-exam="unanswered"{"下一道未答题 "(glyph("arrow-right",18,false))}}
         }
         }@else{p.hint{"选中即判题，可查看解析。"}}
-        div.turn{button data-exam="prev" disabled[pos==0]{"← 上一题"}a href="#sheet"{"答题卡"}button data-exam="next" disabled[pos+1==n]{"下一题 →"}}
+        div.turn{button data-exam="prev" disabled[pos==0]{(glyph("arrow-left",16,false))"上一题"}a href="#sheet"{(glyph("list-checks",17,false))"答题卡"}button data-exam="next" disabled[pos+1==n]{"下一题"(glyph("arrow-right",16,false))}}
         }
         section.map id="sheet" aria-label="答题卡" tabindex="-1"{
-        div.summary{div.ring role="progressbar" aria-label="本轮进度" aria-valuenow=(done) aria-valuemin="0" aria-valuemax=(n) style=(format!("background:conic-gradient(#087a64 {}, #d66042 0 {}, #e5edea 0)",pct(score),pct(done))){b{(pct(done))}}
+        div.summary{div.exam-ring role="progressbar" aria-label="本轮进度" aria-valuenow=(done) aria-valuemin="0" aria-valuemax=(n) style=(format!("background:conic-gradient(#087a64 {}, #d66042 0 {}, #e5edea 0)",pct(score),pct(done))){b{(pct(done))}}
         div{h2{"答题卡"}p{"已答 "(done)" / "(n)}}}
         div.tally{span{"答对 " b{(score)}}span{"答错 " b{(wrong)}}span{"未答 " b{(n-done)}}}
         div.numbers{@for (j,idx) in r.ids.iter().enumerate(){
         @let state=match r.answers.get(idx){None=>("","未答",""),Some(a) if self.questions[*idx]["answer"]==*a=>("right","答对","✓"),_=>("wrong","答错","×")};
         @let mark=r.marks.contains(idx);
         button data-exam=(j) aria-current=[(j==pos).then_some("step")] aria-label=(format!("第{}题，{}{}",j+1,state.1,if mark{"，已标记"}else{""})) class=(state.0){
-        @if mark{i aria-hidden="true"{}}(j+1) (state.2)
+        @if mark{i aria-hidden="true"{}}(j+1) @if !state.2.is_empty(){(glyph(if state.0=="right"{"check"}else{"x"},12,false))}
         }
         }}
-        @if !r.marks.is_empty(){button.review data-exam="review"{"查看标记题 · "(r.marks.len())" →"}}
+        @if !r.marks.is_empty(){button.review data-exam="review"{(glyph("bookmark",15,true))"查看标记题 · "(r.marks.len())(glyph("arrow-right",15,false))}}
         }
         }
     }
     fn render(&self) {
         if let Some(host) = find("#exam") {
-            host.set_inner_html(&self.view().into_string())
+            let markup = self.view().into_string();
+            if let Ok(next) = doc().create_element("div") {
+                next.set_inner_html(&markup);
+                if sync_children(&host, &next).is_ok() {
+                    return;
+                }
+            }
+            host.set_inner_html(&markup)
         }
     }
+}
+// Retain existing controls so the browser can animate state changes and keep keyboard focus.
+fn sync_children(parent: &Element, next: &Element) -> Result<(), JsValue> {
+    let nodes = parent.child_nodes();
+    let mut index = 0;
+    while let Some(new) = next.first_child() {
+        next.remove_child(&new)?;
+        if let Some(old) = nodes.item(index) {
+            if !old.is_equal_node(Some(&new)) {
+                if let (Some(a), Some(b)) = (old.dyn_ref::<Element>(), new.dyn_ref::<Element>())
+                    && a.tag_name() == b.tag_name()
+                    && a.get_attribute("data-exam") == b.get_attribute("data-exam")
+                {
+                    for name in a.get_attribute_names().iter().filter_map(|n| n.as_string()) {
+                        if !b.has_attribute(&name) {
+                            a.remove_attribute(&name)?;
+                        }
+                    }
+                    for name in b.get_attribute_names().iter().filter_map(|n| n.as_string()) {
+                        if let Some(value) = b.get_attribute(&name)
+                            && a.get_attribute(&name).as_ref() != Some(&value)
+                        {
+                            a.set_attribute(&name, &value)?;
+                        }
+                    }
+                    sync_children(a, b)?;
+                } else {
+                    parent.replace_child(&new, &old)?;
+                }
+            }
+        } else {
+            parent.append_child(&new)?;
+        }
+        index += 1;
+    }
+    while let Some(old) = nodes.item(index) {
+        parent.remove_child(&old)?;
+    }
+    Ok(())
 }
 fn start(key: &str, questions: Vec<Value>, title: String) {
     if questions.is_empty() {

@@ -11,7 +11,7 @@ mod forms;
 
 pub(crate) static COURSE: LazyLock<Value> =
     LazyLock::new(|| serde_json::from_str(include_str!("../assets/curriculum.json")).unwrap());
-const TRACKS: [(&str, &str); 6] = [
+pub(crate) const TRACKS: [(&str, &str); 6] = [
     ("algorithm", "算法题"),
     ("backend", "Java 后端"),
     ("ai", "AI 系统工程"),
@@ -19,12 +19,12 @@ const TRACKS: [(&str, &str); 6] = [
     ("hardware", "嵌入式与硬件"),
     ("other", "其他"),
 ];
-const OUTCOMES: [(&str, &str); 3] = [
+pub(crate) const OUTCOMES: [(&str, &str); 3] = [
     ("independent", "独立完成"),
     ("hinted", "提示后完成"),
     ("again", "还需再练"),
 ];
-fn label(options: &[(&str, &'static str)], key: &str) -> &'static str {
+pub(crate) fn label(options: &[(&str, &'static str)], key: &str) -> &'static str {
     options
         .iter()
         .find(|(k, _)| *k == key)
@@ -62,12 +62,34 @@ fn project(
     let mut day = schedule[0][1].clone();
     let (short, weekday) = day_label(today);
     let stage = day["stage"].as_u64().unwrap_or(0);
-    let upcoming:Vec<_>=rows(&schedule).iter().enumerate().skip(1).map(|(i,next)|{
-        let d=&next[1];
-        let (label,weekday)=day_label(today+Span::days(i as i64));
-        json!({"date":next[0],"label":label,"weekday":weekday,"started":d["stage"].as_u64().unwrap_or(0)>0,"paused":d["paused"],"rest":d["sundayRest"]==true||d["budget"]==0,"tasks":d["tasks"]})
-    }).collect();
-    for task in day["tasks"].as_array_mut().ok_or_else(missing)? {
+    let mut upcoming: Vec<_> = rows(&schedule)
+        .iter()
+        .enumerate()
+        .skip(1)
+        .map(|(i, next)| {
+            let d = &next[1];
+            let (label, weekday) = day_label(today + Span::days(i as i64));
+            let done: Vec<_> = rows(&d["completed"])
+                .iter()
+                .filter_map(Value::as_u64)
+                .map(|i| &records[i as usize]["title"])
+                .collect();
+            json!({
+                "date":next[0],"label":label,"weekday":weekday,
+                "started":d["stage"].as_u64().unwrap_or(0)>0,"paused":d["paused"],
+                "rest":d["sundayRest"]==true||d["budget"]==0,"tasks":d["tasks"],"done":done
+            })
+        })
+        .collect();
+    let tomorrow = upcoming.first_mut().ok_or_else(missing)?["tasks"]
+        .as_array_mut()
+        .ok_or_else(missing)?;
+    for task in day["tasks"]
+        .as_array_mut()
+        .ok_or_else(missing)?
+        .iter_mut()
+        .chain(tomorrow)
+    {
         task["subject"] = label(&TRACKS, field(task, "track")).into();
         if let Some(unit) = rows(&COURSE["catalog"])
             .iter()
@@ -121,28 +143,29 @@ fn day_icon(day: &Value, key: &str) -> Markup {
 fn tasks(owner: i32, day: &Value, saved: &Value, records: &Value) -> Result<Markup> {
     let date = field(day, "date");
     let content = view("ui.day", day.clone(), |key| day_icon(day, key))?;
-    let state = json!({"owner":owner,"date":date,"saved":saved,"tasks":day["tasks"],"paused":day["paused"],"completed":day["completed"]});
+    let state = json!({"owner":owner,"date":date,"saved":saved,"tasks":day["tasks"],"tomorrow":day["upcoming"][0],"paused":day["paused"],"completed":day["completed"]});
     Ok(html! {
         p id="study-status" role="status" class="sr-only"{}
         (content)
-        details class="rounded-xl border border-slate-200 bg-white p-4 mt-4" id="study-ai"{
-        summary class="cursor-pointer font-semibold"{"AI 计划助手"}
-        label class="block mt-3"{"选择日期 " input type="date" id="proposal-date" value=(date);}
-        textarea id="proposal-question" placeholder="提问或调整接下来一周的安排" rows="2" maxlength="800" class="mt-3 w-full rounded-lg border p-3"{}
-        button data-action="proposal" class=(forms::button(false)){"生成建议"}
-        p id="proposal-info" class="text-sm whitespace-pre-wrap mt-3" aria-live="polite"{}
-        button data-action="accept-plan" hidden class=(forms::button(false)){"应用调整"}
-        }
         div id="study-support" hidden data-state=(state.to_string()){
             (forms::edit(&saved["snapshot"]["days"][date]))
             @for (i,t) in rows(&day["tasks"]).iter().enumerate(){
-                (forms::record(i,t,date))
+                (forms::record(i,t,date,false))
             }
-            (forms::history(records))
+            @for (i,t) in rows(&day["upcoming"][0]["tasks"]).iter().enumerate(){
+                (forms::record(i,t,field(&day["upcoming"][0],"date"),true))
+            }
+            (forms::history(records,date))
         }
     })
 }
-pub async fn page(Extension(auth): Extension<Auth>, headers: HeaderMap) -> Result<Response> {
+pub async fn page(
+    Extension(auth): Extension<Auth>,
+    headers: HeaderMap,
+    axum::extract::Query(mut params): axum::extract::Query<
+        std::collections::HashMap<String, String>,
+    >,
+) -> Result<Response> {
     let c = auth.config()?;
     let owner = match c.actor(&headers).await {
         Ok(actor) if actor.admin => actor.id,
@@ -165,9 +188,19 @@ pub async fn page(Extension(auth): Extension<Auth>, headers: HeaderMap) -> Resul
         confirmed,
     )?;
     let content = tasks(owner, &day, &saved, &records)?;
+    let current = match params.get("view").map(String::as_str) {
+        Some(v @ ("bank" | "practice" | "mistakes")) => v.to_owned(),
+        _ => "home".to_string(),
+    };
+    let questions = if current != "home" {
+        params.insert("mode".into(), current.clone());
+        crate::library::pages::question_panel(c, owner, false, &params).await?
+    } else {
+        layout::empty()
+    };
     let nav = view(
         "ui.learning",
-        json!({"current":"home","last":"practice"}),
+        json!({"current":current,"last":if current=="home"{"practice"}else{&current}}),
         |key| {
             icon(
                 match key {
@@ -193,13 +226,14 @@ pub async fn page(Extension(auth): Extension<Auth>, headers: HeaderMap) -> Resul
     .collect();
     let desk = view(
         "ui.desk",
-        json!({"classes":classes,"current":"home"}),
+        json!({"classes":classes,"current":current,"ready":true,"seen":[current]}),
         |key| match key {
             "logo" => icon("mountain", ""),
             "historyIcon" => icon("history", ""),
             "back" => icon("arrow-left", ""),
             "navigation" => nav.clone(),
             "tasks" => content.clone(),
+            "questions" => questions.clone(),
             _ => layout::empty(),
         },
     )?;
@@ -209,4 +243,77 @@ pub async fn page(Extension(auth): Extension<Auth>, headers: HeaderMap) -> Resul
         HeaderValue::from_static("private, no-store"),
     );
     Ok(r)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn project_on(date: &str, plan: &mut Value, records: &Value) -> Value {
+        project(date.parse().unwrap(), plan, records, None).unwrap_or_else(|e| panic!("{}", e.1))
+    }
+
+    #[test]
+    fn tomorrow_records_survive_rollover_without_spending_today() {
+        let mut plan = json!({"snapshot":{"startDate":"2026-12-29","weekdayMinutes":90,"weekendMinutes":90,"sundayRest":false,
+            "days":{"2026-12-30":{"focus":"balanced","mode":"normal","extra":{"title":"整理资料","minutes":30}}}}});
+        let initial = project_on("2026-12-29", &mut plan, &json!([]));
+        let records = json!([{"id":"web:early","recordedAt":1,"date":"2026-12-30","title":"整理资料","track":"other","outcome":"independent","minutes":30}]);
+        let now = project_on("2026-12-29", &mut plan, &records);
+        assert_eq!(initial["tasks"], now["tasks"]);
+        assert_eq!(now["spent"], 0);
+        assert_eq!(now["upcoming"][0]["done"], json!(["整理资料"]));
+        let next = project_on("2026-12-30", &mut plan, &records);
+        assert_eq!(next["spent"], 30);
+        assert_eq!(next["completed"][0]["title"], "整理资料");
+        for day in [&now["upcoming"][0], &next] {
+            assert!(rows(&day["tasks"]).iter().all(|t| t["id"] != "custom"));
+        }
+    }
+
+    #[test]
+    fn article_quizzes_follow_real_reads_and_preserve_legacy_progress() {
+        let mut plan = json!({"snapshot":{"startDate":"2026-12-01","weekdayMinutes":90,"weekendMinutes":90,"sundayRest":false,"days":{},
+            "pauses":{"2026-12-28":[{"id":"java-1-lab","title":"旧验证","minutes":15}]}}});
+        let empty = project_on("2026-12-29", &mut plan, &json!([]));
+        for day in std::iter::once(&empty).chain(rows(&empty["upcoming"])) {
+            assert!(
+                rows(&day["tasks"])
+                    .iter()
+                    .all(|t| !field(t, "id").ends_with("-lab")
+                        && !field(t, "id").ends_with("-recall"))
+            );
+        }
+        let quizzes: Vec<_> = rows(&COURSE["catalog"])
+            .iter()
+            .filter(|t| field(t, "id").ends_with("-recall"))
+            .collect();
+        assert_eq!(quizzes.len(), 24);
+        for t in quizzes {
+            let pair = &forms::QUIZZES[field(t, "id")];
+            assert_eq!(rows(pair).len(), 2);
+            assert!(
+                rows(pair)
+                    .iter()
+                    .all(|s| s.as_str().is_some_and(|v| !v.is_empty()))
+            );
+        }
+        let mut records = json!([{"id":"web:read","recordedAt":1,"date":"2026-12-29","title":"集合选型：List、Set、Map · 理解","track":"backend","outcome":"again","minutes":30}]);
+        let has_quiz = |d: &Value| rows(&d["tasks"]).iter().any(|t| t["id"] == "java-1-recall");
+        assert!(!has_quiz(
+            &project_on("2026-12-29", &mut plan, &records)["upcoming"][0]
+        ));
+        records[0]["outcome"] = "hinted".into();
+        let read = project_on("2026-12-29", &mut plan, &records);
+        assert!(!has_quiz(&read));
+        assert!(has_quiz(&read["upcoming"][0]));
+        records.as_array_mut().unwrap().push(json!({"id":"web:old","date":"2026-12-30","recordedAt":2,"title":"集合选型：List、Set、Map · 复述","track":"backend","outcome":"independent","minutes":30}));
+        let next = project_on("2026-12-30", &mut plan, &records);
+        assert!(!has_quiz(&next));
+        assert!(
+            rows(&next["upcoming"][0]["tasks"])
+                .iter()
+                .any(|t| t["id"] == "java-1-recall" && t["review"] == true)
+        );
+    }
 }

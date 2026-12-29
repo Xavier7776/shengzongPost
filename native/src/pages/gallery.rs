@@ -8,6 +8,12 @@ pub async fn gallery(State(pool): State<PgPool>, RawQuery(raw): RawQuery) -> Res
     let images: Vec<_> = items
         .into_iter()
         .filter(|i| !source(i).is_empty())
+        .map(|mut item| {
+            if let Some(set) = COVERS.get().and_then(|m| m.get(source(&item))) {
+                item["srcset"] = json!(set);
+            }
+            item
+        })
         .collect();
     let active = images.iter().position(|img| img["id"].as_i64() == selected);
     let state = run("gallery.select", &json!({"rows":images,"category":"ALL"}))?;
@@ -21,16 +27,7 @@ pub async fn gallery(State(pool): State<PgPool>, RawQuery(raw): RawQuery) -> Res
             )
         },
     )?;
-    let mut counts = std::collections::BTreeMap::new();
-    for tag in images
-        .iter()
-        .flat_map(|item| rows(&item["tags"]))
-        .filter_map(Value::as_str)
-    {
-        *counts.entry(tag).or_insert(0usize) += 1;
-    }
-    let mut tags: Vec<_> = counts.into_iter().collect();
-    tags.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
+    let tags:Vec<(String,i32)>=sqlx::query_as("SELECT t, COUNT(*)::int AS count FROM gallery_images,unnest(tags) AS t GROUP BY t ORDER BY count DESC LIMIT 30").fetch_all(&pool).await?;
     let first = images
         .get(active.unwrap_or_default())
         .unwrap_or(&Value::Null);
@@ -40,7 +37,7 @@ pub async fn gallery(State(pool): State<PgPool>, RawQuery(raw): RawQuery) -> Res
         html! {
             div id="gallery" class="bg-[#0a0b0d]" data-rows=(json!(images).to_string()) data-initial=[active]{
                 section class="relative min-h-[100svh] overflow-hidden text-white"{
-                    img id="gallery-image" src=[(!images.is_empty()).then(||source(first))] alt="" fetchpriority="high" class="absolute inset-0 w-full h-full gallery-hero-image object-cover object-[72%_center] sm:object-[58%_center]";
+                    img id="gallery-image" sizes="100vw" srcset=[first["srcset"].as_str()] src=[(!images.is_empty()).then(||source(first))] alt="" fetchpriority="high" class="absolute inset-0 w-full h-full gallery-hero-image object-cover object-[72%_center] sm:object-[58%_center]";
                     button data-action="expand" class="absolute inset-0 z-[1] cursor-zoom-in" aria-label=(format!("查看 {}",field(first,"title"))){}
                     div class="pointer-events-none absolute inset-0 z-[2] bg-black/5"{}
                     div class="pointer-events-none absolute inset-0 z-[2] bg-gradient-to-b from-black/40 via-black/0 to-black/55"{}
@@ -64,7 +61,7 @@ pub async fn gallery(State(pool): State<PgPool>, RawQuery(raw): RawQuery) -> Res
                             button data-action=(action) class=(format!("pointer-events-auto absolute bottom-[152px] {side}-6 hidden items-center gap-4 md:flex lg:{side}-[4vw]")){
                                 @if side=="left"{(icon(symbol,"h-6 w-6 text-white/90"))}
                                 span class="relative block h-[116px] w-[220px] overflow-hidden rounded-2xl border border-white/10 shadow-2xl shadow-black/40 lg:h-[136px] lg:w-[264px]"{
-                                    img alt="" class="absolute inset-0 w-full h-full object-cover transition-transform duration-500 hover:scale-105";
+                                    img alt="" sizes="264px" class="absolute inset-0 w-full h-full object-cover transition-transform duration-500 hover:scale-105";
                                 }
                                 @if side=="right"{(icon(symbol,"h-6 w-6 text-white/90"))}
                             }
@@ -92,9 +89,15 @@ pub async fn gallery(State(pool): State<PgPool>, RawQuery(raw): RawQuery) -> Res
                         div hidden class="photo-empty py-28 text-center text-gray-500"{(empty_state())}
                         div id="photo-grid"{
                             @for (i,img) in images.iter().enumerate(){
-                                button data-action="open-photo" data-index=(i) class="group relative cursor-pointer overflow-hidden rounded-2xl bg-gray-100" aria-label=(format!("查看 {}",field(img,"title"))){
-                                    img loading="lazy" src=(source(img)) alt=(field(img,"title")) class="w-full h-auto object-cover transition-all duration-700 group-hover:scale-[1.03]";
-                                    span class="absolute inset-0 flex flex-col justify-end p-4 opacity-0 group-hover:opacity-100 transition-opacity duration-300 text-white text-sm font-bold bg-gradient-to-t from-black/60 to-transparent"{(field(img,"title"))}
+                                figure data-action="open-photo" data-index=(i) class="group relative cursor-pointer overflow-hidden rounded-2xl bg-gray-100 animate-masonry-in" style=(format!("animation-delay:{}ms",(i*40).min(600))){
+                @let ratio=match (img["width"].as_f64(),img["height"].as_f64()){(Some(w),Some(h))if w>0.&&h>0.=>w/h,_=>4./3.};
+                img loading="lazy" sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw" srcset=[img["srcset"].as_str()] src=(source(img)) alt=(field(img,"title")) style=(format!("aspect-ratio:{ratio}")) class="w-full h-auto object-cover transition-all duration-700 group-hover:scale-[1.03]";
+                button class="absolute inset-0 flex flex-col justify-end p-4 opacity-0 group-hover:opacity-100 transition-opacity duration-300" style="background:linear-gradient(to top,rgba(10,10,12,.72) 0%,transparent 55%)" aria-label=(format!("查看 {}",field(img,"title"))){
+                span class="text-white font-bold text-sm truncate translate-y-2 group-hover:translate-y-0 transition-transform duration-300"{(field(img,"title"))}
+                span class="flex items-center gap-2 mt-1 translate-y-2 group-hover:translate-y-0 transition-transform duration-300 delay-75"{span class="text-[9px] font-black uppercase tracking-widest text-white/50"{(field(img,"category"))}
+                span class="flex items-center gap-1 text-[11px] font-bold text-[#c8a97e]"{(icon("heart","w-3 h-3"))span data-grid-count=""{(img["likes"])}}}}
+                button data-action="grid-like" data-index=(i) aria-label="点赞" class="md:hidden absolute top-2.5 right-2.5 flex items-center gap-1 px-2 py-1 rounded-full backdrop-blur-md bg-black/30 text-[11px] font-bold text-white"{(icon("heart","w-3 h-3"))span data-grid-count=""{(img["likes"])}}
+                span data-featured="" hidden[i!=0] class="absolute top-3 left-3 text-[9px] font-black uppercase tracking-[0.25em] text-blue-600 bg-white/90 backdrop-blur px-2 py-1 rounded-full"{"Featured"}
                                 }
                             }
                         }

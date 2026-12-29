@@ -1,0 +1,225 @@
+/* Folder browser. Only included on the management screen. */
+#notes-host[data-library] {
+  --ink: #13213a;
+  --muted: #63738c;
+  --accent: #1956ed;
+  --deep: #1044cb;
+  --line: #dfe6f0;
+  --soft: #f1f5fe;
+  --tint: #e5efff;
+  --edge: clamp(22px, 2.15vw, 44px);
+  --control: 42px;
+  --ring: 0 0 0 3px #245dff1c;
+}
+#notes-host .paper { container: paper / inline-size }
+#notes-host .scroll { background: #f3f7fd; scrollbar-gutter: stable }
+#notes-host .side { width: clamp(245px, 19.6vw, 306px) }
+#notes-host .side header { padding: 0 17px 0 24px; height: 68px }
+#notes-host .side .brand { font-size: 24px; font-weight: 750; gap: 8px }
+#notes-host .side .brand svg { width: 41px; height: 28px; padding: 0; border-radius: 0; background: none }
+#notes-host .side .primary {
+  margin: 3px 17px 6px;
+  min-height: 43px;
+  background: var(--accent);
+  font-size: 15px;
+  border-radius: 9px;
+  box-shadow: 0 3px 8px #154fea18;
+}
+#notes-host .side .primary:hover { background: var(--deep) }
+#notes-host .index { margin-top: 6px; padding-inline: 14px; font-size: 15px; color: #283750 }
+#notes-host .side .index > :is(button,a), #notes-host #local-folders a {
+  padding: 0 13px;
+  min-height: 38px;
+  gap: 13px;
+  margin: 1px 0;
+  font-weight: 500;
+}
+#notes-host .side .index > :is(button,a) svg { color: #52637d; width: 18px; height: 18px }
+#notes-host .side .index > a.child { margin-left: 13px; padding-left: 20px; font-size: 14px }
+#notes-host .side .index > a[aria-current=true] { background: #e1ecff; color: var(--deep); box-shadow: none; font-weight: 650 }
+#notes-host .side .index > a[aria-current=true] .lucide-folder { color: var(--accent); fill: currentColor }
+#notes-host .index a small { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums }
+#notes-host .index a[aria-current=true] small { color: inherit }
+.librarySearch kbd { margin-left: auto; padding: 0 7px; border-radius: 5px; color: #53647e; background: #f1f4f9; font: 13px/22px var(--notes-sans) }
+#notes-host .index h2 { margin: 15px 6px 5px; border-top: 1px solid var(--line); padding: 13px 6px 2px; color: var(--ink); font-size: 14px; font-weight: 700; letter-spacing: .025em }
+#notes-host .index h2 button { min-height: 26px }
+#notes-host .navRow a { font-size: 13px; color: #42526b }
+#notes-host .navRow a svg { color: var(--accent); width: 16px }
+#notes-host .safety { padding-top: 10px }
+#notes-host .meta { height: 64px; padding-inline: var(--edge); gap: 15px; background: white }
+.libraryTrail, #notes-host .meta .identity { display: flex; align-items: center; gap: 8px; white-space: nowrap }
+.libraryTrail { min-width: 0; color: #51617a; font-size: 15px }
+#notes-host .libraryTrail a { min-width: max-content; color: inherit; background: none }
+#notes-host .libraryTrail a:hover { color: var(--accent) }
+.libraryTrail > :not(a)::before { content: '/'; padding-right: 14px; color: #93a0b6; font-weight: 400 }
+.libraryTrail > :not(a) { padding-left: 5px; text-overflow: ellipsis; overflow: hidden }
+#notes-host .libraryTrail strong { display: block; color: var(--ink); font-weight: 650 }
+#notes-host .meta .identity { color: #495a74; border-right: 1px solid var(--line); padding-right: 19px; margin-right: 2px; font-size: 13px }
+#notes-host .identity svg { width: 15px }
+#notes-host .openRight { border: 1px solid #6994ff; border-radius: 8px; padding-inline: 13px; font-size: 14px; min-height: 35px; flex: none }
+#notes-host .meta .openRight span { display: inline }
+#notes-host[data-left=true] .meta .create { display: none }
+.notebookList { margin-inline: auto; max-width: 1740px; padding: clamp(20px, 1.7vw, 36px) var(--edge) 36px }
+.shelfBanner {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: clamp(150px, 15cqw, 228px);
+  padding: 22px clamp(26px, 3.3cqw, 64px);
+  border-radius: 16px;
+  background: linear-gradient(90deg,#e1edffba, #deedff70 26%, transparent 60%),
+              url('/responsive/notes-alpine-1.webp') 50% 47% / 100% 192% no-repeat #dcecff;
+  box-shadow: inset 0 0 0 1px #437ac311;
+}
+.shelfBanner h1 { color: #0a2148; font-size: clamp(32px, 3.7cqw, 54px); font-weight: 750; line-height: 1.25; letter-spacing: .01em; width: min(72%, 21em); overflow-wrap: anywhere }
+.shelfBanner p { display: flex; align-items: center; gap: 9px; font-size: clamp(14px, 1.32cqw, 18px); color: #23426d; margin-top: 11px; font-weight: 500 }
+.shelfBanner p i { font-style: normal; margin-inline: 3px }
+.shelfTools { display: flex; align-items: center; gap: 14px; margin-block: clamp(16px,1.7cqw,26px) }
+.shelfTools :is(label,.shelfViews) {
+  height: var(--control);
+  background: #fff;
+  border-radius: 10px;
+  border: 1px solid #d2dbe9;
+  box-shadow: 0 1px 2px #1b3a6f04;
+  color: #30405a;
+  font-size: 14px;
+  transition: border-color .15s,box-shadow .15s;
+}
+.shelfTools label:hover { border-color: #93aedf }
+.shelfTools label:focus-within { border-color: #5687fc; box-shadow: var(--ring) }
+.shelfFilter { width: clamp(285px, 31%, 430px); min-width: 0; padding-inline: 14px; margin-right: auto }
+.shelfFilter input { flex: 1; height: 100%; width: 100%; color: var(--ink) }
+.shelfFilter input::placeholder { color: #75839a }
+.shelfOrder { position: relative; flex: none }
+.shelfOrder svg { position: absolute; right: 13px; pointer-events: none }
+#notes-host .shelfOrder select { outline: none; height: 100%; padding: 0 41px 0 16px; appearance: none; font-weight: 500 }
+.shelfViews { display: flex; gap: 3px; padding: 3px }
+#notes-host .shelfViews button { min-height: 0; width: 43px; border-radius: 7px }
+#notes-host .shelfViews button[aria-pressed=true] { color: white; background: var(--accent) }
+#notes-host .shelfViews svg { width: 20px; height: 20px; stroke-width: 2 }
+#note-results[data-view=list], [data-view=grid] .shelfNote, .shelfEmpty {
+  background: #fff;
+  border: 1px solid #dbe3ef;
+  box-shadow: 0 2px 6px #354f7304;
+  border-radius: 14px;
+}
+#note-results:not(:has(.shelfNote:not([hidden]))) { display: none }
+.shelfNote { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-inline: clamp(17px, 2cqw, 36px) 15px; transition: background-color .16s }
+[data-view=list] .shelfNote { border-radius: inherit }
+[data-view=list] .shelfNote:not([hidden]) ~ .shelfNote:not([hidden])::before {
+  content: ''; position: absolute; top: 0; left: 2%; right: 2%; height: 1px; background: var(--line);
+}
+#notes-host .noteLink { flex: 1; min-width: 0; justify-content: flex-start; gap: 16px; padding-block: 11px; min-height: clamp(76px, 6.2cqw, 90px); background: none; color: var(--ink) }
+.noteGlyph { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: #eaf1ff; color: var(--accent); transition: background-color .16s,color .16s }
+#notes-host .noteGlyph svg { width: 24px; height: 24px }
+.noteLines { flex: 1; display: grid; gap: 5px }
+.noteLines strong { font-weight: 650; font-size: clamp(16px,1.53cqw,20px); line-height: 1.45; transition: color .16s }
+.noteLines em { font-style: normal; font-size: .93em; color: #4a5a72; font-weight: 450 }
+.notePreview { display: flex; gap: 12px; font-size: clamp(14px,1.22cqw,16px); color: #52617a; line-height: 1.5 }
+.notePreview b { color: #47699b; font-weight: 500; max-width: 38%; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis }
+.noteLink time { display: flex; gap: 7px; align-items: center; color: #60718c; font-size: 14px; min-width: 108px; white-space: nowrap; margin-inline: 12px; font-variant-numeric: tabular-nums }
+#notes-host time svg { width: 16px; height: 16px }
+.noteMore { position: relative; flex: none }
+.noteMore summary { list-style: none; display: grid; place-items: center; width: 36px; height: 36px; color: #53657d; border-radius: 8px }
+.noteMore summary::-webkit-details-marker { display: none }
+.noteMore[open] summary,.noteMore summary:hover { background: var(--tint); color: var(--accent) }
+#notes-host .noteMore summary svg { width: 21px; height: 21px }
+.noteMenu { position: absolute; z-index: 3; right: 0; top: calc(100% + 4px); width: 166px; padding: 5px; border-radius: 10px; background: white; border: 1px solid var(--line); box-shadow: 0 10px 35px #10294c20; animation: shelf-in .15s var(--ease) }
+.noteMore[data-above] .noteMenu { bottom: calc(100% + 4px); top: auto }
+#notes-host .noteMenu :is(a,button) { width: 100%; justify-content: flex-start; padding: 7px 10px; font-size: 14px; color: #2b405e }
+#notes-host .noteMenu :is(a,button):hover { background: var(--tint) }
+.shelfEmpty { display: flex; align-items: center; flex-direction: column; gap: 14px; padding: 68px 18px; color: var(--muted) }
+#notes-host .shelfEmpty > svg { width: 38px; height: 38px; color: #6283bf }
+.shelfEmpty h2 { font-size: 17px; font-weight: 550 }
+#notes-host .shelfEmpty :is(a,button) { padding: 0 14px; min-height: 38px; font-size: 14px }
+#reset-note-search { color: var(--accent) }
+#note-status:not(:empty) { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); padding: 9px 16px; background: #193056; color: white; font-size: 14px; border-radius: 9px; z-index: 5; pointer-events: none }
+@media(hover:hover) {
+  .shelfNote:hover { background: #f8fbff }
+  .noteLink:hover .noteGlyph { background: #dbe8ff }
+  .noteLink:hover .noteLines strong { color: var(--deep) }
+}
+@keyframes shelf-in { from { opacity: 0; transform: translateY(4px) } }
+@media(prefers-reduced-motion:no-preference) {
+  .notebookList { animation: shelf-in .2s var(--ease) }
+}
+#note-results[data-view=grid] { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px,100%),1fr)); gap: 16px }
+[data-view=grid] .shelfNote { padding: 0 20px }
+[data-view=grid] .noteMore { position: absolute; top: 18px; right: 14px }
+#notes-host [data-view=grid] .noteLink { display: grid; grid-template-columns: 100%; padding: 20px 0; gap: 14px }
+#notes-host [data-view=grid] .noteLines strong { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2 }
+#notes-host [data-view=grid] .notePreview { display: block; min-height: 3em; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2 }
+[data-view=grid] .notePreview span { white-space: normal }
+[data-view=grid] .notePreview b { margin-right: 8px }
+[data-view=grid] time { margin: 0; font-size: 13px }
+#notes-host .shelfMask { display: none }
+@media(min-width:900px) and (max-width:960px) {
+  #notes-host .side, #notes-host .assistant { position: static }
+  #notes-host .assistant { width: 302px }
+}
+@media(max-width:899px) {
+  #notes-host .side { width: min(320px,88vw) }
+  #notes-host:is([data-left=true],[data-right=true]) .shelfMask { display: block; z-index: 3; position: fixed; inset: 0; background: #10203a55; backdrop-filter: blur(3px); border-radius: 0 }
+  #notes-host .scroll { scrollbar-gutter: auto }
+}
+@container paper (max-width:840px) {
+  #notes-host .meta { gap: 9px; padding-inline: 16px }
+  #notes-host .meta .identity { display: none }
+  .libraryTrail { margin-right: auto; font-size: 14px }
+  .shelfBanner { min-height: 140px; background-size: auto, 100% 180% }
+  .noteLink time { margin: 0; min-width: auto; font-size: 13px }
+  .shelfNote { padding-right: 9px }
+  #notes-host .noteLink { gap: 12px }
+  .noteGlyph { width: 38px; height: 38px }
+}
+@container paper (max-width:620px) {
+  #notes-host .meta { height: 56px; padding: 0 12px; gap: 6px }
+  .libraryTrail > :not(a) { display: none !important }
+  #notes-host .libraryTrail a { font-weight: 650; font-size: 16px; color: var(--ink) }
+  #notes-host .meta .openRight, #notes-host .meta .newMobile { padding: 0 9px; margin: 0; min-width: 36px; height: 36px; gap: 4px; font-size: 13px }
+  #notes-host .meta .newMobile { background: var(--accent); color: white }
+  #notes-host .meta .newMobile svg { display: inline }
+  .notebookList { padding: 14px 14px 34px; --control: 40px }
+  .shelfBanner { padding: 20px; min-height: 132px; border-radius: 13px; background-size: auto,cover; background-position: center; background-image: linear-gradient(90deg,#e5efffed 0%,#e4efffe0 42%,transparent 88%),url('/responsive/notes-alpine-1.webp') }
+  .shelfBanner h1 { width: 85%; font-size: 28px }
+  .shelfBanner p { gap: 5px; font-size: 12px; margin-top: 8px }
+  #notes-host .shelfBanner svg { width: 15px }
+  .shelfTools { gap: 8px; margin-block: 14px }
+  .shelfFilter { flex: 1; padding: 0 9px; gap: 6px }
+  .shelfTools :is(label,.shelfViews) { font-size: 13px; border-radius: 9px }
+  #notes-host .shelfOrder select { padding: 0 24px 0 9px }
+  .shelfOrder svg { right: 5px }
+  #notes-host .shelfViews button { width: 33px }
+  #notes-host .shelfTools svg { width: 16px; height: 16px }
+  .notePreview { line-height: 1.6 }
+  .shelfNote { padding-left: 13px; padding-right: 6px; gap: 3px }
+  #notes-host [data-view=list] .noteLink { display: grid; grid-template-columns: 34px minmax(0,1fr); column-gap: 10px; row-gap: 6px; padding: 14px 0 }
+  .noteLines { gap: 3px }
+  .noteLines strong { font-size: 15px }
+  .noteLines em { font-size: 12px }
+  .noteGlyph { width: 34px; height: 36px; border-radius: 8px; align-self: start; margin-top: 3px }
+  #notes-host .noteGlyph svg { width: 20px; height: 20px }
+  [data-view=list] .noteLink time { grid-column: 2; gap: 5px; font-size: 12px; color: #687993 }
+  #notes-host time svg { width: 13px; height: 13px }
+  .notePreview { font-size: 12px; gap: 6px }
+  #note-results[data-view=grid] { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px }
+  [data-view=grid] .shelfNote { padding-inline: 13px }
+  [data-view=grid] .noteMore { top: 14px; right: 8px }
+  #notes-host [data-view=grid] .noteLink { padding-block: 13px; gap: 11px }
+  [data-view=grid] .shelfNote:nth-child(odd) .noteMenu { right: auto; left: -76px }
+  [data-view=grid] time { font-size: 12px; gap: 5px }
+  [data-view=grid] .noteLines em { display: none }
+}
+@container paper (max-width:370px) {
+  #notes-host .meta .openRight span { display: none }
+  .notebookList { padding-inline: 9px }
+  .noteLines em { display: none }
+  #notes-host .shelfFilter svg { display: none }
+  .shelfTools { gap: 5px }
+  .shelfFilter { padding: 0 6px }
+  .shelfBanner { padding-inline: 16px }
+}
+@media (prefers-reduced-motion:reduce) {
+  #notes-host[data-library] :is(.noteLink,.shelfNote,.noteGlyph,.noteMenu,.noteLines strong,.shelfTools label) { animation: none; transition: none }
+}

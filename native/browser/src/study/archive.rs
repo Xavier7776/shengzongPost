@@ -67,7 +67,7 @@ fn refresh() {
     let found = count > 0;
     show("#history-more", count > LIMIT.get());
     caption(
-        "#no-results",
+        "#no-history-results",
         if query.is_empty() {
             "暂无历史记录。"
         } else {
@@ -75,7 +75,7 @@ fn refresh() {
         },
     );
     show(
-        "#no-results",
+        "#no-history-results",
         !found && find("#history-info:not([hidden])").is_none(),
     );
 }

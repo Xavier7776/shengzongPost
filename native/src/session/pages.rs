@@ -11,7 +11,7 @@ fn arc() -> Markup {
 }
 fn password(id: &str, name: &str, placeholder: &str, toggle: bool) -> Markup {
     html! {div class="relative"{
-        input type="password" id=(id) name=(name) required placeholder=(placeholder) class=(INPUT) autocomplete=(if id=="login-password"{"current-password"}else{"new-password"});
+        input type="password" id=(id) name=(name) required placeholder=(placeholder) class=(if toggle {format!("{INPUT} pr-10")}else{INPUT.to_string()}) autocomplete=(if id=="login-password"{"current-password"}else{"new-password"});
         @if toggle{button class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-300 hover:text-gray-600" type="button" aria-label="显示密码" data-eye=(id){
             (icon("eye","w-4 h-4")) span hidden{(icon("eye-off","w-4 h-4"))}
         }}
@@ -21,8 +21,8 @@ fn error() -> Markup {
     html! {p hidden role="alert" class="text-red-500 text-xs font-medium bg-red-50 px-3 py-2 rounded-xl"{}}
 }
 fn reset() -> Markup {
-    html! {dialog id="forgot" class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-7 relative m-auto backdrop:bg-black/40"{
-        button type="button" data-close-reset aria-label="返回登录" class="absolute top-4 right-4 text-gray-300 hover:text-gray-600"{(icon("arrow-left","w-4 h-4"))}
+    html! {dialog id="forgot" class="fixed inset-0 z-50 items-center justify-center px-4 bg-black/40 backdrop-blur-sm"{div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-7 relative"{
+        button type="button" data-close-reset aria-label="返回登录" class="absolute top-4 right-4 text-gray-300 hover:text-gray-600 transition-colors"{(icon("arrow-left","w-4 h-4"))}
         h2 class="text-lg font-black tracking-tighter text-gray-900 mb-1"{"重置密码"}
         form id="send-code" class="space-y-4 mt-4" method="post"{
             p class="text-xs text-gray-400"{"输入注册邮箱，我们将发送 6 位验证码"}
@@ -44,17 +44,17 @@ fn reset() -> Markup {
             p class="font-black text-gray-900"{"密码已重置"} p class="text-xs text-gray-400 text-center"{"请用新密码重新登录"}
             button type="button" data-close-reset class="mt-2 text-sm text-blue-600 font-bold hover:underline"{"返回登录"}
         }
-    }}
+    }}}
 }
 fn auth(register: bool, callback: &str) -> Result<Response> {
     let title = if register { "注册" } else { "登录" };
-    let content = html! {div class=(CONTAINER) id="account"{
+    let content = html! {div class=(CONTAINER) id="account"{ @if !register{(reset())}
         div class="w-full max-w-md" id="account-form"{
             div class="mb-10 text-center"{
                 @if register{(arc())p class="text-gray-400 text-sm mt-2"{"创建账号，参与讨论"}}
                 @else{
                     div class="flex items-center justify-center gap-2.5 mb-3"{
-                        img src="/logo.png" alt="MindStack" width="36" height="36" class="rounded-full";
+                        picture {source type="image/avif" srcset="/responsive/logo-48.avif 1x, /responsive/logo-96.avif 2x";img src="/logo.png" alt="MindStack" width="36" height="36" class="rounded-full";}
                         span class="text-3xl font-black tracking-tighter text-gray-900"{"Mind" span class="text-blue-600"{"Stack"}}
                     }
                     p class="text-gray-400 text-sm"{"登录以参与评论"}
@@ -91,7 +91,7 @@ fn auth(register: bool, callback: &str) -> Result<Response> {
                     a href="/login" class="inline-block text-sm font-bold text-blue-600 hover:underline"{"已验证？去登录 →"}
                 }
             }
-        }@else{(reset())}
+        }
     }};
     Ok(layout::page(
         if register { "/register" } else { "/login" },
@@ -115,7 +115,7 @@ pub async fn login(RawQuery(q): RawQuery) -> Result<Response> {
 pub async fn verify(RawQuery(q): RawQuery) -> Result<Response> {
     let (name, color, title, desc, url, label) = match field(&routes::params(q), "status") {
         "success" => (
-            "circle-check",
+            "circle-check-big",
             "text-green-500",
             "邮箱验证成功",
             "你的账号已激活，现在可以登录了。",
@@ -123,7 +123,7 @@ pub async fn verify(RawQuery(q): RawQuery) -> Result<Response> {
             "去登录",
         ),
         "already" => (
-            "circle-check",
+            "circle-check-big",
             "text-blue-500",
             "已经验证过了",
             "该邮箱已完成验证，直接登录即可。",
@@ -167,6 +167,30 @@ pub async fn verify(RawQuery(q): RawQuery) -> Result<Response> {
     Ok(layout::page("/verify", title, markup)?.into_response())
 }
 
+fn role_badge(role: &str, large: bool) -> Markup {
+    let (label, symbol, color) = match role {
+        "admin" => ("管理员", "shield", "bg-blue-600"),
+        "author" => ("作者", "", "bg-violet-500"),
+        "ai" => (
+            "AI",
+            "bot",
+            "bg-gradient-to-r from-violet-500 to-indigo-500",
+        ),
+        "wife" => ("王盈瑞(wife)", "heart", "relative overflow-hidden"),
+        _ => return layout::empty(),
+    };
+    let size = if large {
+        "gap-1 px-2 text-[10px] rounded-lg"
+    } else {
+        "gap-0.5 px-1.5 text-[9px] rounded-md"
+    };
+    let style = (role=="wife").then_some("background:linear-gradient(135deg,#f9a8d4 0%,#e879a0 40%,#c8a97e 100%);box-shadow:0 0 10px rgba(232,121,160,.45)");
+    html! {span class=(format!("inline-flex items-center py-0.5 font-black uppercase tracking-widest text-white {size} {color}")) style=[style]{
+        @if !symbol.is_empty(){(icon(symbol,&format!("{} {}",if large{"w-3 h-3"}else{"w-2.5 h-2.5"},if symbol=="heart"{"fill-current"}else{""})))}
+        (label)
+    }}
+}
+
 pub async fn menu(Extension(auth): Extension<Auth>, h: HeaderMap) -> Result<Response> {
     let Some(c) = auth.0 else {
         return Ok(StatusCode::NO_CONTENT.into_response());
@@ -178,32 +202,79 @@ pub async fn menu(Extension(auth): Extension<Auth>, h: HeaderMap) -> Result<Resp
         }
         Err(e) => return Err(e),
     };
-    let (frame,cursor):(Option<String>,Option<Value>)=sqlx::query_as("SELECT f.css_key,to_jsonb(e) FROM users u LEFT JOIN avatar_frames f ON f.id=u.equipped_frame AND f.enabled LEFT JOIN cursor_effects e ON e.id=u.equipped_cursor_effect AND e.enabled WHERE u.id=$1")
+    let (frame,cursor,role):(Option<String>,Option<Value>,String)=sqlx::query_as("SELECT f.css_key,to_jsonb(e),u.role FROM users u LEFT JOIN avatar_frames f ON f.id=u.equipped_frame AND f.enabled LEFT JOIN cursor_effects e ON e.id=u.equipped_cursor_effect AND e.enabled WHERE u.id=$1")
         .bind(actor.id).fetch_one(&c.db).await?;
     let name = field(&actor.user, "name");
     let avatar = field(&actor.user, "image");
     let profile = format!("/profile/{}", actor.id);
-    let badge = html! {@if actor.admin{span class="text-blue-600 text-xs font-bold"{"管理员"}}};
+    let role = if role == "admin" && !actor.admin {
+        "user"
+    } else {
+        &role
+    };
+    let portrait = |size: usize| {
+        html! {
+            @if !avatar.is_empty(){img src=(avatar) alt=(name) width=(size) height=(size) class="w-full h-full object-cover";}
+            @else{div class="w-full h-full bg-blue-600 flex items-center justify-center"{
+                span class=(if size==36{"text-white text-sm font-black"}else{"text-white text-xs font-black"}){(name.chars().next().unwrap_or_default().to_uppercase().to_string())}
+            }}
+        }
+    };
+    let links = [
+        (profile.as_str(), "user", "个人主页"),
+        ("/profile", "pen-line", "编辑资料"),
+        ("/dashboard", "pen-line", "编辑中心"),
+        ("/admin", "layout-dashboard", "管理后台"),
+        ("/shop", "shopping-bag", "积分商城"),
+    ];
     let markup = html! {
-        div class="relative" data-menu data-cursor=[cursor.map(|v|v.to_string())]{
+        a data-bell href="/notifications" class="relative flex items-center justify-center w-9 h-9 rounded-xl transition-colors" title="通知" aria-label="通知"{
+            (icon("bell","w-[18px] h-[18px] text-gray-400 hover:text-gray-900 transition-colors"))
+            span hidden class="absolute -top-0.5 -right-0.5 flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-black leading-none ring-2 ring-white dark:ring-[#0f0f0f]"{}
+        }
+        a data-mobile-user href=(profile) {
+            div class="w-8 h-8 rounded-full overflow-hidden ring-2 ring-transparent hover:ring-blue-500 transition-all"{(portrait(32))}
+        }
+        div data-drawer-user {
+            a href="/notifications" class="flex items-center justify-between px-3 py-3 rounded-xl text-sm font-bold text-gray-700 hover:bg-blue-50 hover:text-blue-700 active:bg-blue-100 transition-colors"{
+                span class="flex items-center gap-2"{(icon("bell","w-4 h-4 text-gray-600"))"通知中心"}
+            }
+            div class="my-3 border-t border-gray-50"{}
+            p class="text-[10px] font-black uppercase tracking-widest text-gray-600 px-3 mb-2"{"账号"}
+            div class="flex items-center gap-3 px-3 py-3 mb-1"{
+                div class="w-9 h-9 rounded-full overflow-hidden flex-shrink-0 bg-blue-100"{(portrait(36))}
+                div class="min-w-0"{
+                    div class="flex items-center gap-1.5 flex-wrap"{span class="text-sm font-black text-gray-900 truncate"{(name)}(role_badge(role,false))}
+                    span class="text-xs text-gray-600 truncate block"{(field(&actor.user,"email"))}
+                }
+            }
+            @for (path,symbol,title) in links {
+                @if path!="/shop"&&(path!="/admin"||actor.admin){
+                    a href=(path) class=(if path=="/admin"{"flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-blue-600 hover:bg-blue-50 transition-colors"}else{"flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 active:bg-blue-100 transition-colors"}){
+                        (icon(symbol,if path=="/admin"{"w-4 h-4"}else{"w-4 h-4 text-gray-600"}))(title)
+                    }
+                }
+            }
+        }
+        button data-mobile-logout data-logout class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-red-500 hover:bg-red-50 transition-colors font-bold"{(icon("log-out","w-4 h-4"))"退出登录"}
+        div class="relative" data-menu data-admin[actor.admin] data-cursor=[cursor.map(|v|v.to_string())]{
             button aria-label="账号菜单" aria-expanded="false" data-toggle-menu class="flex items-center gap-2 group"{
                 (shop::decorated(frame.as_deref().unwrap_or_default(),html!{div class="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 ring-2 ring-transparent group-hover:ring-blue-500 transition-all duration-200"{
-                    @if !avatar.is_empty(){img src=(avatar) alt=(name) width="32" height="32" class="w-full h-full object-cover";}
-                    @else{div class="w-full h-full bg-blue-600 flex items-center justify-center"{span class="text-white text-xs font-black"{(name.chars().next().unwrap_or('U').to_uppercase().to_string())}}}
+                    (portrait(32))
                 }}))
-                span class="hidden lg:flex items-center gap-1.5 transition-colors duration-200 text-gray-600"{span class="max-w-14 truncate text-xs font-bold"{(name)}(badge)}
-                (icon("chevron-down","w-3 h-3 text-gray-300"))
+                span class="hidden lg:flex items-center gap-1.5 transition-colors duration-200 text-gray-500 group-hover:text-gray-900"{span class="max-w-14 truncate text-xs font-bold"{(name)}(role_badge(role,true))}
+                (icon("chevron-down","w-3 h-3 transition-all duration-200 text-gray-300"))
             }
             div hidden data-dropdown class="absolute right-0 top-full mt-3 w-52 bg-white rounded-2xl border border-gray-100 shadow-xl shadow-gray-200/60 overflow-hidden z-50"{
                 div class="px-4 py-3 border-b border-gray-50"{
-                    div class="flex items-center gap-2 flex-wrap"{p class="text-sm font-black text-gray-900 truncate"{(name)}(badge)}
+                    div class="flex items-center gap-2 flex-wrap"{p class="text-sm font-black text-gray-900 truncate"{(name)}(role_badge(role,false))}
                     p class="text-xs text-gray-400 truncate mt-0.5"{(field(&actor.user,"email"))}
                 }
                 div class="py-1.5"{
-                    @for (path,symbol,title) in [(profile.as_str(),"user","个人主页"),("/profile","pen-line","编辑资料"),("/dashboard","pen-line","编辑中心"),("/admin","layout-dashboard","管理后台"),("/shop","shopping-bag","积分商城")]{
+                    @for (path,symbol,title) in links {
                         @if path!="/admin"||actor.admin{
                             a href=(path) class=(if path=="/admin"{"flex items-center gap-3 px-4 py-2.5 text-sm font-bold text-blue-600 hover:bg-blue-50 transition-colors"}else{"flex items-center gap-3 px-4 py-2.5 text-sm text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-colors"}){
-                                (icon(symbol,"w-4 h-4")) (title)
+                                (icon(symbol,if path=="/admin"{"w-4 h-4"}else{"w-4 h-4 text-gray-400"})) (title)
                             }
                         }
                     }

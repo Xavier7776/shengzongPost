@@ -35,6 +35,9 @@ pub(super) fn locked(cell: &Value) -> bool {
 fn at(b: &Book, (r, c): Pos) -> &Value {
     &b.snapshot["sheets"][&b.id]["cellData"][r.to_string()][c.to_string()]
 }
+fn spill(b: &Book, p: Pos) -> Option<&String> {
+    b.spills.get(&b.id)?.get(&p)
+}
 fn sheet(b: &mut Book) -> &mut Value {
     &mut b.snapshot["sheets"][&b.id]
 }
@@ -66,6 +69,11 @@ pub(super) fn bar(b: &Book) {
     caption("#address", &format!("{}{}", label(c), r + 1));
     if let Some(i) = input("#formula") {
         let cell = at(b, b.pos);
+        if let Some(s) = spill(b, b.pos) {
+            i.set_read_only(true);
+            i.set_value(s);
+            return;
+        }
         i.set_read_only(locked(cell));
         i.set_value(
             &cell["f"]
@@ -88,6 +96,9 @@ pub(super) fn mark(b: &mut Book) {
     status("尚未保存")
 }
 fn set(b: &mut Book, (r, c): Pos, s: &str) -> bool {
+    if spill(b, (r, c)).is_some() {
+        return false;
+    }
     let grid = &mut sheet(b)["cellData"];
     let (r, c) = (r.to_string(), c.to_string());
     if !(grid.is_null() || grid.is_object())
@@ -120,8 +131,12 @@ fn set(b: &mut Book, (r, c): Pos, s: &str) -> bool {
 }
 pub(super) fn recalc(_b: &mut Book) {
     #[cfg(feature = "spreadsheet")]
-    if let Err(e) = formula::calculate(&mut _b.snapshot, None) {
-        error(&format!("重新计算失败，{e}"))
+    match formula::calculate(&mut _b.snapshot, None) {
+        Ok(spills) => _b.spills = spills,
+        Err(e) => {
+            _b.spills.clear();
+            error(&format!("重新计算失败，{e}"))
+        }
     }
 }
 fn target_pos(e: &Event) -> Option<Pos> {
@@ -192,8 +207,10 @@ fn finish(e: Event) {
                         (i.get_attribute("data-r"), i.get_attribute("data-c"))
                 {
                     let v = &b.snapshot["sheets"][&b.id]["cellData"][&r][&c];
-                    if !v["f"].is_null() {
-                        i.set_value(&display(v))
+                    if let (Ok(r), Ok(c)) = (r.parse(), c.parse()) {
+                        let s = spill(b, (r, c));
+                        i.set_read_only(s.is_some() || locked(v));
+                        i.set_value(&s.cloned().unwrap_or_else(|| display(v)));
                     }
                 }
             }
@@ -201,7 +218,11 @@ fn finish(e: Event) {
         if let Some(pos) = target_pos(&e)
             && let Some(i) = target(&e).and_then(|t| t.dyn_into::<HtmlInputElement>().ok())
         {
-            i.set_value(&display(at(b, pos)))
+            i.set_value(
+                &spill(b, pos)
+                    .cloned()
+                    .unwrap_or_else(|| display(at(b, pos))),
+            )
         }
     })
 }
@@ -239,10 +260,9 @@ fn paste(e: Event) {
         if merge::ranges(&b.snapshot["sheets"][&b.id]).any(|m| m.intersects(rect)) {
             return error("粘贴范围包含合并单元格，请先取消合并");
         }
-        if values
-            .iter()
-            .any(|(p, _)| p.0 >= 1000000 || p.1 >= 16384 || locked(at(b, *p)))
-        {
+        if values.iter().any(|(p, _)| {
+            p.0 >= 1000000 || p.1 >= 16384 || spill(b, *p).is_some() || locked(at(b, *p))
+        }) {
             return error("粘贴范围超出限制或包含只读单元格");
         }
         remember(b);
@@ -310,6 +330,7 @@ pub(super) fn command(a: &str) -> bool {
                 b.pos = (0, 0);
                 b.row = 0;
                 b.col = 0;
+                recalc(b);
                 mark(b)
             }
             return;
@@ -349,7 +370,8 @@ pub(super) fn command(a: &str) -> bool {
                     }
                     return error(&e);
                 }
-                sheet(b)["name"] = json!(name)
+                sheet(b)["name"] = json!(name);
+                recalc(b)
             } else {
                 let id = format!("sheet-{}", js_sys::Date::now());
                 b.snapshot["sheetOrder"]

@@ -6,8 +6,10 @@ mod exams;
 mod layout;
 mod library;
 mod likes;
+mod ops;
 mod pages;
 mod routes;
+mod seo;
 mod session;
 mod shop;
 mod study;
@@ -98,6 +100,11 @@ fn app(pool: PgPool, root: &Path) -> Router {
     let assets = root.join("assets");
     let public = root.join("../public");
     let files = Router::new()
+        .nest_service(
+            "/question-ocr",
+            ServeDir::new(root.join("dist/question-ocr")),
+        )
+        .nest_service("/responsive", ServeDir::new(assets.join("responsive")))
         .nest_service("/fonts", ServeDir::new(assets.join("fonts")))
         .nest_service(
             asset_path("").trim_end_matches('/'),
@@ -119,6 +126,14 @@ fn app(pool: PgPool, root: &Path) -> Router {
         .route("/healthz", get(|| async { Json(json!({"status":"ok"})) }))
         .route("/", get(pages::home))
         .route("/blog", get(pages::blog))
+        .route(
+            "/labs/drone.html",
+            get(|| async {
+                axum::response::Html(
+                    include_str!("drone.html").replace("{{wasm}}", &asset_path("site.js")),
+                )
+            }),
+        )
         .route("/blog/{slug}", get(pages::article))
         .route("/work", get(pages::work))
         .route("/work/{slug}", get(pages::project))
@@ -186,7 +201,7 @@ fn app(pool: PgPool, root: &Path) -> Router {
         )
         .route(
             "/study/notes",
-            get(|| async { Redirect::temporary("/notes") }),
+            get(|| async { Redirect::temporary("/notes?overview") }),
         )
         .route(
             "/admin/questions",
@@ -202,10 +217,16 @@ fn app(pool: PgPool, root: &Path) -> Router {
         .route("/api/skills", get(routes::skills))
         .route("/api/skills/{slug}", get(routes::skill))
         .route("/api/gallery", get(routes::gallery))
+        .route("/api/og", get(seo::card))
+        .route("/blog/{slug}/opengraph-image", get(seo::article))
+        .route("/work/{slug}/opengraph-image", get(seo::project))
         .route("/robots.txt", get(routes::robots))
         .route("/feed.xml", get(routes::feed))
         .route("/sitemap.xml", get(routes::sitemap));
     for name in [
+        "exams-share.png",
+        "builder-share.png",
+        "essay-share.png",
         "logo.png",
         "exam-notes.svg",
         "favicon.ico",
@@ -223,7 +244,7 @@ fn app(pool: PgPool, root: &Path) -> Router {
             let headers=r.headers_mut();
             headers.insert(header::X_CONTENT_TYPE_OPTIONS,HeaderValue::from_static("nosniff"));
             headers.insert(header::REFERRER_POLICY,HeaderValue::from_static("strict-origin-when-cross-origin"));
-            headers.entry(header::CONTENT_SECURITY_POLICY).or_insert(HeaderValue::from_static("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; form-action 'self'"));
+            headers.entry(header::CONTENT_SECURITY_POLICY).or_insert(HeaderValue::from_static("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; frame-src https://www.youtube.com https://player.bilibili.com; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; form-action 'self'"));
             headers.entry(header::CACHE_CONTROL).or_insert(HeaderValue::from_static("no-store"));
             r
         }))
@@ -231,6 +252,10 @@ fn app(pool: PgPool, root: &Path) -> Router {
 
 #[tokio::main]
 async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
+    let args = env::args().skip(1).collect::<Vec<_>>();
+    if !args.is_empty() {
+        return ops::cli(&args).await.map_err(Into::into);
+    }
     let db = env::var("MINDSTACK_DATABASE_URL")
         .map_err(|_| "Set MINDSTACK_DATABASE_URL to the PostgreSQL connection string")?;
     let root = env::var_os("MINDSTACK_ROOT")
@@ -247,6 +272,7 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
             return Err(format!("missing {name}, run native/build.sh first").into());
         }
     }
+    pages::index_covers(&root.join("assets/responsive"));
     ASSET_VERSION
         .set(asset_version(&root)?)
         .expect("one initialization");

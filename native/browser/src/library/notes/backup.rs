@@ -150,7 +150,7 @@ rest=&rest[end..];parts+=1
 }
 call(json!({"type":"replace","transfer":transfer,"parts":parts,"hash":file.hash,"previous":previous})).await?;
 if let Ok(Some(storage))=win().local_storage(){let _=storage.set_item(&key(),&file.folders.to_string());}
-go("/notes");Ok(())
+go("/notes?overview");Ok(())
 }.await;
     if result.is_err() {
         let _ = call(json!({"type":"release","transfer":transfer})).await;

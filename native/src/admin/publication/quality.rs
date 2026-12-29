@@ -143,130 +143,191 @@ fn chart(b: &Value, v2: bool, sources: &[Value]) -> Option<()> {
     }
     Some(())
 }
+
+fn block(b: &Value, v2: bool, sources: &[Value]) -> Option<()> {
+    let kind = field(b, "type");
+    match kind {
+        "heading" => check((b["level"] == 2 || b["level"] == 3) && yes(b, "text", 4, 130))?,
+        "paragraph" => {
+            check(yes(b, "text", 120, 1500))?;
+        }
+        "callout" => {
+            check(
+                matches!(field(b, "tone"), "insight" | "warning")
+                    && yes(b, "title", 4, 100)
+                    && yes(b, "text", 50, 900),
+            )?;
+        }
+        "diagram" => {
+            check(
+                yes(b, "title", 5, 120) && yes(b, "caption", 10, 350) && length(&b["steps"], 3, 9),
+            )?;
+            for s in rows(&b["steps"]) {
+                check(yes(s, "title", 2, 100) && yes(s, "description", 15, 300))?;
+            }
+        }
+        "chart" => chart(b, v2, sources)?,
+        "code" => check(
+            yes(b, "language", 1, 20)
+                && yes(b, "code", 50, 6000)
+                && yes(b, "caption", 15, 300)
+                && b["illustrative"] == true,
+        )?,
+        "quiz" => check(
+            yes(b, "question", 20, 350)
+                && strings(&b["options"], 2, 5)
+                && b["answerIndex"].as_u64()? < rows(&b["options"]).len() as u64
+                && yes(b, "explanation", 40, 550),
+        )?,
+        _ => return None,
+    }
+
+    Some(())
+}
 pub(super) fn validate(e: &Value) -> Option<()> {
-    let v2 = e["version"] == 2;
-    let date = field(e, "date").parse::<chrono::NaiveDate>().ok()?;
-    let start = date.and_hms_opt(0, 0, 0)?.and_utc().timestamp_millis();
-    let now = chrono::Utc::now().timestamp_millis();
+    check(inspect(e).0.is_empty())
+}
+// The HTTP gate and the offline command use exactly the same rules.
+pub(super) fn inspect(e: &Value) -> (Vec<String>, usize) {
+    if !e.is_object() {
+        return (vec!["not an object".into()], 0);
+    }
+    let mut errors = Vec::<String>::new();
     let raw = e.to_string();
-    check(
-        (v2 || e["version"] == 1)
-            && raw.encode_utf16().count() <= 180000
-            && !raw.contains("\\u0000")
-            && date.to_string() == field(e, "date")
-            && topic(e).is_some()
-            && yes(e, "title", 12, 120)
-            && yes(e, "excerpt", 60, 400)
-            && yes(e, "lead", 100, 1500)
-            && yes(e, "careerTip", 60, 1000)
-            && length(&e["sources"], 2, 5),
-    )?;
+    if raw.encode_utf16().count() > 180000 || raw.contains("\\u0000") {
+        return (vec!["payload exceeds size limit".into()], 0);
+    }
+    let v2 = e["version"] == 2;
+    if !v2 && e["version"] != 1 {
+        errors.push("unsupported content schema".into())
+    }
+    let start = field(e, "date")
+        .parse::<chrono::NaiveDate>()
+        .ok()
+        .filter(|d| d.to_string() == field(e, "date"))
+        .and_then(|d| d.and_hms_opt(0, 0, 0))
+        .map(|t| t.and_utc().timestamp_millis());
+    let now = chrono::Utc::now().timestamp_millis();
+    for (valid, msg) in [
+        (start.is_some(), "invalid date"),
+        (topic(e).is_some(), "invalid topic"),
+        (yes(e, "title", 12, 120), "invalid title"),
+        (yes(e, "excerpt", 60, 400), "invalid excerpt"),
+        (yes(e, "lead", 100, 1500), "invalid lead"),
+        (yes(e, "careerTip", 60, 1000), "missing career guidance"),
+        (length(&e["sources"], 2, 5), "needs 2-5 real sources"),
+    ] {
+        if !valid {
+            errors.push(msg.into())
+        }
+    }
     let sources = rows(&e["sources"]);
     let mut ids = vec![];
     let mut urls = HashSet::new();
-    for s in sources {
-        let stamp = time(s, "publishedAt")?;
-        check(
-            yes(s, "id", 2, 12)
-                && matches(field(s, "id"), "^s[0-9]+$")
-                && !ids.contains(&s["id"])
-                && s["topic"] == e["topic"]
-                && yes(s, "title", 8, 250)
-                && yes(s, "excerpt", 100, 9500)
-                && trusted(s, v2)
-                && urls.insert(field(s, "url"))
-                && (start - 176 * 3600000..start + 16 * 3600000).contains(&stamp),
-        )?;
-        ids.push(s["id"].clone());
-        if v2 {
-            check(
-                strings(&s["authors"], 1, 30)
-                    && yes(s, "organization", 2, 300)
-                    && yes(s, "version", 1, 100)
-                    && (stamp..=now).contains(&time(s, "checkedAt")?)
-                    && matches!(field(s, "verification"), "verified" | "pending_review")
-                    && [
-                        "researchQuestion",
-                        "method",
-                        "experimentalData",
-                        "limitations",
-                    ]
-                    .iter()
-                    .all(|k| yes(s, k, 5, 1500)),
-            )?
+    for (i, s) in sources.iter().enumerate() {
+        if !s.is_object() {
+            errors.push(format!("source {i}: invalid"));
+            continue;
+        }
+        if yes(s, "id", 2, 12) && matches(field(s, "id"), "^s[0-9]+$") && !ids.contains(&s["id"]) {
+            ids.push(s["id"].clone())
+        } else {
+            errors.push(format!("source {i}: duplicate/invalid id"))
+        }
+        if s["topic"] != e["topic"] || !yes(s, "title", 8, 250) || !yes(s, "excerpt", 100, 9500) {
+            errors.push(format!("source {i}: insufficient evidence"))
+        }
+        if !trusted(s, v2) || !urls.insert(field(s, "url")) {
+            errors.push(format!("source {i}: untrusted/duplicate URL"))
+        }
+        let stamp = time(s, "publishedAt");
+        if !start
+            .zip(stamp)
+            .is_some_and(|(t, p)| (t - 176 * 3600000..t + 16 * 3600000).contains(&p))
+        {
+            errors.push(format!("source {i}: outside last 7 days"))
+        }
+        if v2
+            && !(strings(&s["authors"], 1, 30)
+                && yes(s, "organization", 2, 300)
+                && yes(s, "version", 1, 100)
+                && stamp
+                    .zip(time(s, "checkedAt"))
+                    .is_some_and(|(p, c)| (p..=now).contains(&c))
+                && matches!(field(s, "verification"), "verified" | "pending_review")
+                && [
+                    "researchQuestion",
+                    "method",
+                    "experimentalData",
+                    "limitations",
+                ]
+                .iter()
+                .all(|k| yes(s, k, 5, 1500)))
+        {
+            errors.push(format!("source {i}: v2 provenance"))
         }
     }
     if v2 {
-        evidence(&e["evidence"], &ids, sources, now)?;
-        let history = e["revisions"].as_array()?;
-        check(history.len() <= 20)?;
+        if evidence(&e["evidence"], &ids, sources, now).is_none() {
+            errors.push("edition: evidence declaration / location".into())
+        }
+        if !e["revisions"].is_array() || rows(&e["revisions"]).len() > 20 {
+            errors.push("invalid revision history".into())
+        }
         let mut last = i64::MIN;
-        for (i, r) in history.iter().enumerate() {
-            let at = time(r, "correctedAt")?;
-            check(
-                r["number"] == i + 1
-                    && (last..=now).contains(&at)
-                    && yes(r, "summary", 10, 1000)
-                    && matches(field(r, "previousFingerprint"), "^[a-f0-9]{64}$"),
-            )?;
-            last = at
+        for (i, r) in rows(&e["revisions"]).iter().enumerate() {
+            let at = time(r, "correctedAt");
+            if !(r["number"] == i + 1
+                && at.is_some_and(|t| (last..=now).contains(&t))
+                && yes(r, "summary", 10, 1000)
+                && matches(field(r, "previousFingerprint"), "^[a-f0-9]{64}$"))
+            {
+                errors.push(format!("invalid revision {i}"))
+            }
+            last = at.unwrap_or(last);
         }
     }
-    check(ids.contains(&e["primarySourceId"]) && length(&e["blocks"], 15, 50))?;
+    if !ids.contains(&e["primarySourceId"]) {
+        errors.push("missing primary source".into())
+    }
+    if !length(&e["blocks"], 15, 50) {
+        errors.push("needs 15-50 blocks".into())
+    }
     let mut narrative = field(e, "lead").to_owned();
     let mut counts = HashMap::new();
-    for b in rows(&e["blocks"]) {
+    for (i, b) in rows(&e["blocks"]).iter().enumerate() {
         let kind = field(b, "type");
         *counts.entry(kind).or_insert(0) += 1;
-        if !matches!(kind, "heading" | "code") {
-            let used = rows(&b["sourceIds"]);
-            check(strings(&b["sourceIds"], 1, 5) && used.iter().all(|id| ids.contains(id)))?;
-            if v2 {
-                evidence(b, used, sources, now)?
-            }
+        if block(b, v2, sources).is_none() {
+            let msg = match kind {
+                "heading" | "paragraph" | "callout" | "diagram" | "quiz" => kind,
+                "chart" => "chart must be illustrative or have valid provenance",
+                "code" => "example code",
+                "" => "invalid",
+                _ => "unknown component",
+            };
+            errors.push(format!("block {i}: {msg}"))
         }
         match kind {
-            "heading" => check((b["level"] == 2 || b["level"] == 3) && yes(b, "text", 4, 130))?,
-            "paragraph" => {
-                check(yes(b, "text", 120, 1500))?;
-                narrative.push_str(field(b, "text"))
-            }
-            "callout" => {
-                check(
-                    matches!(field(b, "tone"), "insight" | "warning")
-                        && yes(b, "title", 4, 100)
-                        && yes(b, "text", 50, 900),
-                )?;
-                narrative.push_str(field(b, "text"))
-            }
+            "callout" | "paragraph" => narrative.push_str(field(b, "text")),
             "diagram" => {
-                check(
-                    yes(b, "title", 5, 120)
-                        && yes(b, "caption", 10, 350)
-                        && length(&b["steps"], 3, 9),
-                )?;
                 for s in rows(&b["steps"]) {
-                    check(yes(s, "title", 2, 100) && yes(s, "description", 15, 300))?;
                     narrative.push_str(field(s, "description"))
                 }
             }
-            "chart" => chart(b, v2, sources)?,
-            "code" => check(
-                yes(b, "language", 1, 20)
-                    && yes(b, "code", 50, 6000)
-                    && yes(b, "caption", 15, 300)
-                    && b["illustrative"] == true,
-            )?,
-            "quiz" => check(
-                yes(b, "question", 20, 350)
-                    && strings(&b["options"], 2, 5)
-                    && b["answerIndex"].as_u64()? < rows(&b["options"]).len() as u64
-                    && yes(b, "explanation", 40, 550),
-            )?,
-            _ => return None,
+            _ => {}
+        }
+        if !matches!(kind, "heading" | "code") {
+            let used = rows(&b["sourceIds"]);
+            if !strings(&b["sourceIds"], 1, 5) || !used.iter().all(|id| ids.contains(id)) {
+                errors.push(format!("block {i}: missing/verifiably invalid citations"))
+            }
+            if v2 && evidence(b, used, sources, now).is_none() {
+                errors.push(format!("block {i}: evidence declaration / location"))
+            }
         }
     }
-    for (kind, count) in [
+    for (kind, min) in [
         ("heading", 5),
         ("paragraph", 8),
         ("callout", 1),
@@ -275,33 +336,42 @@ pub(super) fn validate(e: &Value) -> Option<()> {
         ("code", 1),
         ("quiz", 2),
     ] {
-        check(*counts.get(kind)? >= count)?
-    }
-    let p = &e["practice"];
-    check(
-        yes(p, "title", 6, 120)
-            && (15..=60).contains(&p["minutes"].as_i64()?)
-            && strings(&p["steps"], 2, 6)
-            && yes(p, "acceptance", 30, 800)
-            && strings(&e["takeaways"], 3, 3)
-            && length(&e["otherUpdates"], 1, 3),
-    )?;
-    for u in rows(&e["otherUpdates"]) {
-        check(
-            ids.contains(&u["sourceId"])
-                && u["sourceId"] != e["primarySourceId"]
-                && yes(u, "summary", 40, 400),
-        )?;
-        if v2 {
-            evidence(u, std::slice::from_ref(&u["sourceId"]), sources, now)?
+        if counts.get(kind).copied().unwrap_or(0) < min {
+            errors.push(format!("missing block: {kind}"))
         }
     }
-    check(
-        (2600..=11000).contains(&narrative.encode_utf16().count())
-            && narrative
-                .chars()
-                .filter(|c| ('\u{4e00}'..='\u{9fff}').contains(c))
-                .count()
-                >= 1600,
-    )
+    let p = &e["practice"];
+    if !(yes(p, "title", 6, 120)
+        && p["minutes"]
+            .as_i64()
+            .is_some_and(|n| (15..=60).contains(&n))
+        && strings(&p["steps"], 2, 6)
+        && yes(p, "acceptance", 30, 800))
+    {
+        errors.push("practice / acceptance missing".into())
+    }
+    if !strings(&e["takeaways"], 3, 3) {
+        errors.push("requires three takeaways".into())
+    }
+    if !length(&e["otherUpdates"], 1, 3)
+        || rows(&e["otherUpdates"]).iter().any(|u| {
+            !ids.contains(&u["sourceId"])
+                || u["sourceId"] == e["primarySourceId"]
+                || !yes(u, "summary", 40, 400)
+                || v2 && evidence(u, std::slice::from_ref(&u["sourceId"]), sources, now).is_none()
+        })
+    {
+        errors.push("other updates invalid".into())
+    }
+    let count = narrative.encode_utf16().count();
+    if !(2600..=11000).contains(&count)
+        || narrative
+            .chars()
+            .filter(|c| ('一'..='鿿').contains(c))
+            .count()
+            < 1600
+    {
+        errors.push("depth / Chinese length gate failed".into())
+    }
+    (errors, count)
 }

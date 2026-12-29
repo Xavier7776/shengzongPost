@@ -148,7 +148,7 @@ fn auth_click(el: &Element) {
                 error(&f, "");
                 f.unchecked_into::<HtmlFormElement>().reset();
             }
-            let _ = d.show_modal();
+            let _ = d.show();
         }
         if el.id() == "resend" {
             reset("send-code")
@@ -193,10 +193,15 @@ pub fn bookmark(button: Element, toggle: bool) {
             }
             let on = data(&r).await?["bookmarked"] == true;
             let title = if on { "取消收藏" } else { "收藏文章" };
-            button.class_list().toggle_with_force("is-bookmarked", on)?;
-            button.set_attribute("aria-pressed", if on { "true" } else { "false" })?;
-            button.set_attribute("aria-label", title)?;
-            button.set_attribute("title", title)?;
+            for b in elements("[data-action=bookmark]") {
+                b.class_list().toggle_with_force("is-bookmarked", on)?;
+                b.set_attribute("aria-pressed", if on { "true" } else { "false" })?;
+                b.set_attribute("aria-label", title)?;
+                b.set_attribute("title", title)?;
+                if let Some(s) = b.query_selector("span")? {
+                    s.set_text_content(Some(if on { "已收藏" } else { "收藏" }));
+                }
+            }
             Ok(())
         }
         .await;
@@ -315,6 +320,34 @@ pub fn init() -> Result<(), JsValue> {
     Ok(())
 }
 
+fn refresh_bell() {
+    spawn_local(async {
+        let Ok(r) = request("/api/notifications/unread-count", "GET", &Value::Null, None).await
+        else {
+            return;
+        };
+        let Ok(count) = data(&r).await else { return };
+        let unread = count["count"].as_u64().unwrap_or_default();
+        let text = if unread > 99 {
+            "99+".to_string()
+        } else {
+            unread.to_string()
+        };
+        for badge in elements("[data-bell] span") {
+            badge.set_text_content(Some(&text));
+            let _ = badge.toggle_attribute_with_force("hidden", unread == 0);
+        }
+    })
+}
+fn toggle_account(b: &Element, open: bool) {
+    let _ = b.set_attribute("aria-expanded", if open { "true" } else { "false" });
+    if let Some(d) = b.next_element_sibling() {
+        let _ = d.toggle_attribute_with_force("hidden", !open);
+    }
+    if let Ok(Some(arrow)) = b.query_selector(".lucide-chevron-down") {
+        let _ = arrow.class_list().toggle_with_force("rotate-180", open);
+    }
+}
 async fn menu() -> Result<(), JsValue> {
     let response = request("/account-menu", "GET", &Value::Null, None).await?;
     if response.status() != 200 {
@@ -327,21 +360,83 @@ async fn menu() -> Result<(), JsValue> {
         .await?
         .as_string()
         .ok_or("menu")?;
-    let menu = DomParser::new()?
-        .parse_from_string(&html, SupportedType::TextHtml)?
-        .query_selector("[data-menu]")?
-        .ok_or("menu")?;
+    let fragment = DomParser::new()?.parse_from_string(&html, SupportedType::TextHtml)?;
+    let part = |selector: &str| {
+        fragment
+            .query_selector(selector)?
+            .ok_or(JsValue::from_str("account menu"))
+    };
+    let menu = part("[data-menu]")?;
     shop::load_cursor(&menu)?;
-    for a in elements("#bar a[href='/login']") {
-        a.replace_with_with_node_1(&menu.clone_node_with_deep(true)?)?;
+    let bell = part("[data-bell]")?;
+    if let Some(search) = find("#bar a[href='/search']") {
+        search.before_with_node_1(&bell.clone_node_with_deep(true)?)?;
+    }
+    if let Some(a) = find("[data-mobile-login]") {
+        a.before_with_node_1(&bell)?;
+        let mobile = part("[data-mobile-user]")?;
+        a.replace_with_with_node_1(&mobile)?;
+    }
+    if let Some(a) = find("[data-desktop-login]") {
+        if menu.has_attribute("data-admin") {
+            if let Some(group) = a.parent_element() {
+                group
+                    .class_list()
+                    .remove_3("md:absolute", "md:left-1/2", "md:-translate-x-1/2")?;
+                for (before, after) in [
+                    ("space-x-5", "space-x-3"),
+                    ("lg:space-x-8", "lg:space-x-5"),
+                    ("xl:space-x-10", "xl:space-x-8"),
+                ] {
+                    group.class_list().replace(before, after)?;
+                }
+            }
+            for link in elements("#bar a[href='/notes'],#drawer a[href='/notes']") {
+                link.set_attribute("href", "/study")?;
+                link.query_selector("span.capitalize")?
+                    .unwrap_or_else(|| link.clone())
+                    .set_text_content(Some("学习"));
+                if win().location().pathname()?.starts_with("/study/")
+                    && link.closest("#bar")?.is_some()
+                {
+                    link.class_list()
+                        .remove_2("text-gray-600", "hover:text-gray-900")?;
+                    link.class_list().add_1("text-gray-900")?;
+                    link.insert_adjacent_html("beforeend",r#"<span class="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 rounded-full"></span>"#)?;
+                }
+            }
+        }
+        a.replace_with_with_node_1(&menu)?;
     }
     if let Some(a) = find("#drawer a[href='/login']") {
-        a.set_attribute("href", "/profile")?;
-        a.set_text_content(Some("编辑资料"));
+        let logout = part("[data-mobile-logout]")?;
+        a.replace_with_with_node_1(&logout)?;
+        if let Some(search) = find("#drawer a[href='/search']") {
+            let user = part("[data-drawer-user]")?;
+            search.after_with_node_1(&user)?;
+        }
     }
+    if win().location().pathname()? != "/notifications" {
+        refresh_bell();
+        let tick = Closure::<dyn Fn()>::new(refresh_bell);
+        win().set_interval_with_callback_and_timeout_and_arguments_0(
+            tick.as_ref().unchecked_ref(),
+            60_000,
+        )?;
+        tick.forget();
+    }
+    listen(&doc(), "mousedown", |e| {
+        if let Some(el) = target(&e)
+            && el.closest("[data-menu]").ok().flatten().is_none()
+            && let Some(b) = find("[data-toggle-menu][aria-expanded=true]")
+        {
+            toggle_account(&b, false);
+        }
+    })?;
     listen(&doc(), "click", |e| {
         let Some(el) = target(&e) else { return };
         if el.closest("[data-logout]").ok().flatten().is_some() {
+            navigation::close();
             spawn_local(async {
                 if request("/api/auth/signout", "POST", &Value::Null, None)
                     .await
@@ -355,10 +450,7 @@ async fn menu() -> Result<(), JsValue> {
         for b in elements("[data-toggle-menu]") {
             let open = selected.as_ref() == Some(&b)
                 && b.get_attribute("aria-expanded").as_deref() != Some("true");
-            let _ = b.set_attribute("aria-expanded", if open { "true" } else { "false" });
-            if let Some(d) = b.next_element_sibling() {
-                let _ = d.toggle_attribute_with_force("hidden", !open);
-            }
+            toggle_account(&b, open);
         }
     })
 }

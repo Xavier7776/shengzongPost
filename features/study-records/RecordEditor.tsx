@@ -23,6 +23,9 @@ export type TaskRecordDraft = ReturnType<typeof recordFields> & { recordId: stri
 type Props = {
   entry: SavedEntry | null
   draft?: TaskRecordDraft
+  early?: boolean
+  resource?: string
+  quiz?: string[]
   onDraftChange?: (draft: TaskRecordDraft) => void
   today: string
   busy: boolean
@@ -30,14 +33,15 @@ type Props = {
   onCancel: () => void
 }
 
-export default function RecordEditor({ entry, draft, onDraftChange, today, busy, onSave, onCancel }: Props) {
+export default function RecordEditor({ entry, draft, early, resource, quiz, onDraftChange, today, busy, onSave, onCancel }: Props) {
   const id = useId()
   const titleRef = useRef<HTMLInputElement>(null)
   const draftId = useRef<string | undefined>(undefined)
   const [titleError, setTitleError] = useState('')
 
+  const questionRef = useRef<HTMLParagraphElement>(null)
   const outcomeRef = useRef<HTMLSelectElement>(null)
-  useEffect(() => { (draft ? outcomeRef.current : titleRef.current)?.focus() }, [draft])
+  useEffect(() => { (questionRef.current ?? (draft ? outcomeRef.current : titleRef.current))?.focus() }, [draft])
 
   function clearTitleError(event: ChangeEvent<HTMLInputElement>) {
     event.currentTarget.setCustomValidity('')
@@ -69,11 +73,17 @@ export default function RecordEditor({ entry, draft, onDraftChange, today, busy,
     <form onSubmit={submit} onChange={event => {
       if (draft && onDraftChange) onDraftChange({ ...recordFields(event.currentTarget), recordId: draft.recordId })
     }} method="post" aria-labelledby={id + '-heading'} className="mt-7 rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
-      <h2 id={id + '-heading'} className="mb-5 text-xl font-bold tracking-tight">{entry ? '编辑记录' : '新增记录'}</h2>
+      <h2 id={id + '-heading'} className="mb-5 text-xl font-bold tracking-tight">{entry ? '编辑记录' : early ? '提前完成明日任务' : quiz ? '文章自测' : '新增记录'}</h2>
+      {early && <p data-early-info>计入明天的计划，不占用今天的学习时间。</p>}
+      {resource?.startsWith('https://') && <a href={resource} target="_blank" rel="noreferrer">{draft?.track === 'algorithm' ? '打开题目' : '查看学习资料'}</a>}
+      {quiz && <div data-quiz>
+        <p ref={questionRef} tabIndex={-1}>{quiz[0]}</p>
+        <details><summary>查看参考要点</summary><p>{quiz[1]}</p></details>
+      </div>}
       <fieldset disabled={busy} className="min-w-0 space-y-4">
         <div>
           <label htmlFor={id + '-title'} className="mb-1.5 block text-sm font-medium">学习内容（必填）</label>
-          <input id={id + '-title'} ref={titleRef} name="title" required maxLength={limits.title}
+          <input id={id + '-title'} ref={titleRef} name="title" readOnly={early || Boolean(quiz)} required maxLength={limits.title}
             aria-invalid={Boolean(titleError)} aria-describedby={titleError ? id + '-title-error' : undefined}
             className={control + ' aria-[invalid=true]:border-red-700'} defaultValue={entry?.title ?? draft?.title} onChange={clearTitleError} />
           <p id={id + '-title-error'} role="status" className={titleError ? 'mt-1 text-sm text-red-700' : 'sr-only'}>{titleError}</p>
@@ -81,7 +91,7 @@ export default function RecordEditor({ entry, draft, onDraftChange, today, busy,
         <div className="grid min-w-0 gap-4 min-[390px]:grid-cols-2 md:grid-cols-4">
           <div className="min-w-0">
             <label htmlFor={id + '-date'} className="mb-1.5 block text-sm font-medium">日期</label>
-            <input id={id + '-date'} name="date" type="date" required min="1000-01-01" max="9999-12-31" className={control} defaultValue={entry?.date ?? draft?.date ?? today} />
+            <input id={id + '-date'} name="date" type="date" readOnly={early} required min="1000-01-01" max="9999-12-31" className={control} defaultValue={entry?.date ?? draft?.date ?? today} />
           </div>
           <div className="min-w-0">
             <label htmlFor={id + '-track'} className="mb-1.5 block text-sm font-medium">方向</label>
@@ -103,7 +113,7 @@ export default function RecordEditor({ entry, draft, onDraftChange, today, busy,
           </div>
         </div>
         <div>
-          <label htmlFor={id + '-note'} className="mb-1.5 block text-sm font-medium">笔记（选填）</label>
+          <label htmlFor={id + '-note'} className="mb-1.5 block text-sm font-medium">{quiz ? '我的回答（选填）' : '笔记（选填）'}</label>
           <textarea id={id + '-note'} name="note" rows={3} className={control} maxLength={limits.note} defaultValue={entry?.note ?? draft?.note} />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -112,7 +122,7 @@ export default function RecordEditor({ entry, draft, onDraftChange, today, busy,
           </label>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={button} onClick={onCancel}>取消</button>
-            <button type="submit" className={primary}>{busy ? '保存中…' : '保存记录'}</button>
+            <button type="submit" className={primary}>{busy ? '保存中…' : early ? '确认提前完成' : '保存记录'}</button>
           </div>
         </div>
       </fieldset>

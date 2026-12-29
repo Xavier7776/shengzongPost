@@ -8,7 +8,7 @@ use axum::{
 };
 use maud::html;
 use std::net::SocketAddr;
-mod social;
+pub(crate) mod social;
 pub fn routes() -> Router<PgPool> {
     Router::new()
         .route("/notifications", get(notifications))

@@ -35,7 +35,7 @@ const prerequisites: Partial<Record<string, string[]>> = {
 const lesson = (id: string, track: Track, phase: number, minutes: number, reviewable: boolean, url = sourceLinks[id]): Unit =>
   ({ id, title: studyPilotTitles[id] ?? id, track, phase, minutes, reviewable, url })
 
-const titleStages = [['read', '理解'], ['lab', '验证'], ['recall', '复述']] as const
+const titleStages = [['read', '理解'], ['recall', '自测']] as const
 const findPhase = (number: number, boundaries: number[]) => boundaries.findIndex(max => number <= max) + 1
 const algorithmOrder = (id: number) => foundations.includes(id) ? foundations.indexOf(id) : foundations.length
 const catalog: Unit[] = [

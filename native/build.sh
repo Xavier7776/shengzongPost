@@ -3,6 +3,7 @@ set -eu
 cd "$(dirname "$0")"
 cargo build --locked --release --target wasm32-unknown-unknown -p mindstack-browser
 mkdir -p dist
+sh ocr.sh
 cp assets/*.css dist/
 cp ../features/desk/desk.module.css dist/desk.css
 wasm-bindgen --target web --no-typescript --out-name site --out-dir dist \

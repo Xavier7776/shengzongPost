@@ -13,6 +13,7 @@ import { addDays, defaultDay, defaultPlan, type SavedPlan, type StudyPlan } from
 import { deferDay, planSchedule, type PlannedTask } from './planner'
 import { DayEditor } from './PlanForms'
 import PlanDay from './PlanDay'
+import quizzes from '@/native/assets/article-quizzes.json'
 
 const api = '/api/admin/study-plan'
 const noRecords: readonly SavedEntry[] = []
@@ -209,14 +210,16 @@ export default function StudyWorkspace({ owner, bank, start, initialPlan, initia
       setRecordList(previous => [...(previous ?? noRecords).filter(record => record.id !== id), { ...recorded, revision: 1 }]
         .sort((a, b) => b.date.localeCompare(a.date) || b.recordedAt - a.recordedAt))
       setRecordDraft(null)
-      setNotice('学习已记录，后续安排已更新。')
-      window.requestAnimationFrame(() => document.getElementById('day-plan-heading')?.focus())
+      setNotice(recordDraft && recordDraft.planDate > today ? '已提前完成，计入明天的计划。' : '学习已记录，后续安排已更新。')
+      window.requestAnimationFrame(() => document.getElementById(recorded.date > today ? 'upcoming-title' : 'day-plan-heading')?.focus())
       await refreshRecords().catch(() => undefined)
     })
   }
 
   const disabled = busy || unavailable
-  const preparing = recordDraft && recordDraft.planDate === date
+  const early = recordDraft?.planDate === addDays(today, 1)
+  const preparing = recordDraft && (recordDraft.planDate === date || early)
+  const resource = early ? schedule.get(recordDraft.planDate)?.tasks.find(t => t.id === recordDraft.id)?.url : undefined
   return <LearningDesk records={recordList} owner={owner} bank={bank} start={start} today={today} tasks={practice=><>
     <p role="status" className={notice ? 'mt-3 text-sm font-medium text-blue-800' : 'sr-only'}>{notice}</p>
     {error && <div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2">
@@ -229,7 +232,8 @@ export default function StudyWorkspace({ owner, bank, start, initialPlan, initia
     </div>}
 
         <PlanDay schedule={schedule} justSaved={justSaved} practice={practice} date={date} today={today} day={daily} options={selectedDay} busy={disabled} canRecord={Boolean(recordList)}
-          editing={editDay && (date < today || (!daily.sundayRest && !daily.paused))} activeTaskId={preparing ? recordDraft.id : undefined}
+          editing={editDay && (date < today || (!daily.sundayRest && !daily.paused))} activeTaskId={preparing && !early ? recordDraft.id : undefined}
+          earlyTaskId={early ? recordDraft.id : undefined}
           onTogglePause={toggleTodayPause}
           onEdit={() => { setRecordDraft(null); setEditDay(!editDay) }} onRecord={openRecord}
           editor={editDay ? <DayEditor key={date + saved.revision} value={selectedDay} disabled={disabled} onCancel={() => setEditDay(false)}
@@ -241,7 +245,8 @@ export default function StudyWorkspace({ owner, bank, start, initialPlan, initia
             onSave={async day => {
               if (!day) { setError('请检查当天的计划设置。'); return }
               if (await commit({ ...snapshot, days: { ...snapshot.days, [date]: day } }, '已保存当天的安排，后续计划已更新。')) setEditDay(false)
-            }} /> : preparing ? <RecordEditor key={recordDraft.key} entry={null} draft={recordDraft.entry} today={today}
+            }} /> : preparing ? <RecordEditor key={recordDraft.key} entry={null} draft={recordDraft.entry} today={today} early={early}
+              resource={resource} quiz={quizzes[recordDraft.id as keyof typeof quizzes]}
               onDraftChange={entry => taskDrafts.current.set(recordDraft.key, entry)} busy={disabled} onSave={saveTask}
               onCancel={() => {
                 taskDrafts.current.delete(recordDraft.key)

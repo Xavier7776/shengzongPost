@@ -7,6 +7,7 @@ use axum::{
     routing::post,
 };
 use std::net::SocketAddr;
+mod about;
 mod profile;
 mod research;
 mod services;

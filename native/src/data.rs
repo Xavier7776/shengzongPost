@@ -57,13 +57,21 @@ pub async fn post(pool: &PgPool, slug: &str) -> Result<Value> {
         p.created_at,u.name AS author_name,p.cover_image FROM posts p LEFT JOIN users u ON p.author_id=u.id
         WHERE p.published AND p.slug=$1) c").bind(slug).fetch_optional(pool).await?.ok_or_else(missing)
 }
+pub const SEARCH_SQL: &str = include_str!("../sql/search.sql");
 pub async fn search(pool: &PgPool, params: &Value) -> Result<Value> {
+    search_on(pool, params, SEARCH_SQL).await
+}
+pub(crate) async fn search_on<'a>(
+    pool: impl sqlx::Executor<'a, Database = sqlx::Postgres>,
+    params: &Value,
+    sql: &str,
+) -> Result<Value> {
     let mut query = run("search.parse", params)?;
     let p = run("search.plan", &query)?;
     let (results, counts) = if field(&query, "q").is_empty() {
         (json!([]), json!({}))
     } else {
-        let r = sqlx::query(include_str!("../sql/search.sql"))
+        let r = sqlx::query(sql)
             .bind(field(&query, "q"))
             .bind(field(&p, "term"))
             .bind(field(&p, "prefix"))

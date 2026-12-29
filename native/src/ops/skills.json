@@ -1,0 +1,119 @@
+{
+  "queries": [
+    "ai skills",
+    "agent skills",
+    "claude skills",
+    "mcp tools",
+    "llm skills",
+    "ai agent capabilities",
+    "cursor skills",
+    "copilot skills",
+    "ai assistant skills",
+    "nature skills"
+  ],
+  "exclude": [
+    "awesome-",
+    "-awesome",
+    "awesome_",
+    "_awesome",
+    "-list",
+    "-resources",
+    "-collection",
+    "-curated"
+  ],
+  "categories": [
+    [
+      "coding",
+      [
+        "code",
+        "programming",
+        "developer",
+        "ide",
+        "debug",
+        "refactor",
+        "test",
+        "api",
+        "sdk",
+        "coding",
+        "copilot",
+        "autocomplete",
+        "lint",
+        "compiler"
+      ]
+    ],
+    [
+      "research",
+      [
+        "research",
+        "paper",
+        "academic",
+        "analysis",
+        "data",
+        "study",
+        "science",
+        "arxiv",
+        "scholar",
+        "literature"
+      ]
+    ],
+    [
+      "creative",
+      [
+        "creative",
+        "design",
+        "art",
+        "music",
+        "write",
+        "content",
+        "image",
+        "video",
+        "generate",
+        "paint",
+        "draw",
+        "storytelling"
+      ]
+    ],
+    [
+      "automation",
+      [
+        "automation",
+        "workflow",
+        "pipeline",
+        "agent",
+        "bot",
+        "task",
+        "orchestrat",
+        "rpa",
+        "scheduling",
+        "ci/cd"
+      ]
+    ],
+    [
+      "productivity",
+      [
+        "productivity",
+        "management",
+        "organization",
+        "planning",
+        "schedule",
+        "todo",
+        "note",
+        "calendar",
+        "crm"
+      ]
+    ]
+  ],
+  "known": {
+    "andrej-karpathy-skills": "Andrej Karpathy 推荐的 Claude Code 技能配置文件，通过一个 CLAUDE.md 文件提升 AI 编程助手的代码质量。涵盖最佳实践、常见陷阱规避、代码审查规则等，是使用 Claude Code 的必备配置。",
+    "agent-skills": "生产级 AI 编程代理技能库，收录了经过验证的工作流、质量门禁和最佳实践。涵盖代码审查、测试编写、文档生成、部署运维等工程技能，适合企业级项目使用。",
+    "scientific-agent-skills": "将 AI 代理转变为 AI 科学家的技能库，全球 16 万+ 科学家使用。涵盖论文阅读、实验设计、数据分析、文献综述等科研技能，是科研工作者的 AI 助手。",
+    "claude-skills": "337 个 Claude Code 技能集合，包含 30+ 代理、70+ 自定义命令、330+ 技能。支持自定义参考、脚本、模板等，是 Claude Code 技能的百科全书。",
+    "Agent-Skills-for-Context-Engineering": "上下文工程的代理技能大全，涵盖多代理架构、生产环境代理系统设计。提供技能模板、最佳实践、架构模式，适合构建复杂的 AI 代理系统。",
+    "skills": "MiniMax AI 官方技能库，提供中文版 Claude Code 技能。包含代码审查、PR 规范、贡献指南等工程技能，适合中文开发者使用。",
+    "AI-Research-SKILLs": "开源 AI 研究和工程技能库，适用于任何 AI 模型。打包技能和你的专业知识，让 AI 代理具备专业领域能力。",
+    "browser-tools-mcp": "MCP 浏览器工具服务器，支持从 Cursor 等 IDE 直接监控浏览器日志。内置 NextJS 专用提示、网络请求分析、DOM 检查等技能。",
+    "ai-marketing-skills": "开源 AI 营销技能库，涵盖增长实验、销售漏斗、内容运营、外呼、SEO 和财务自动化。是营销团队的 AI 助手。",
+    "claude-code-plugins-plus-skills": "425 个插件、2810 个技能、200 个代理的 Claude Code 技能市场。通过 ccpi CLI 工具安装，是最大的 Claude Code 技能集合。",
+    "nature-skills": "自然语言处理技能包，提供文本分类、情感分析、命名实体识别、摘要生成等 NLP 能力。可集成到 AI 代理中，增强语言理解能力。"
+  }
+}

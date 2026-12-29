@@ -53,10 +53,11 @@ pub async fn skill(State(pool): State<PgPool>, Param(slug): Param<String>) -> Re
         .take(6)
         .collect();
     let detail = include!("skill_view.rs");
-    page(
+    layout::detail(
         &format!("/skills/{}", segment(&slug)),
         &format!("{name} — MindStack."),
         detail,
+        &s,
     )
 }
 

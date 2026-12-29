@@ -23,25 +23,51 @@ fn options(items: &[(&str, &str)], current: &str) -> Markup {
 fn cancel() -> Markup {
     html! {button type="button" class=(button(false)) data-action="cancel"{"取消"}}
 }
-pub fn record(i: usize, t: &Value, date: &str) -> Markup {
+pub(super) static QUIZZES: LazyLock<Value> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../../assets/article-quizzes.json")).unwrap()
+});
+pub fn record(i: usize, t: &Value, date: &str, early: bool) -> Markup {
+    let quiz = &QUIZZES[field(t, "id")];
+    let kind = if early { "early" } else { "record" };
+    let heading = if early {
+        "提前完成明日任务"
+    } else if quiz.is_array() {
+        "文章自测"
+    } else {
+        "新增记录"
+    };
     let track = field(t, "track");
-    html! {div id=(format!("record-{i}")) class="col-span-full [&>form]:mt-1" data-editor{
-        form method="post" data-record=(i) class="mt-7 rounded-xl border border-slate-200 bg-white p-4 sm:p-6" aria-label="新增记录"{
-            h2 class="mb-5 text-xl font-bold tracking-tight"{"新增记录"}
+    html! {div id=(format!("{kind}-{i}")) class="col-span-full [&>form]:mt-1" data-editor{
+        form method="post" data-record=(i) data-early[early] class="mt-7 rounded-xl border border-slate-200 bg-white p-4 sm:p-6" aria-label=(heading){
+            h2 tabindex="-1" class="mb-5 text-xl font-bold tracking-tight"{(heading)}
+            @if early {
+                p data-early-info{"计入明天的计划，不占用今天的学习时间。"}
+                @if let Some(url)=t["href"].as_str().filter(|url|url.starts_with("https://")){
+                    a href=(url) target="_blank" rel="noreferrer" {
+                        (if track=="algorithm" {"打开题目"} else {"查看学习资料"})(icon("arrow-up-right","size-4"))
+                    }
+                }
+            }
+            @if let Some(question)=quiz[0].as_str(){
+                div data-quiz{
+                    p tabindex="-1" data-question{(question)}
+                    details{summary{"查看参考要点"} p{(quiz[1].as_str().unwrap_or_default())}}
+                }
+            }
             fieldset class="min-w-0 space-y-4"{
-                label class=(LABEL){"学习内容（必填）" input name="title" required maxlength="160" value=(field(t,"title")) class=(control());}
+                label class=(LABEL){"学习内容（必填）" input name="title" readonly[early || quiz.is_array()] required maxlength="160" value=(field(t,"title")) class=(control());}
                 div class="grid min-w-0 gap-4 min-[390px]:grid-cols-2 md:grid-cols-4"{
-                    label class=(LABEL){"日期" input name="date" type="date" required min="1000-01-01" max="9999-12-31" class=(control()) value=(date);}
+                    label class=(LABEL){"日期" input name="date" type="date" readonly[early] required min="1000-01-01" max="9999-12-31" class=(control()) value=(date);}
                     label class=(LABEL){"方向" select name="track" class=(control()){(options(&TRACKS,if track=="balanced"{"other"}else{track}))}}
                     label class=(LABEL){"用时（分钟）" input name="minutes" type="number" required min="1" max="600" value=(t["minutes"].as_i64().unwrap_or(30).min(600)) class=(control());}
                     label class=(LABEL){"学习结果" select name="outcome" required class=(control()){option value="" disabled selected{"选择结果"} (options(&OUTCOMES,""))}}
                 }
-                label class=(LABEL){"笔记（选填）" textarea name="note" rows="3" maxlength="4000" class=(control()){}}
+                label class=(LABEL){(if quiz.is_array(){"我的回答（选填）"}else{"笔记（选填）"}) textarea name="note" rows="3" maxlength="4000" class=(control()){}}
                 div class="flex flex-wrap items-center justify-between gap-3"{
                     label class="inline-flex min-h-12 cursor-pointer items-center gap-2 text-sm font-medium"{
                         input name="review" type="checkbox" class="h-4 w-4 accent-blue-700" checked[t["review"]==true||t["practice"]==true]; "这次是复习"
                     }
-                    div class="flex flex-wrap gap-2"{(cancel()) button type="submit" class=(button(true)){"保存记录"}}
+                    div class="flex flex-wrap gap-2"{(cancel()) button type="submit" class=(button(true)){(if early {"确认提前完成"}else{"保存记录"})}}
                 }
             }
         }
@@ -69,25 +95,33 @@ pub fn edit(day: &Value) -> Markup {
         }
     }}
 }
-pub fn history(records: &Value) -> Markup {
+pub fn history(records: &Value, date: &str) -> Markup {
     html! {dialog class="dialog" id="study-history" aria-label="历史记录"{
-        header{h2{"历史记录"}button aria-label="关闭" data-action="close-history"{(icon("x","size-5"))}}
-        div class="history"{
-            div.switches{@for (tab,label) in [("tasks","任务"),("notes","笔记"),("questions","刷题")]{button data-action=(format!("archive/{tab}")) aria-pressed=(tab=="tasks"){(label)}}}
-            input id="history-search" type="search" aria-label="查找历史记录" placeholder="按日期或关键词查找";
-            p id="history-info" role="status" hidden{}
-            p id="no-results" hidden[!rows(records).is_empty()]{"暂无历史记录。"}
-            @for group in rows(records).chunk_by(|a,b|a["date"]==b["date"]){
-                section data-log="tasks" data-day=(field(&group[0],"date")){h3{(field(&group[0],"date"))}
-                @for row in group{
-                    div class="log"{(icon("circle-check","")) div{
-                        b{(field(row,"title"))}
-                        small{(row["minutes"].as_i64().unwrap_or(0))" 分钟 · "(label(&OUTCOMES,field(row,"outcome")))}
-                        @if !field(row,"note").is_empty(){p{(field(row,"note"))}}
-                    }}
-                }}
+                    @if std::env::var("OPENCODE_GO_API_KEY").is_ok_and(|v|!v.trim().is_empty()){details class="rounded-xl border border-slate-200 bg-white p-4 mt-4" id="study-ai"{
+            summary class="cursor-pointer font-semibold"{"AI 计划助手"}
+            label class="block mt-3"{"选择日期 " input type="date" id="proposal-date" value=(date);}
+            textarea id="proposal-question" placeholder="提问或调整接下来一周的安排" rows="2" maxlength="800" class="mt-3 w-full rounded-lg border p-3"{}
+            button data-action="proposal" class=(button(false)){"生成建议"}
+            p id="proposal-info" class="text-sm whitespace-pre-wrap mt-3" aria-live="polite"{}
+            button data-action="accept-plan" hidden class=(button(false)){"应用调整"}
             }
-            button.text id="history-more" data-action="more-history" hidden{"查看更早记录"}
-        }
-    }}
+    }header{h2{"历史记录"}button aria-label="关闭" data-action="close-history"{(icon("x","size-5"))}}
+            div class="history"{
+                div.switches{@for (tab,label) in [("tasks","任务"),("notes","笔记"),("questions","刷题")]{button data-action=(format!("archive/{tab}")) aria-pressed=(tab=="tasks"){(label)}}}
+                input id="history-search" type="search" aria-label="查找历史记录" placeholder="按日期或关键词查找";
+                p id="history-info" role="status" hidden{}
+                p id="no-history-results" hidden[!rows(records).is_empty()]{"暂无历史记录。"}
+                @for group in rows(records).chunk_by(|a,b|a["date"]==b["date"]){
+                    section data-log="tasks" data-day=(field(&group[0],"date")){h3{(field(&group[0],"date"))}
+                    @for row in group{
+                        div class="log"{(icon("circle-check","")) div{
+                            b{(field(row,"title"))}
+                            small{(row["minutes"].as_i64().unwrap_or(0))" 分钟 · "(label(&OUTCOMES,field(row,"outcome")))}
+                            @if !field(row,"note").is_empty(){p{(field(row,"note"))}}
+                        }}
+                    }}
+                }
+                button.text id="history-more" data-action="more-history" hidden{"查看更早记录"}
+            }
+        }}
 }

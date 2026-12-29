@@ -13,6 +13,7 @@ fn sync() -> Outcome {
         .dyn_into::<HtmlTextAreaElement>()?;
     let html = editor()?.inner_html();
     area.set_value(if html == "<br>" { "" } else { &html });
+    refresh();
     Ok(())
 }
 fn exec(op: &str, arg: &str) -> Outcome {
@@ -41,6 +42,35 @@ fn format(op: &str) -> Outcome {
             }
             Ok(())
         }
+        "video" => {
+            if let Some(s) = win().prompt_with_message("输入 YouTube 或 Bilibili 视频网址")?
+            {
+                let url = mindstack::video::embed(&s)
+                    .ok_or("请填写有效的 YouTube 或 Bilibili HTTPS 视频链接")?;
+                let markup = maud::html! {div.video-embed-wrapper data-video-embed="" data-src=(s) data-provider=(if url.contains("bilibili.com"){"bilibili"}else{"youtube"}){iframe src=(url) title="嵌入视频" allowfullscreen{}}p{br;}};
+                exec("insertHTML", &markup.into_string())?;
+            }
+            Ok(())
+        }
+        "image" => {
+            if let Some(s) = win().prompt_with_message("输入图片网址")? {
+                let url = web_sys::Url::new(&s)?;
+                if !matches!(url.protocol().as_str(), "http:" | "https:") {
+                    return Err("无效图片链接".into());
+                }
+                image(&url.href())?;
+            }
+            Ok(())
+        }
+        "inline" => {
+            let selection = win().get_selection()?.ok_or("请先选择文字")?;
+            let text = String::from(selection.to_string());
+            if text.is_empty() {
+                return Err("请先选择文字".into());
+            }
+            exec("insertHTML", &maud::html! {code{(text)}}.into_string())
+        }
+        "insertHorizontalRule" => exec(op, ""),
         "table" => exec(
             "insertHTML",
             "<table><tbody><tr><th>列一</th><th>列二</th></tr><tr><td><br></td><td><br></td></tr></tbody></table><p><br></p>",
@@ -148,6 +178,57 @@ async fn edition(op: &str) -> Outcome {
     }
     Ok(())
 }
+pub(super) async fn preview(text: &str) -> Result<Value, JsValue> {
+    let path = if find("#submission").is_some() {
+        "/api/edit-requests/preview"
+    } else {
+        "/api/admin/preview"
+    };
+    let value = send(path, "POST", json!({"content":text})).await?;
+    if text != val("#article-content") {
+        return Err("正文已更新，请重新预览。".into());
+    }
+    Ok(value)
+}
+thread_local! {
+    static TIMER:Cell<i32>=const{Cell::new(0)};
+    static CALLBACK:Closure<dyn FnMut()>=Closure::new(|| {
+        spawn_local(async {
+            let text = val("#article-content");
+            if let Ok(v) = preview(&text).await
+                && let Some(p) = find("#preview-pane:not([hidden])")
+            {
+                p.set_inner_html(v["html"].as_str().unwrap_or_default())
+            }
+        })
+    });
+}
+fn character_count() {
+    if let Ok(edit) = editor() {
+        let n = edit.text_content().unwrap_or_default().chars().count();
+        caption("#char-count", &format!("{n} 字"));
+        caption(
+            "#read-time",
+            &format!("约 {} 分钟阅读", n.div_ceil(300).max(1)),
+        );
+    }
+}
+fn refresh() {
+    character_count();
+    for button in elements("[data-rich=undo],[data-rich=redo]") {
+        let _ = button.remove_attribute("disabled");
+    }
+    if find("#preview-pane:not([hidden])").is_none() {
+        return;
+    }
+    win().clear_timeout_with_handle(TIMER.get());
+    if let Ok(id) = CALLBACK.with(|cb| {
+        win()
+            .set_timeout_with_callback_and_timeout_and_arguments_0(cb.as_ref().unchecked_ref(), 350)
+    }) {
+        TIMER.set(id)
+    }
+}
 pub(super) async fn mode(op: &str) -> Outcome {
     if op.starts_with("edition") {
         let r = edition(op).await;
@@ -162,7 +243,7 @@ pub(super) async fn mode(op: &str) -> Outcome {
         let html = if text.is_empty() {
             String::new()
         } else {
-            let r = send("/api/admin/preview", "POST", json!({"content":text})).await?;
+            let r = preview(&text).await?;
             if val("#article-content") != text {
                 return Err("正文已更新，请重新切换。".into());
             }
@@ -178,14 +259,86 @@ pub(super) async fn mode(op: &str) -> Outcome {
     show("#rich-mode", rich);
     show("#article-content", !rich);
     if rich {
-        editor()?.focus()?
+        character_count();
+        if doc()
+            .active_element()
+            .is_none_or(|e| e.tag_name() == "BODY")
+        {
+            editor()?.focus()?
+        }
     }
     Ok(())
 }
+fn base36(mut n: u32) -> String {
+    let mut digits = String::new();
+    loop {
+        digits.insert(0, char::from_digit(n % 36, 36).unwrap());
+        n /= 36;
+        if n == 0 {
+            return digits;
+        }
+    }
+}
+fn title_slug(title: &str) -> String {
+    let mut ascii = String::new();
+    for ch in title.to_lowercase().chars() {
+        if ch.is_ascii_alphanumeric() {
+            ascii.push(ch)
+        } else if (ch.is_whitespace() || matches!(ch, '_' | '-'))
+            && !ascii.is_empty()
+            && !ascii.ends_with('-')
+        {
+            ascii.push('-')
+        }
+    }
+    if ascii.ends_with('-') {
+        ascii.pop();
+    }
+    if ascii.len() >= 3 {
+        ascii.truncate(80);
+        return ascii;
+    }
+    let hash = title
+        .chars()
+        .map(|ch| base36(ch as u32))
+        .collect::<String>();
+    let suffix = base36((js_sys::Math::random() * 36u32.pow(4) as f64) as u32);
+    format!("post-{}-{suffix:0>4}", &hash[..hash.len().min(12)])
+}
+fn generate_slug(manual: bool) {
+    if let Some(slug) = input("#submission [name=slug]") {
+        if !manual && slug.has_attribute("data-manual") {
+            return;
+        }
+        let title = val("#submission [name=title]");
+        if !title.trim().is_empty() {
+            slug.set_value(&title_slug(&title));
+            if manual {
+                let _ = slug.set_attribute("data-manual", "");
+            }
+        }
+    }
+}
 pub(super) fn init() -> Outcome {
+    if let (Some(title), Some(slug), Some(button)) = (
+        find("#submission[data-new=true] [name=title]"),
+        find("#submission [name=slug]"),
+        find("#slug-generate"),
+    ) {
+        listen(&title, "input", |_| generate_slug(false))?;
+        listen(&slug, "input", move |e| {
+            if let Some(el) = target(&e) {
+                let _ = el.set_attribute("data-manual", "");
+            }
+        })?;
+        listen(&button, "click", |_| generate_slug(true))?;
+    }
     let Some(area) = find("#rich-editor") else {
         return Ok(());
     };
+    if let Some(source) = find("#article-content") {
+        listen(&source, "input", |_| refresh())?;
+    }
     listen(&area, "input", |_| {
         let _ = sync();
     })?;
@@ -216,6 +369,22 @@ pub(super) fn init() -> Outcome {
             }
         }
     })?;
+    for button in elements(
+        "[data-open-options],[data-close-options],#editor-options [data-operation],#editor-options [data-rich]",
+    ) {
+        let open = button.has_attribute("data-open-options");
+        listen(&button, "click", move |_| {
+            if let Some(dialog) =
+                find("#editor-options").and_then(|el| el.dyn_into::<HtmlDialogElement>().ok())
+            {
+                if open {
+                    let _ = dialog.show_modal();
+                } else {
+                    dialog.close();
+                }
+            }
+        })?;
+    }
     listen(&doc(), "mousedown", |e| {
         if target(&e).is_some_and(|t| t.has_attribute("data-rich")) {
             e.prevent_default()

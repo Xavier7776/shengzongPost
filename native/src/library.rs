@@ -17,7 +17,7 @@ mod collection;
 mod desk;
 mod inbox;
 mod learning;
-mod pages;
+pub(crate) mod pages;
 mod storage;
 type Params = Query<HashMap<String, String>>;
 const VISITOR: &str = "study-visitor";
@@ -55,6 +55,10 @@ fn conflict() -> Failure {
         StatusCode::CONFLICT,
         "内容已变更，请先保留本地修改，再刷新页面。",
     )
+}
+fn ai_available(id: i32) -> bool {
+    (id > 0 || std::env::var("NOTES_GUEST_AI").as_deref() == Ok("true"))
+        && std::env::var("OPENCODE_GO_API_KEY").is_ok_and(|key| !key.trim().is_empty())
 }
 pub(crate) async fn admin(c: &Config, h: &HeaderMap) -> Result<i32> {
     let a = c.actor(h).await?;
@@ -120,8 +124,10 @@ async fn start(
     } else {
         Value::Null
     };
-    let mut r = Json(json!({"owner":id,"entries":entries,"initial":initial,"aiAvailable":false}))
-        .into_response();
+    let mut r = Json(
+        json!({"owner":id,"entries":entries,"initial":initial,"aiAvailable":ai_available(id)}),
+    )
+    .into_response();
     if let Some(t) = token {
         c.set_cookie(&mut r, VISITOR, &t, 365 * 86400)?
     }

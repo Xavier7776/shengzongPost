@@ -93,10 +93,7 @@ impl Gallery {
             "data-view",
             if self.film { "film" } else { "masonry" },
         );
-        for (i, el) in elements("[data-action=open-photo]").iter().enumerate() {
-            let _ =
-                el.toggle_attribute_with_force("hidden", self.visible.binary_search(&i).is_err());
-        }
+        self.arrange(false);
         for el in elements("#gallery [data-action]") {
             let key = el.get_attribute("data-action").unwrap_or_default();
             let (active, style) = if let Some(group) = key.strip_prefix("category:") {
@@ -148,6 +145,68 @@ impl Gallery {
         }
         self.paint();
     }
+    fn arrange(&self, resized: bool) {
+        let Some(grid) = find("#photo-grid") else {
+            return;
+        };
+        let w = win()
+            .inner_width()
+            .ok()
+            .and_then(|n| n.as_f64())
+            .unwrap_or(1024.);
+        let n = if w < 640. {
+            2
+        } else if w < 1024. {
+            3
+        } else {
+            4
+        };
+        if resized && grid.get_attribute("data-columns").as_deref() == Some(&n.to_string()) {
+            return;
+        }
+        let _ = grid.set_attribute("data-columns", &n.to_string());
+        let mut cards = elements("[data-action=open-photo]");
+        cards.sort_by_key(|el| {
+            el.get_attribute("data-index")
+                .and_then(|s| s.parse::<usize>().ok())
+        });
+        let mut heights = vec![0.0f64; n];
+        let cols: Vec<_> = (0..n)
+            .filter_map(|_| doc().create_element("div").ok())
+            .collect();
+        if cols.len() != n {
+            return;
+        }
+        grid.set_inner_html("");
+        if !self.film {
+            for col in &cols {
+                col.set_class_name("flex-1 min-w-0 flex flex-col gap-5");
+                let _ = grid.append_child(col);
+            }
+        }
+        for (i, card) in cards.iter().enumerate() {
+            let pos = self.visible.binary_search(&i);
+            let _ = card.toggle_attribute_with_force("hidden", pos.is_err());
+            if let Ok(Some(b)) = card.query_selector("[data-featured]") {
+                let _ = b.toggle_attribute_with_force("hidden", pos != Ok(0) || self.film);
+            }
+            if self.film {
+                let _ = grid.append_child(card);
+                continue;
+            }
+            let k = (0..n)
+                .min_by(|a, b| heights[*a].total_cmp(&heights[*b]))
+                .unwrap_or_default();
+            let _ = cols[k].append_child(card);
+            if pos.is_ok() {
+                let image = &self.images[i];
+                heights[k] += match (image["width"].as_f64(), image["height"].as_f64()) {
+                    (Some(x), Some(y)) if x > 0. && y > 0. => y / x,
+                    _ => 0.75,
+                };
+            }
+        }
+    }
     fn step(&mut self, delta: isize) {
         let Some(pos) = self.visible.iter().position(|i| *i == self.active) else {
             return;
@@ -167,6 +226,7 @@ impl Gallery {
         let liked = self.liked.contains(&id);
         caption("#photo-label h2", title);
         caption("#photo-label p", field(image, "category"));
+        attr("#gallery-image", "srcset", field(image, "srcset"));
         attr("#gallery-image", "src", field(image, "url"));
         attr(
             "[data-action=expand]",
@@ -218,6 +278,7 @@ impl Gallery {
                 "aria-label",
                 &format!("{label}：{}", field(other, "title")),
             );
+            attr(&format!("{selector} img"), "srcset", field(other, "srcset"));
             attr(&format!("{selector} img"), "src", field(other, "url"));
         }
         if self.dialog.open() {
@@ -249,14 +310,38 @@ impl Gallery {
                 .set_property("transform", if zoom { "scale(2)" } else { "scale(1)" });
         }
     }
-    fn like(&mut self) {
-        let Some(id) = self.images.get(self.active).and_then(|v| v["id"].as_i64()) else {
+    fn update_hearts(&self) {
+        for (i, img) in self.images.iter().enumerate() {
+            if img["id"]
+                .as_i64()
+                .is_some_and(|id| self.liked.contains(&id))
+            {
+                let card = format!("[data-action=open-photo][data-index='{i}']");
+                for number in elements(&format!("{card} [data-grid-count]")) {
+                    number.set_text_content(Some(
+                        &(img["likes"].as_i64().unwrap_or_default() + 1).to_string(),
+                    ));
+                }
+                for heart in elements(&format!("{card} svg")) {
+                    let _ = heart.set_attribute("fill", "currentColor");
+                }
+                attr(
+                    &format!("{card} [data-action=grid-like]"),
+                    "aria-pressed",
+                    "true",
+                );
+            }
+        }
+    }
+    fn like(&mut self, index: usize) {
+        let Some(id) = self.images.get(index).and_then(|v| v["id"].as_i64()) else {
             return;
         };
         if self.liked.contains(&id) {
             return;
         }
         self.liked.push(id);
+        self.update_hearts();
         store("gallery_liked_ids", &json!(self.liked).to_string());
         self.paint();
         let init = RequestInit::new();
@@ -328,7 +413,13 @@ impl Gallery {
                 }
                 return;
             }
-            "photo-like" => return self.like(),
+            "photo-like" => return self.like(self.active),
+            "grid-like" => {
+                if let Some(i) = el.get_attribute("data-index").and_then(|s| s.parse().ok()) {
+                    self.like(i)
+                }
+                return;
+            }
             _ => {
                 if let Some(cat) = key.strip_prefix("category:") {
                     self.category = cat.into()
@@ -371,6 +462,9 @@ pub fn init() -> Result<(), JsValue> {
         dialog.show_modal()?;
     }
     state.borrow_mut().filter();
+    state.borrow().update_hearts();
+    let g = state.clone();
+    listen(&win(), "resize", move |_| g.borrow().arrange(true))?;
     let g = state.clone();
     if let Some(q) = input("#photo-query") {
         listen(&q, "input", move |_| g.borrow_mut().filter())?

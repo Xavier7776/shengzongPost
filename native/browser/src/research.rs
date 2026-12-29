@@ -2,7 +2,7 @@ use super::*;
 use maud::html;
 use std::cell::RefCell;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
-use web_sys::{HtmlSelectElement, HtmlTextAreaElement, MessageEvent, WebSocket};
+use web_sys::{HtmlTextAreaElement, MessageEvent, WebSocket};
 mod sheets;
 
 type Outcome<T = ()> = Result<T, JsValue>;
@@ -60,16 +60,14 @@ fn textarea(k: &str) -> String {
         .trim()
         .to_owned()
 }
-fn select(k: &str) -> String {
-    find(k)
-        .unwrap()
-        .unchecked_into::<HtmlSelectElement>()
-        .value()
-}
 fn tab(key: &str) {
+    show("#research-tools", key != "config");
     error("");
     for e in elements("[data-tab]") {
         let active = e.get_attribute("data-tab").as_deref() == Some(key);
+        if let Some(class) = e.get_attribute(if active { "data-on" } else { "data-off" }) {
+            e.set_class_name(&class);
+        }
         let _ = e.set_attribute("aria-pressed", if active { "true" } else { "false" });
         if active {
             caption("#section-name", &e.text_content().unwrap_or_default())
@@ -250,7 +248,7 @@ async fn pay(ws: WebSocket, payload: String) -> Outcome {
     let uuid = win().crypto()?.random_uuid();
     let id = PAYMENT.with_borrow_mut(|p| p.get_or_insert(uuid).clone());
     let v = request("points", "POST", json!({"requestId":id})).await?;
-    caption("#research-points", &v["remaining"].to_string());
+    balance(&v["remaining"]);
     if !current(&ws) {
         return Ok(());
     }
@@ -279,22 +277,15 @@ fn start() -> Outcome {
     if endpoint.is_empty() {
         return Err("研究服务未配置，未扣除积分".into());
     }
-    let language = select("#language");
-    let model = select("#research-model");
+    let language = text("#language");
+    let model = input("#research-model").ok_or("未选择模型")?.value();
     let lang = match language.as_str() {
         "中文" => "chinese",
         "日本語" => "japanese",
         "한국어" => "korean",
         _ => "english",
     };
-    let mut guide = find("#language option:checked")
-        .and_then(|el| el.get_attribute("data-guide"))
-        .unwrap_or_default();
-    let extra = textarea("#guidelines");
-    if !extra.is_empty() {
-        guide.push_str(" | ");
-        guide.push_str(&extra)
-    }
+    let guide = input("#guidelines").ok_or("缺少写作准则")?.value();
     let number = |k| input(k).unwrap().value_as_number() as u32;
     let flag = |k| input(k).unwrap().checked();
     let payload = format!(
@@ -405,13 +396,66 @@ async fn action(el: Element) -> Outcome {
     }
     Ok(())
 }
-pub fn init() -> Outcome {
+fn balance(value: &Value) {
+    for el in elements("[data-balance]") {
+        el.set_text_content(Some(&value.to_string()));
+    }
+}
+fn refresh_balance() {
     if host("data-uid") != "0" {
         task(async {
             let data = request("points", "GET", Value::Null).await?;
-            caption("#research-points", &data["points"].to_string());
+            balance(&data["points"]);
             Ok(())
         })
+    }
+}
+pub fn init() -> Outcome {
+    refresh_balance();
+    listen(&doc(), "click", |ev| {
+        let button = target(&ev).and_then(|e| e.closest("button").ok().flatten());
+        let popup = button.as_ref().and_then(|b| {
+            b.get_attribute("data-disclosure")
+                .filter(|_| b.get_attribute("aria-expanded").as_deref() != Some("true"))
+        });
+        for el in elements(".model-popup") {
+            let _ = el
+                .toggle_attribute_with_force("hidden", popup.as_deref() != Some(el.id().as_str()));
+        }
+        for el in elements("[data-disclosure]") {
+            let _ = el.set_attribute(
+                "aria-expanded",
+                if el.get_attribute("data-disclosure") == popup {
+                    "true"
+                } else {
+                    "false"
+                },
+            );
+        }
+        if let Some(b) = button {
+            if let Some(preset) = b.get_attribute("data-preset") {
+                if let Some(i) = input("#research-model") {
+                    i.set_value(&preset)
+                }
+            }
+            if let Some(value) = b.get_attribute("data-lang") {
+                caption("#language", &value);
+                if let Some(i) = input("#guidelines") {
+                    i.set_value(&b.get_attribute("data-guide").unwrap_or_default())
+                }
+            }
+            if let Some(key) = b.get_attribute("data-jump-research") {
+                tab(&key)
+            }
+            if b.has_attribute("data-refresh-balance") {
+                refresh_balance()
+            }
+        }
+    })?;
+    if let Some(i) = input("#sections") {
+        listen(&i.clone(), "input", move |_| {
+            caption("#section-count", &i.value())
+        })?;
     }
     if host("data-menu") == "sheets" {
         sheets::load()

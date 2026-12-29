@@ -103,7 +103,16 @@ pub fn schedule(input: &Value) -> Reply {
         today
     });
     let by_id: Map<_, _> = catalog.iter().map(|u| (u.id.as_str(), u)).collect();
-    let by_title: Map<_, _> = catalog.iter().map(|u| (u.title.as_str(), u)).collect();
+    // Older web and Android records use the original recall title.
+    let mut by_title = Map::new();
+    for u in &catalog {
+        by_title.insert(u.title.clone(), u);
+        if u.article().is_some()
+            && let Some(base) = u.title.strip_suffix(" · 自测")
+        {
+            by_title.insert(format!("{base} · 复述"), u);
+        }
+    }
     let mut history: Vec<_> = records.iter().enumerate().collect();
     history.sort_by_key(|(_, r)| (r.date, r.recorded_at));
     let mut events = history.into_iter().peekable();
@@ -131,6 +140,10 @@ pub fn schedule(input: &Value) -> Reply {
             let through = events.peek().map_or(date, |(_, r)| r.date.min(date));
             while let Some((origin, items)) = pauses.next_if(|(origin, _)| **origin <= through) {
                 for item in items {
+                    // Previously paused plans may still contain a retired article lab.
+                    if item.id.starts_with("java-") && item.id.ends_with("-lab") {
+                        continue;
+                    }
                     let unit = by_id.get(item.id.as_str()).copied();
                     let id = if item.id == "custom" {
                         format!("custom:{origin}")
@@ -276,6 +289,11 @@ struct Day<'a> {
 }
 
 impl Unit {
+    fn article(&self) -> Option<&str> {
+        self.id
+            .strip_suffix("-recall")
+            .filter(|s| s.starts_with("java-"))
+    }
     fn label(&self) -> &str {
         if self.ai { "ai" } else { &self.track }
     }
@@ -292,6 +310,14 @@ impl<'a> Day<'a> {
         self.progress.get(id).is_none_or(|p| p.rank != 2)
     }
     fn blocked(&self, u: &Unit) -> bool {
+        // A forecast is not evidence of understanding. Wait for a successful
+        // read on an earlier day, including when restoring a deferred quiz.
+        if let Some(base) = u.article() {
+            return self
+                .progress
+                .get(format!("{base}-read").as_str())
+                .is_none_or(|p| p.rank == 0 || p.last >= self.date);
+        }
         u.requires.iter().any(|id| self.missing(id))
     }
     fn add(&mut self, u: &Unit, minutes: i32, review: bool, practice: bool) -> bool {
@@ -325,10 +351,12 @@ impl<'a> Day<'a> {
             })
             .collect();
         units.sort_by_key(|u| {
-            if focus != "hardware" && u.phase == self.phase {
+            if u.article().is_some() && !self.blocked(u) {
                 0
+            } else if focus != "hardware" && u.phase == self.phase {
+                1
             } else {
-                u.phase
+                u.phase + 1
             }
         });
         units
@@ -389,7 +417,11 @@ impl<'a> Day<'a> {
             .available(focus)
             .into_iter()
             .filter(|u| {
-                !(core && u.ai || self.used.contains(&u.id) || self.held(&u.id) || self.blocked(u))
+                !(core && u.ai
+                    || self.used.contains(&u.id)
+                    || self.held(&u.id)
+                    || self.blocked(u)
+                    || u.id.ends_with("-read"))
             })
             .filter(|u| {
                 limit

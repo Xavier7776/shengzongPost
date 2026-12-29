@@ -127,12 +127,26 @@ async fn accounts_records_workbook_and_devices() {
         site: site.clone(),
         token: String::new(),
     };
+    guest
+        .request("GET", "/account-menu", Value::Null, 204)
+        .await;
+    let menu = a.request("GET", "/account-menu", Value::Null, 200).await;
+    for marker in [
+        "data-bell",
+        "data-toggle-menu",
+        "data-mobile-user",
+        "data-mobile-logout",
+        "data-drawer-user",
+    ] {
+        assert!(menu.contains(marker), "missing {marker}");
+    }
+    assert_eq!(menu.matches(r#"href="/admin""#).count(), 2);
     catalog_actions(&a, &guest).await;
     moderation_actions(&a, &guest, &db).await;
     community_actions(&a, &b, &guest, &db).await;
     service_actions(&a, &b, &guest, &db).await;
     crate::admin::publication::roundtrip(&db).await;
-    media_actions(&a, &guest, &db).await;
+    media_actions(&a, &guest).await;
     a.request("GET", "/api/auth/providers", Value::Null, 200)
         .await;
     a.request("GET", "/api/auth/csrf", Value::Null, 200).await;
@@ -162,6 +176,7 @@ async fn accounts_records_workbook_and_devices() {
         .await
         .unwrap();
     guest.request("GET", "/study", Value::Null, 307).await;
+    guest.request("GET", "/notes", Value::Null, 200).await;
     guest
         .request("GET", "/admin/login?from=study", Value::Null, 200)
         .await;
@@ -215,6 +230,22 @@ async fn accounts_records_workbook_and_devices() {
         .unwrap()
     );
     guest.request("GET", RECORDS, Value::Null, 401).await;
+    let landing = a
+        .site
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/notes")
+                .header(header::COOKIE, &a.token)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(landing.status(), StatusCode::TEMPORARY_REDIRECT);
+    assert_eq!(landing.headers()[header::LOCATION], "/study");
+    let overview = a.request("GET", "/notes?overview", Value::Null, 200).await;
+    assert!(overview.contains("学习主页") && overview.contains("data-overview"));
     let html = a.request("GET", "/study", Value::Null, 200).await;
     assert!(
         html.contains("data-study-banner")
@@ -282,6 +313,20 @@ async fn accounts_records_workbook_and_devices() {
     );
     a.post(SYNC, json!({"action":"revoke"}), 200).await;
     phone.post(MOBILE, batch, 401).await;
+    sqlx::query(
+        "UPDATE users SET verify_token=$1,token_expires=now()+interval '5 minutes' WHERE id=902",
+    )
+    .bind(identity::token_hash(&c, "345678"))
+    .execute(&db)
+    .await
+    .unwrap();
+    let change = json!({"code":"345678","newPassword":"changed-fixture-password"});
+    guest
+        .request("PATCH", "/api/user/password", change.clone(), 401)
+        .await;
+    b.request("PATCH", "/api/user/password", change, 200).await;
+    b.request("GET", "/api/user/profile", Value::Null, 401)
+        .await;
     sqlx::query("UPDATE users SET role='user' WHERE id=901")
         .execute(&db)
         .await
@@ -484,6 +529,24 @@ async fn library_actions(a: &Client, b: &Client, guest: &Client) {
             && html.contains("&lt;script&gt;")
             && !html.contains("<script>attack")
     );
+    let folder = a
+        .request(
+            "GET",
+            "/notes?list&folder=%E5%A4%8D%E4%B9%A0",
+            Value::Null,
+            200,
+        )
+        .await;
+    assert!(folder.contains(&format!(r#"data-entry="{id}""#)));
+    assert!(
+        folder.contains("&lt;script&gt;attack&lt;/script&gt;")
+            && !folder.contains("<script>attack")
+    );
+    let other = a
+        .request("GET", "/notes?list&folder=empty", Value::Null, 200)
+        .await;
+    assert!(!other.contains("data-entry=") && !other.contains("attack"));
+    assert!(other.contains("/notes?new&amp;folder=empty"));
     inbox_actions(a, b, id, save.clone()).await;
     let q = json!({"type":"save","owner":901,"id":qid,"revision":0,"noteId":id,"item":{"q":"个人测试题","a":"42","project":"计划"}});
     let mut foreign = q.clone();
@@ -501,9 +564,10 @@ async fn library_actions(a: &Client, b: &Client, guest: &Client) {
     guest
         .request("GET", "/study/questions", Value::Null, 307)
         .await;
+    a.request("GET", "/study/questions", Value::Null, 307).await;
     for (user, visible) in [(a, true), (b, false)] {
         assert_eq!(
-            user.request("GET", "/study/questions", Value::Null, 200)
+            user.request("GET", "/study?view=bank", Value::Null, 200)
                 .await
                 .contains("个人测试题"),
             visible
@@ -715,6 +779,24 @@ async fn community_actions(a: &Client, b: &Client, guest: &Client, db: &PgPool) 
             && !public.contains("qa901@")
             && !public.contains("points")
     );
+    for path in ["/profile/901?tab=history", "/profile/901?tab=bookmarks"] {
+        let private = a.request("GET", path, Value::Null, 200).await;
+        let other = b.request("GET", path, Value::Null, 200).await;
+        assert!(private.contains("浏览记录") && private.contains("收藏夹"));
+        assert!(!other.contains("浏览记录") && !other.contains("收藏夹"));
+    }
+    let preview = "/api/edit-requests/preview";
+    guest
+        .request("POST", preview, json!({"content":"test"}), 401)
+        .await;
+    let checked = b
+        .post(
+            preview,
+            json!({"content":"<p>预览</p><script>bad()</script>"}),
+            200,
+        )
+        .await;
+    assert_eq!(checked["html"], "<p>预览</p>");
     let personal = a.request("GET", profile, Value::Null, 200).await;
     assert!(personal.contains("private-phone") && !personal.contains("password"));
     let path = "/api/edit-requests";
@@ -994,7 +1076,7 @@ async fn desk_actions(a: &Client, b: &Client, qid: &str, id: &str) {
     );
 }
 
-async fn media_actions(a: &Client, guest: &Client, db: &PgPool) {
+async fn media_actions(a: &Client, guest: &Client) {
     let mut png = std::io::Cursor::new(Vec::new());
     image::DynamicImage::new_rgba8(3, 4)
         .write_to(&mut png, image::ImageFormat::Png)
@@ -1060,11 +1142,10 @@ async fn media_actions(a: &Client, guest: &Client, db: &PgPool) {
         if path == "/api/gallery/upload" {
             assert_eq!(v["image"]["width"], 3);
             assert_eq!(v["image"]["height"], 4);
-            sqlx::query("DELETE FROM gallery_images WHERE public_id=$1")
-                .bind(v["image"]["public_id"].as_str())
-                .execute(db)
-                .await
-                .unwrap();
+            let url = format!("/api/gallery/{}", v["image"]["id"]);
+            guest.request("DELETE", &url, Value::Null, 401).await;
+            a.request("DELETE", &url, Value::Null, 200).await;
+            a.request("DELETE", &url, Value::Null, 404).await;
         } else {
             assert!(
                 v["url"]
@@ -1074,11 +1155,10 @@ async fn media_actions(a: &Client, guest: &Client, db: &PgPool) {
             )
         }
         if path == "/api/posts/image" {
-            sqlx::query("DELETE FROM post_images WHERE public_id=$1 AND uploaded_by=901")
-                .bind(v["public_id"].as_str())
-                .execute(db)
-                .await
-                .unwrap();
+            let url = format!("/api/posts/image?id={}", v["id"]);
+            guest.request("DELETE", &url, Value::Null, 401).await;
+            a.request("DELETE", &url, Value::Null, 200).await;
+            a.request("DELETE", &url, Value::Null, 404).await;
         }
     }
     assert_eq!(
