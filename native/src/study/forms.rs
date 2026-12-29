@@ -28,20 +28,24 @@ pub(super) static QUIZZES: LazyLock<Value> = LazyLock::new(|| {
 });
 pub fn record(i: usize, t: &Value, date: &str, early: bool) -> Markup {
     let quiz = &QUIZZES[field(t, "id")];
-    let kind = if early { "early" } else { "record" };
+    let id = if early {
+        format!("early-{i}-{date}")
+    } else {
+        format!("record-{i}")
+    };
     let heading = if early {
-        "提前完成明日任务"
+        "提前完成任务"
     } else if quiz.is_array() {
         "文章自测"
     } else {
         "新增记录"
     };
     let track = field(t, "track");
-    html! {div id=(format!("{kind}-{i}")) class="col-span-full [&>form]:mt-1" data-editor{
+    html! {div id=(id) class="col-span-full [&>form]:mt-1" data-editor{
         form method="post" data-record=(i) data-early[early] class="mt-7 rounded-xl border border-slate-200 bg-white p-4 sm:p-6" aria-label=(heading){
             h2 tabindex="-1" class="mb-5 text-xl font-bold tracking-tight"{(heading)}
             @if early {
-                p data-early-info{"计入明天的计划，不占用今天的学习时间。"}
+                p data-early-info{"计入 "(date)" 的计划，不占用今天的学习时间。"}
                 @if let Some(url)=t["href"].as_str().filter(|url|url.starts_with("https://")){
                     a href=(url) target="_blank" rel="noreferrer" {
                         (if track=="algorithm" {"打开题目"} else {"查看学习资料"})(icon("arrow-up-right","size-4"))

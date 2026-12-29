@@ -37,12 +37,11 @@ fn close_editor(reset: bool) {
         let _ = b.set_attribute("aria-expanded", "false");
     }
 }
-fn toggle(button: &Element, record: Option<(&str, usize)>) -> Option<()> {
-    let editor = find(
-        &record
-            .map(|(kind, i)| format!("#{kind}-{i}"))
-            .unwrap_or_else(|| "#edit-day".into()),
-    )?;
+fn toggle(button: &Element, record: Option<&str>) -> Option<()> {
+    let id = record
+        .map(|action| action.replace('/', "-"))
+        .unwrap_or_else(|| "edit-day".into());
+    let editor = doc().get_element_by_id(&id)?;
     let open = editor.has_attribute("data-open");
     close_editor(false);
     if open {
@@ -163,16 +162,17 @@ fn submit(e: Event) -> Option<()> {
             && date == today()
             && s["tasks"].as_array()?.len() == 1)
             .then_some(id);
+        let message = if early {
+            format!("已提前完成，计入 {} 的计划。", val("date"))
+        } else {
+            "学习已记录，后续安排已更新。".into()
+        };
         save(
             &s,
             "study-records",
             &json!({"type":"create","entry":entry}),
             final_id,
-            if early {
-                "已提前完成，计入明天的计划。"
-            } else {
-                "学习已记录，后续安排已更新。"
-            },
+            &message,
         )
     } else {
         let title = val("extra-title");
@@ -187,7 +187,15 @@ fn save(s: &Value, route: &str, data: &Value, confirmed: Option<String>, message
     if SAVING.replace(true) {
         return;
     }
-    let early = data["entry"]["date"].is_string() && data["entry"]["date"] == s["tomorrow"]["date"];
+    let focus = data["entry"]["date"]
+        .as_str()
+        .filter(|date| {
+            s["upcoming"]
+                .as_array()
+                .is_some_and(|days| days.iter().any(|d| d["date"].as_str() == Some(*date)))
+        })
+        .map(|date| format!("forecast-{date}"))
+        .unwrap_or_else(|| "day-plan-heading".into());
     let owner = s["owner"].to_string();
     let msg = message.to_owned();
     let payload = data.to_string();
@@ -238,11 +246,7 @@ fn save(s: &Value, route: &str, data: &Value, confirmed: Option<String>, message
                 return Ok(());
             }
             notice(&msg, false);
-            if let Some(heading) = find(if early {
-                "#upcoming-title"
-            } else {
-                "#day-plan-heading"
-            }) {
+            if let Some(heading) = doc().get_element_by_id(&focus) {
                 let _ = heading.unchecked_into::<web_sys::HtmlElement>().focus();
             }
             Ok::<_, JsValue>(())
@@ -404,8 +408,7 @@ fn click(e: Event) -> Option<()> {
             let _ = win().location().reload();
         }
         a if a.starts_with("record/") || a.starts_with("early/") => {
-            let (kind, index) = a.split_once('/')?;
-            toggle(&b, Some((kind, index.parse().ok()?)));
+            toggle(&b, Some(a));
         }
         "home" => go("/study"),
         "notes" => go("/notes?overview"),

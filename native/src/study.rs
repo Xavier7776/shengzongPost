@@ -81,14 +81,15 @@ fn project(
             })
         })
         .collect();
-    let tomorrow = upcoming.first_mut().ok_or_else(missing)?["tasks"]
-        .as_array_mut()
-        .ok_or_else(missing)?;
     for task in day["tasks"]
         .as_array_mut()
         .ok_or_else(missing)?
         .iter_mut()
-        .chain(tomorrow)
+        .chain(
+            upcoming
+                .iter_mut()
+                .flat_map(|d| d["tasks"].as_array_mut().into_iter().flatten()),
+        )
     {
         task["subject"] = label(&TRACKS, field(task, "track")).into();
         if let Some(unit) = rows(&COURSE["catalog"])
@@ -143,7 +144,7 @@ fn day_icon(day: &Value, key: &str) -> Markup {
 fn tasks(owner: i32, day: &Value, saved: &Value, records: &Value) -> Result<Markup> {
     let date = field(day, "date");
     let content = view("ui.day", day.clone(), |key| day_icon(day, key))?;
-    let state = json!({"owner":owner,"date":date,"saved":saved,"tasks":day["tasks"],"tomorrow":day["upcoming"][0],"paused":day["paused"],"completed":day["completed"]});
+    let state = json!({"owner":owner,"date":date,"saved":saved,"tasks":day["tasks"],"upcoming":day["upcoming"],"paused":day["paused"],"completed":day["completed"]});
     Ok(html! {
         p id="study-status" role="status" class="sr-only"{}
         (content)
@@ -152,8 +153,10 @@ fn tasks(owner: i32, day: &Value, saved: &Value, records: &Value) -> Result<Mark
             @for (i,t) in rows(&day["tasks"]).iter().enumerate(){
                 (forms::record(i,t,date,false))
             }
-            @for (i,t) in rows(&day["upcoming"][0]["tasks"]).iter().enumerate(){
-                (forms::record(i,t,field(&day["upcoming"][0],"date"),true))
+            @for preview in rows(&day["upcoming"]){
+                @for (i,t) in rows(&preview["tasks"]).iter().enumerate(){
+                    (forms::record(i,t,field(preview,"date"),true))
+                }
             }
             (forms::history(records,date))
         }
@@ -254,20 +257,50 @@ mod tests {
     }
 
     #[test]
-    fn tomorrow_records_survive_rollover_without_spending_today() {
-        let mut plan = json!({"snapshot":{"startDate":"2026-12-29","weekdayMinutes":90,"weekendMinutes":90,"sundayRest":false,
-            "days":{"2026-12-30":{"focus":"balanced","mode":"normal","extra":{"title":"整理资料","minutes":30}}}}});
+    fn all_forecast_days_can_be_completed_without_spending_today() {
+        let mut plan = json!({"snapshot":{"startDate":"2026-12-29","weekdayMinutes":90,
+            "weekendMinutes":90,"sundayRest":false,"days":{}}});
+        let dates = ["2026-12-30", "2026-12-31", "2027-01-01"];
+        for date in dates {
+            plan["snapshot"]["days"][date] = json!({"focus":"balanced","mode":"normal",
+                "extra":{"title":"整理资料","minutes":30}});
+        }
         let initial = project_on("2026-12-29", &mut plan, &json!([]));
-        let records = json!([{"id":"web:early","recordedAt":1,"date":"2026-12-30","title":"整理资料","track":"other","outcome":"independent","minutes":30}]);
-        let now = project_on("2026-12-29", &mut plan, &records);
-        assert_eq!(initial["tasks"], now["tasks"]);
-        assert_eq!(now["spent"], 0);
-        assert_eq!(now["upcoming"][0]["done"], json!(["整理资料"]));
-        let next = project_on("2026-12-30", &mut plan, &records);
-        assert_eq!(next["spent"], 30);
-        assert_eq!(next["completed"][0]["title"], "整理资料");
-        for day in [&now["upcoming"][0], &next] {
-            assert!(rows(&day["tasks"]).iter().all(|t| t["id"] != "custom"));
+        let markup = tasks(1, &initial, &plan, &json!([]))
+            .unwrap_or_else(|e| panic!("{}", e.1))
+            .into_string();
+        for (index, date) in dates.into_iter().enumerate() {
+            let pending = rows(&initial["upcoming"][index]["tasks"]);
+            assert!(pending.iter().any(|t| t["id"] == "custom"));
+            assert!(pending.iter().any(|t| t["href"].is_string()));
+            for i in 0..pending.len() {
+                assert_eq!(
+                    markup
+                        .matches(&format!(r#"data-action="early/{i}/{date}""#))
+                        .count(),
+                    1
+                );
+                assert_eq!(
+                    markup.matches(&format!(r#"id="early-{i}-{date}""#)).count(),
+                    1
+                );
+            }
+
+            let records = json!([{"id":"web:early","recordedAt":1,"date":date,"title":"整理资料","track":"other","outcome":"independent","minutes":30}]);
+            let now = project_on("2026-12-29", &mut plan, &records);
+            assert_eq!(initial["tasks"], now["tasks"]);
+            assert_eq!(now["spent"], 0);
+            for (i, day) in rows(&now["upcoming"]).iter().enumerate() {
+                assert_eq!(
+                    rows(&day["tasks"]).iter().any(|t| t["id"] == "custom"),
+                    i != index
+                );
+                assert_eq!(rows(&day["done"]).len(), usize::from(i == index));
+            }
+            let next = project_on(date, &mut plan, &records);
+            assert_eq!(next["spent"], 30);
+            assert_eq!(next["completed"][0]["title"], "整理资料");
+            assert!(rows(&next["tasks"]).iter().all(|t| t["id"] != "custom"));
         }
     }
 
