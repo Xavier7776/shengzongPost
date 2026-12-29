@@ -146,7 +146,7 @@ body:has(.dialog[open]) {overflow:hidden}
 .tasks [data-upcoming] ul {display:grid;gap:7px;margin-top:10px}
 .tasks [data-upcoming] li {color:#36495e;line-height:1.5;font-size:13px;overflow-wrap:anywhere}
 .tasks [data-upcoming] li::before {content:"";width:7px;height:7px;flex:none;background:var(--track);border-radius:50%;transform:translateY(-1px)}
-.tasks [data-early-hint] {margin-top:5px;color:#536a80;font-size:12px}
+.tasks [data-early-hint] {grid-column:1/-1;margin-top:5px;color:#536a80;font-size:12px}
 .tasks [data-upcoming] li:has(>button) {display:block;min-width:0}
 .tasks [data-upcoming] li:has(>button)::before {display:none}
 .tasks [data-upcoming] li>button {

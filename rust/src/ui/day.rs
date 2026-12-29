@@ -447,9 +447,16 @@ impl Day {
             json!({"id":"upcoming-title","tabIndex":-1}),
             vec![slot("upcoming"), text("未来三天")],
         )];
+        let early = self.today == self.date && self.can_record;
+        if early && self.upcoming.iter().any(|d| !d.tasks.is_empty()) {
+            items.push(element(
+                "p",
+                json!({"data-early-hint":true}),
+                vec![text("点击任务可提前完成")],
+            ));
+        }
         for (i, d) in self.upcoming.iter().enumerate() {
             let minutes: i32 = d.tasks.iter().map(|t| t.minutes).sum();
-            let early = i == 0 && self.today == self.date && self.can_record;
             let label = match i {
                 0 => "明天",
                 1 => "后天",
@@ -488,13 +495,6 @@ impl Day {
                 ],
             )];
             if !d.tasks.is_empty() {
-                if early {
-                    row.push(element(
-                        "p",
-                        json!({"data-early-hint":true}),
-                        vec![text("点击任务可提前完成")],
-                    ));
-                }
                 row.push(element(
                     "ul",
                     json!({}),
@@ -522,8 +522,8 @@ impl Day {
                                 children = vec![element(
                                     "button",
                                     json!({
-                                        "type":"button","action":format!("early/{index}"),
-                                        "aria-label":format!("提前完成 {prefix}{}",task.title),
+                                        "type":"button","action":format!("early/{index}/{}",d.date),
+                                        "aria-label":format!("提前完成 {} {prefix}{}",d.label,task.title),
                                         "aria-expanded":active,"disabled":self.busy
                                     }),
                                     children,
@@ -553,7 +553,11 @@ impl Day {
                         .collect(),
                 ));
             }
-            items.push(element("article", json!({"key":d.date}), row))
+            items.push(element(
+                "article",
+                json!({"key":d.date,"id":format!("forecast-{}",d.date),"tabIndex":-1}),
+                row,
+            ))
         }
         element(
             "section",

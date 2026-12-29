@@ -210,14 +210,14 @@ export default function StudyWorkspace({ owner, bank, start, initialPlan, initia
       setRecordList(previous => [...(previous ?? noRecords).filter(record => record.id !== id), { ...recorded, revision: 1 }]
         .sort((a, b) => b.date.localeCompare(a.date) || b.recordedAt - a.recordedAt))
       setRecordDraft(null)
-      setNotice(recordDraft && recordDraft.planDate > today ? '已提前完成，计入明天的计划。' : '学习已记录，后续安排已更新。')
-      window.requestAnimationFrame(() => document.getElementById(recorded.date > today ? 'upcoming-title' : 'day-plan-heading')?.focus())
+      setNotice(recordDraft && recordDraft.planDate > today ? `已提前完成，计入 ${recorded.date} 的计划。` : '学习已记录，后续安排已更新。')
+      window.requestAnimationFrame(() => document.getElementById(recorded.date > today ? `forecast-${recorded.date}` : 'day-plan-heading')?.focus())
       await refreshRecords().catch(() => undefined)
     })
   }
 
   const disabled = busy || unavailable
-  const early = recordDraft?.planDate === addDays(today, 1)
+  const early = recordDraft !== null && recordDraft.planDate > today && schedule.has(recordDraft.planDate)
   const preparing = recordDraft && (recordDraft.planDate === date || early)
   const resource = early ? schedule.get(recordDraft.planDate)?.tasks.find(t => t.id === recordDraft.id)?.url : undefined
   return <LearningDesk records={recordList} owner={owner} bank={bank} start={start} today={today} tasks={practice=><>
@@ -233,7 +233,7 @@ export default function StudyWorkspace({ owner, bank, start, initialPlan, initia
 
         <PlanDay schedule={schedule} justSaved={justSaved} practice={practice} date={date} today={today} day={daily} options={selectedDay} busy={disabled} canRecord={Boolean(recordList)}
           editing={editDay && (date < today || (!daily.sundayRest && !daily.paused))} activeTaskId={preparing && !early ? recordDraft.id : undefined}
-          earlyTaskId={early ? recordDraft.id : undefined}
+          earlyTask={early ? recordDraft : undefined}
           onTogglePause={toggleTodayPause}
           onEdit={() => { setRecordDraft(null); setEditDay(!editDay) }} onRecord={openRecord}
           editor={editDay ? <DayEditor key={date + saved.revision} value={selectedDay} disabled={disabled} onCancel={() => setEditDay(false)}
