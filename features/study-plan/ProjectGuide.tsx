@@ -10,12 +10,17 @@ export function ProjectGuide({ id, focus }: { id: string; focus?: Ref<HTMLParagr
   return <div data-guide={id}>
     <p tabIndex={-1} ref={focus} data-question>{guide.scenario}</p>
     <p>{guide.lesson}</p>
-    <pre>{guide.example}</pre>
-    <strong>动手练习</strong>
+    {'budget' in guide ? <figure data-budget>
+      <figcaption>时间分配<span>共 1,500 ms</span></figcaption>
+      <div aria-hidden="true">{guide.budget.map(([label]) => <i key={label} />)}</div>
+      <dl>{guide.budget.map(([label, ms]) => <div key={label}><dt>{label}</dt><dd>{ms} ms</dd></div>)}</dl>
+      <p>{guide.example}</p>
+    </figure> : <pre>{guide.example}</pre>}
+    <h3>动手练习</h3>
     <ol>{guide.steps.map(step => <li key={step}>{step}</li>)}</ol>
     {'code' in guide && <details><summary>查看 Java 17 示例 · TimeoutDemo.java</summary><pre>{guide.code}</pre></details>}
-    <strong>验收标准</strong><p>{guide.check}</p>
-    <strong>面试追问</strong><p>{guide.question}</p>
+    <h3 data-criteria>验收标准</h3><p>{guide.check}</p>
+    <h3 data-interview>面试追问</h3><p>{guide.question}</p>
   </div>
 }
 

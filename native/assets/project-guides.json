@@ -13,8 +13,8 @@
   },
   "project-6": {
     "scenario": "用户让 Agent 查订单 A17 的物流。接口必须在 1.5 秒内答复，物流服务有时需要 900 毫秒。第一次超时后，还能再查一次吗？",
-    "lesson": "超时只表示调用方停止等待，服务端可能还在执行。把 1500 毫秒拆成两次各 600 毫秒的查询、一次 100 毫秒的等待和 200 毫秒的收尾时间。每次发起调用前都要重算剩余时间。只对可以安全重复的临时失败做有限重试。",
-    "example": "第一次耗时 900 ms → 等到 600 ms 就超时\n等待 100 ms → 第二次耗时 300 ms → 累计 1000 ms，返回物流状态\n若第二次也超时 → 累计 1300 ms，留 200 ms 返回「暂时查不到物流」",
+    "lesson": "超时只表示调用方停止等待，服务端可能仍在执行。每次调用前都要重算剩余时间。对于可以安全重复的查询，遇到临时故障时可以有限重试。",
+    "example": "首次查询需要 900 ms，在 600 ms 时停止等待。等 100 ms 后重试，若 300 ms 后成功，总共用时 1000 ms。若重试也超时，还剩 200 ms 用来告诉用户「暂时查不到物流」。",
     "steps": [
       "先用纸笔推演。两次调用分别耗时 900 和 300 毫秒时，写出每次请求的开始、停止时间和最终返回值。",
       "把示例保存为 TimeoutDemo.java，用 Java 17 运行 java TimeoutDemo.java。它用数字模拟耗时，不会访问真实订单。比较后两组输入，解释为什么最后一组只调用一次。",
@@ -22,7 +22,25 @@
     ],
     "check": "成功、重试成功、两次超时、时间不足四种情况都要有结果。对照示例，工具最多调用两次，等待和查询总用时不超过 1300 毫秒。退款结果未知时不能直接重复扣款或退款。",
     "question": "如果每一层都各自重试两次，三层调用最多会向最下游发出多少次请求？你会把重试放在哪里？",
-    "code": "// Java 17 · 已用时间和两次模拟耗时，单位为毫秒\nclass TimeoutDemo {\n    static String query(int used, int first, int second) {\n        int deadline = 1500 - 200; // 为回答预留时间\n        int calls = 0;\n        for (int cost : new int[]{first, second}) {\n            if (calls > 0) {\n                if (deadline - used <= 100) break;\n                used += 100;\n            }\n            int limit = Math.min(600, deadline - used);\n            if (limit <= 0) break;\n            calls++;\n            used += Math.min(cost, limit);\n            if (cost <= limit)\n                return \"运输中 / \" + calls + \" 次 / \" + used + \" ms\";\n        }\n        return \"暂时查不到物流 / \" + calls + \" 次 / \" + used + \" ms\";\n    }\n\n    public static void main(String[] args) {\n        System.out.println(query(0, 200, 300));\n        System.out.println(query(0, 900, 300));\n        System.out.println(query(0, 900, 800));\n        System.out.println(query(750, 900, 300));\n    }\n}"
+    "code": "// Java 17 · 已用时间和两次模拟耗时，单位为毫秒\nclass TimeoutDemo {\n    static String query(int used, int first, int second) {\n        int deadline = 1500 - 200; // 为回答预留时间\n        int calls = 0;\n        for (int cost : new int[]{first, second}) {\n            if (calls > 0) {\n                if (deadline - used <= 100) break;\n                used += 100;\n            }\n            int limit = Math.min(600, deadline - used);\n            if (limit <= 0) break;\n            calls++;\n            used += Math.min(cost, limit);\n            if (cost <= limit)\n                return \"运输中 / \" + calls + \" 次 / \" + used + \" ms\";\n        }\n        return \"暂时查不到物流 / \" + calls + \" 次 / \" + used + \" ms\";\n    }\n\n    public static void main(String[] args) {\n        System.out.println(query(0, 200, 300));\n        System.out.println(query(0, 900, 300));\n        System.out.println(query(0, 900, 800));\n        System.out.println(query(750, 900, 300));\n    }\n}",
+    "budget": [
+      [
+        "首次查询",
+        600
+      ],
+      [
+        "等待",
+        100
+      ],
+      [
+        "再次查询",
+        600
+      ],
+      [
+        "收尾",
+        200
+      ]
+    ]
   },
   "project-4": {
     "scenario": "Agent 已提交工单，响应却在途中丢失。用户再点一次提交，怎样保证只产生一张工单？",

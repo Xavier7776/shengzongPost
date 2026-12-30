@@ -15,8 +15,21 @@ pub(super) fn render(id: &str) -> Markup {
             div data-guide=(id) {
                 p tabindex="-1" data-question {(field(guide,"scenario"))}
                 p {(field(guide,"lesson"))}
-                pre {(field(guide,"example"))}
-                strong {"动手练习"}
+                @if let Some(parts) = guide["budget"].as_array() {
+                    figure data-budget {
+                        figcaption { "时间分配" span {"共 1,500 ms"} }
+                        div aria-hidden="true" { @for _ in parts {i {}} }
+                        dl {
+                            @for part in parts {
+                                div { dt {(part[0].as_str().unwrap_or_default())} dd {(part[1].as_u64().unwrap_or_default()) " ms"} }
+                            }
+                        }
+                        p {(field(guide,"example"))}
+                    }
+                } @else {
+                    pre {(field(guide,"example"))}
+                }
+                h3 {"动手练习"}
                 ol {
                     @for step in rows(&guide["steps"]) {
                         li {(step.as_str().unwrap_or_default())}
@@ -28,9 +41,9 @@ pub(super) fn render(id: &str) -> Markup {
                         pre {(code)}
                     }
                 }
-                strong {"验收标准"}
+                h3 data-criteria {"验收标准"}
                 p {(field(guide,"check"))}
-                strong {"面试追问"}
+                h3 data-interview {"面试追问"}
                 p {(field(guide,"question"))}
             }
         }
@@ -90,6 +103,14 @@ mod tests {
             );
         }
         let menu = library("project-6").into_string();
+        assert!(menu.contains("时间分配"));
+        assert_eq!(
+            rows(&GUIDES["project-6"]["budget"])
+                .iter()
+                .map(|part| part[1].as_u64().unwrap())
+                .sum::<u64>(),
+            1500
+        );
         assert!(
             menu.contains("class TimeoutDemo")
                 && menu.contains("<details data-guides open>")
