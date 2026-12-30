@@ -9,6 +9,7 @@ use maud::{Markup, html};
 use std::sync::LazyLock;
 mod forms;
 mod guides;
+mod lessons;
 mod quiz;
 pub(crate) use quiz::grade;
 
@@ -180,6 +181,7 @@ fn tasks(owner: i32, day: &Value, saved: &Value, records: &Value) -> Result<Mark
     let state = json!({"owner":owner,"date":date,"saved":saved,"tasks":day["tasks"],"upcoming":day["upcoming"],"paused":day["paused"],"completed":day["completed"]});
     Ok(html! {
         p id="study-status" role="status" class="sr-only"{}
+        (lessons::nav())
         (content)
         (guides::library(field(day,"selectedGuide")))
         div id="study-support" hidden data-state=(state.to_string()){
@@ -213,6 +215,9 @@ pub async fn page(
         }
         Err(e) => return Err(e),
     };
+    if let Some(base) = params.get("source") {
+        return lessons::source(base);
+    }
     let (mut saved, records) = tokio::try_join!(
         workspace::load(&c.db, owner),
         workspace::records(&c.db, owner)
@@ -229,7 +234,18 @@ pub async fn page(
     if let Some(id) = params.get("project").filter(|id| guides::has(id)) {
         day["selectedGuide"] = json!(id);
     }
-    let content = tasks(owner, &day, &saved, &records)?;
+    let content = if let Some(base) = params.get("exam").or_else(|| params.get("lesson")) {
+        lessons::page(
+            owner,
+            &day,
+            &records,
+            base,
+            params.contains_key("exam"),
+            params.get("n").map(String::as_str).unwrap_or("1"),
+        )?
+    } else {
+        tasks(owner, &day, &saved, &records)?
+    };
     let current = match params.get("view").map(String::as_str) {
         Some(v @ ("bank" | "practice" | "mistakes")) => v.to_owned(),
         _ => "home".to_string(),
@@ -458,6 +474,23 @@ mod tests {
     }
 
     #[test]
+    fn same_day_exam_uses_weakest_result_once() {
+        let mut plan = json!({"snapshot":{"startDate":"2026-12-01","weekdayMinutes":60,"weekendMinutes":60,"sundayRest":false,"days":{}}});
+        for (a, b, expected) in [
+            ("independent", "independent", "2026-12-04"),
+            ("again", "independent", "2026-12-02"),
+            ("independent", "hinted", "2026-12-03"),
+        ] {
+            let records:Vec<_>=[a,b].iter().enumerate().map(|(i,outcome)|json!({"date":"2026-12-01","id":format!("web:{i}"),"recordedAt":i,"title":"手写 Agent Loop：模型与工具调用 · 自测","minutes":10,"track":"ai","outcome":outcome})).collect();
+            let day = project_on("2026-12-01", &mut plan, &json!(records));
+            assert_eq!(day["quizDue"]["java-28-recall"], expected);
+            assert_eq!(day["spent"], 20);
+            let next = project_on(expected, &mut plan, &json!(records));
+            assert_eq!(next["tasks"][0]["id"], "java-28-recall");
+        }
+    }
+
+    #[test]
     fn quiz_spacing_tracks_mastery_and_resets_on_a_miss() {
         let mut plan = json!({"snapshot":{"startDate":"2026-12-01","weekdayMinutes":15,"weekendMinutes":15,"sundayRest":false,"days":{}}});
         let mut records = json!([]);
@@ -508,6 +541,16 @@ mod tests {
         for t in quizzes {
             let chapter = &quiz::LESSONS[field(t, "id")];
             assert!(!field(chapter, "lesson").is_empty());
+            assert!(field(chapter, "code").contains("public static void main"));
+            for key in ["scenario", "filename", "output", "experiment", "check"] {
+                assert!(!field(chapter, key).is_empty());
+            }
+            assert!(rows(&chapter["flow"]).len() >= 3);
+            assert!(
+                rows(&chapter["flow"])
+                    .iter()
+                    .all(|step| rows(step).len() == 3)
+            );
             let bank = rows(&chapter["questions"]);
             assert!(bank.len() >= 2);
             for pair in bank {

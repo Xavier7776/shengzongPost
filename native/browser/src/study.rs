@@ -182,7 +182,7 @@ fn submit(e: Event) -> Option<()> {
             save(
                 &s,
                 "study-records",
-                &json!({"type":"answer","unit":val("unit"),
+                &json!({"type":"answer","unit":val("unit"),"exam":data.has("exam"),
                     "variant":number("variant"),"entry":{"id":id,"date":val("date"),
                         "minutes":number("minutes"),"note":data.get("note").as_string()}}),
                 Some(id),
@@ -288,9 +288,13 @@ fn save(s: &Value, route: &str, data: &Value, confirmed: Option<String>, message
             } else {
                 false
             };
+            let standalone = find("[data-course-page]").is_some();
             if refresh(&owner, confirmed, None).await.is_err() {
                 let _ = win().location().reload();
                 return Ok(());
+            }
+            if standalone && let Ok(history) = win().history() {
+                let _ = history.replace_state_with_url(&JsValue::NULL, "", Some("/study"));
             }
             notice(
                 if failed_grade {
@@ -319,7 +323,7 @@ fn save(s: &Value, route: &str, data: &Value, confirmed: Option<String>, message
 fn idle() -> bool {
     !doc().hidden()
         && !SAVING.get()
-        && find("[data-open], [data-dirty], #study-history[open], .tasks details[open], [data-confetti]").is_none()
+        && find("[data-course-page], [data-open], [data-dirty], #study-history[open], .tasks details[open], [data-confetti]").is_none()
 }
 fn sync() {
     thread_local! {static READING:Cell<bool>=const {Cell::new(false)};}

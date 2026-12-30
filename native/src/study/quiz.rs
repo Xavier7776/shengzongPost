@@ -4,7 +4,7 @@ pub(super) static LESSONS: LazyLock<Value> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../assets/article-quizzes.json")).unwrap()
 });
 
-fn questions(id: &str) -> &'static [Value] {
+pub(super) fn questions(id: &str) -> &'static [Value] {
     rows(&LESSONS[id]["questions"])
 }
 
@@ -25,17 +25,29 @@ pub(super) fn assign(task: &mut Value, records: &Value, date: &str) {
     task["variant"] = index.into();
 }
 
-// Only a scheduled question may create an attempt. The server owns the prompt,
+// Both scheduled reviews and explicit exams use server-owned questions,
 // date and review status. An unrated answer is due again tomorrow.
 pub(super) fn answer(day: &Value, body: &Value) -> Result<Value> {
     let stale = || Failure(StatusCode::CONFLICT, "题目或日期已变化，请重新读取计划。");
     let entry = &body["entry"];
-    let task = rows(&day["tasks"])
-        .iter()
-        .find(|t| {
-            t["id"] == body["unit"] && t["question"].is_string() && t["variant"] == body["variant"]
-        })
-        .ok_or_else(stale)?;
+    let extra;
+    let task = if body["exam"] == true {
+        let variant = body["variant"]
+            .as_u64()
+            .and_then(|n| usize::try_from(n).ok())
+            .ok_or_else(stale)?;
+        extra = lessons::exam(field(body, "unit"), variant).map_err(|_| stale())?;
+        &extra
+    } else {
+        rows(&day["tasks"])
+            .iter()
+            .find(|t| {
+                t["id"] == body["unit"]
+                    && t["question"].is_string()
+                    && t["variant"] == body["variant"]
+            })
+            .ok_or_else(stale)?
+    };
     if entry["date"] != day["date"] {
         return Err(stale());
     }
@@ -185,6 +197,9 @@ pub(super) fn feedback(day: &Value, record: &Value) -> Markup {
                 pre {(a.answer)}
                 strong {"参考解法"}
                 pre {(a.pair[1].as_str().unwrap_or_default())}
+                @let base=a.unit.trim_end_matches("-recall");
+                p { a href=(format!("/study?lesson={base}")) class="text-blue-700 underline" {"回看图解与代码"} " · "
+                    a href="/study?exam=all" class="text-blue-700 underline" {"继续考试"} }
                 @if a.report.is_none() {
                     form method="post" data-grade=(record.to_string()) {
                         label class=(forms::LABEL) {"也可以对照要点自评"
@@ -204,9 +219,7 @@ pub(super) fn feedback(day: &Value, record: &Value) -> Markup {
                     }
                 }
                 @if let Some(base) = unit.and_then(|u|field(u,"id").strip_suffix("-read")) {
-                    @let lesson = &LESSONS[format!("{base}-recall")];
-                    p {(field(lesson,"lesson"))}
-                    @if let Some(code) = lesson["code"].as_str(){ pre {(code)} }
+                    (lessons::render(base))
                 }
                 @if !field(record,"note").trim().is_empty(){
                     strong {"学习笔记"}

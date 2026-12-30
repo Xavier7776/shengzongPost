@@ -119,6 +119,39 @@ async fn study_quiz_round_trip() {
     let today = (Utc::now() + chrono::Duration::hours(8)).date_naive();
     let yesterday = today.pred_opt().unwrap().to_string();
     let unit = "java-28-recall";
+    let directory = a.request("GET", "/study?exam=all", Value::Null, 200).await;
+    assert_eq!(directory.matches("href=\"/study?exam=java-").count(), 73);
+    let lesson = a
+        .request("GET", "/study?lesson=java-28", Value::Null, 200)
+        .await;
+    assert!(
+        lesson.contains("过程图解")
+            && lesson.contains("章节考试")
+            && lesson.contains("java AgentLoop.java")
+    );
+    let source = a
+        .request("GET", "/study?source=java-28", Value::Null, 200)
+        .await;
+    assert!(source.starts_with("import java.util") && source.contains("public static void main"));
+    let paper = a
+        .request("GET", "/study?exam=java-28&n=1", Value::Null, 200)
+        .await;
+    assert!(
+        paper.contains("用 Java 手写")
+            && paper.contains("name=\"exam\"")
+            && !paper.contains("class AgentLoop")
+    );
+    let exam = json!({"type":"answer","exam":true,"unit":unit,"variant":0,"entry":{"date":today.to_string(),"minutes":9,"id":"web:extra","note":"for (;;) break;"}});
+    let mut invalid = exam.clone();
+    invalid["variant"] = 99.into();
+    a.post(RECORDS, invalid, 409).await;
+    assert_eq!(a.post(RECORDS, exam, 200).await["graded"], true);
+    let graded = a.request("GET", "/study", Value::Null, 200).await;
+    assert!(graded.contains("AI 批改 · 65 分") && graded.contains("回看图解与代码"));
+    sqlx::query("DELETE FROM study_records WHERE id='web:extra'")
+        .execute(&db)
+        .await
+        .unwrap();
     a.post(RECORDS,json!({"type":"create","entry":{"id":"web:lesson","title":"手写 Agent Loop：模型与工具调用 · 理解","track":"ai","minutes":30,"review":false,"outcome":"independent","date":yesterday,"note":"","recordedAt":1}}),200).await;
     let before = a.request("GET", "/study", Value::Null, 200).await;
     assert!(before.contains("提交回答") && !before.contains("class AgentLoop"));
