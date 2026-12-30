@@ -1,8 +1,8 @@
 use super::*;
 
 const FOCUS: &str = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600";
-const LABEL: &str = "grid min-w-0 gap-1.5 text-sm font-medium text-slate-700";
-fn control() -> String {
+pub(super) const LABEL: &str = "grid min-w-0 gap-1.5 text-sm font-medium text-slate-700";
+pub(super) fn control() -> String {
     format!(
         "min-h-12 w-full min-w-0 rounded-lg border border-slate-500 bg-white px-3 py-2 text-base text-slate-900 placeholder:text-slate-500 hover:border-slate-600 {FOCUS}"
     )
@@ -17,26 +17,29 @@ pub fn button(primary: bool) -> String {
         "inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 {FOCUS} {color}"
     )
 }
-fn options(items: &[(&str, &str)], current: &str) -> Markup {
+pub(super) fn options(items: &[(&str, &str)], current: &str) -> Markup {
     html! {@for (key,title) in items{option value=(key) selected[*key==current]{(title)}}}
 }
 fn cancel() -> Markup {
     html! {button type="button" class=(button(false)) data-action="cancel"{"取消"}}
 }
-pub(super) static QUIZZES: LazyLock<Value> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("../../assets/article-quizzes.json")).unwrap()
-});
 pub fn record(i: usize, t: &Value, date: &str, early: bool) -> Markup {
-    let quiz = &QUIZZES[field(t, "id")];
+    let unit = field(t, "id");
+    let lesson = unit
+        .strip_suffix("-read")
+        .map(|base| &quiz::LESSONS[format!("{base}-recall")]);
+    let question = t["question"].as_str();
     let id = if early {
         format!("early-{i}-{date}")
     } else {
         format!("record-{i}")
     };
-    let heading = if early {
+    let heading = if question.is_some() {
+        "闭卷自测"
+    } else if lesson.is_some() {
+        "学习新知识"
+    } else if early {
         "提前完成任务"
-    } else if quiz.is_array() {
-        "文章自测"
     } else {
         "新增记录"
     };
@@ -46,32 +49,58 @@ pub fn record(i: usize, t: &Value, date: &str, early: bool) -> Markup {
             h2 tabindex="-1" class="mb-5 text-xl font-bold tracking-tight"{(heading)}
             @if early {
                 p data-early-info{"计入 "(date)" 的计划，不占用今天的学习时间。"}
+            }
+            @if early || lesson.is_some() {
                 @if let Some(url)=t["href"].as_str().filter(|url|url.starts_with("https://")){
                     a href=(url) target="_blank" rel="noreferrer" {
                         (if track=="algorithm" {"打开题目"} else {"查看学习资料"})(icon("arrow-up-right","size-4"))
                     }
                 }
             }
-            @if let Some(question)=quiz[0].as_str(){
-                div data-quiz{
-                    p tabindex="-1" data-question{(question)}
-                    details{summary{"查看参考要点"} p{(quiz[1].as_str().unwrap_or_default())}}
-                }
-            }
-            fieldset class="min-w-0 space-y-4"{
-                label class=(LABEL){"学习内容（必填）" input name="title" readonly[early || quiz.is_array()] required maxlength="160" value=(field(t,"title")) class=(control());}
-                div class="grid min-w-0 gap-4 min-[390px]:grid-cols-2 md:grid-cols-4"{
-                    label class=(LABEL){"日期" input name="date" type="date" readonly[early] required min="1000-01-01" max="9999-12-31" class=(control()) value=(date);}
-                    label class=(LABEL){"方向" select name="track" class=(control()){(options(&TRACKS,if track=="balanced"{"other"}else{track}))}}
-                    label class=(LABEL){"用时（分钟）" input name="minutes" type="number" required min="1" max="600" value=(t["minutes"].as_i64().unwrap_or(30).min(600)) class=(control());}
-                    label class=(LABEL){"学习结果" select name="outcome" required class=(control()){option value="" disabled selected{"选择结果"} (options(&OUTCOMES,""))}}
-                }
-                label class=(LABEL){(if quiz.is_array(){"我的回答（选填）"}else{"笔记（选填）"}) textarea name="note" rows="3" maxlength="4000" class=(control()){}}
-                div class="flex flex-wrap items-center justify-between gap-3"{
-                    label class="inline-flex min-h-12 cursor-pointer items-center gap-2 text-sm font-medium"{
-                        input name="review" type="checkbox" class="h-4 w-4 accent-blue-700" checked[t["review"]==true||t["practice"]==true]; "这次是复习"
+            @if question.is_some() || lesson.is_some() {
+                fieldset class="min-w-0 space-y-4" {
+                    input type="hidden" name="title" value=(field(t,"title"));
+                    input type="hidden" name="date" value=(date);
+                    input type="hidden" name="track" value=(track);
+                    input type="hidden" name="outcome" value="independent";
+                    @if let Some(prompt) = question {
+                        input type="hidden" name="unit" value=(unit);
+                        input type="hidden" name="variant" value=(t["variant"]);
+                        div data-quiz { p tabindex="-1" data-question {(prompt)} }
+                        label class=(LABEL) {"我的回答"
+                            textarea class=(control()) name="note" required rows=(if unit=="java-28-recall"{14}else{6}) maxlength="3500" spellcheck="false" placeholder="写下思路或代码，提交后由 AI 批改" {}
+                        }
+                    } @else if let Some(material) = lesson {
+                        div data-quiz {
+                            p tabindex="-1" data-question {(field(material,"lesson"))}
+                            @if let Some(code)=material["code"].as_str(){pre {(code)}}
+                        }
+                        label class=(LABEL) {"学习笔记（选填）" textarea class=(control()) name="note" rows="3" maxlength="4000" {}}
+                        p class="text-sm text-slate-600" {"学完后，从下一个学习日起安排自测。"}
                     }
-                    div class="flex flex-wrap gap-2"{(cancel()) button type="submit" class=(button(true)){(if early {"确认提前完成"}else{"保存记录"})}}
+                    div class="flex flex-wrap items-end justify-between gap-3" {
+                        label class=(LABEL) {"用时（分钟）" input class=(control()) name="minutes" type="number" required min="1" max="600" value=(t["minutes"]);}
+                        div class="flex flex-wrap gap-2" {(cancel()) button type="submit" class=(button(true)){
+                            (if question.is_some() {"提交回答并批改"} else if early {"提前学完"} else {"完成学习"})
+                        }}
+                    }
+                }
+            } @else {
+                fieldset class="min-w-0 space-y-4"{
+                    label class=(LABEL){"学习内容（必填）" input name="title" readonly[early] required maxlength="160" value=(field(t,"title")) class=(control());}
+                    div class="grid min-w-0 gap-4 min-[390px]:grid-cols-2 md:grid-cols-4"{
+                        label class=(LABEL){"日期" input name="date" type="date" readonly[early] required min="1000-01-01" max="9999-12-31" class=(control()) value=(date);}
+                        label class=(LABEL){"方向" select name="track" class=(control()){(options(&TRACKS,if track=="balanced"{"other"}else{track}))}}
+                        label class=(LABEL){"用时（分钟）" input name="minutes" type="number" required min="1" max="600" value=(t["minutes"].as_i64().unwrap_or(30).min(600)) class=(control());}
+                        label class=(LABEL){"学习结果" select name="outcome" required class=(control()){option value="" disabled selected{"选择结果"} (options(&OUTCOMES,""))}}
+                    }
+                    label class=(LABEL){"笔记（选填）" textarea name="note" rows="3" maxlength="4000" class=(control()){}}
+                    div class="flex flex-wrap items-center justify-between gap-3"{
+                        label class="inline-flex min-h-12 cursor-pointer items-center gap-2 text-sm font-medium"{
+                            input name="review" type="checkbox" class="h-4 w-4 accent-blue-700" checked[t["review"]==true||t["practice"]==true]; "这次是复习"
+                        }
+                        div class="flex flex-wrap gap-2"{(cancel()) button type="submit" class=(button(true)){(if early {"确认提前完成"}else{"保存记录"})}}
+                    }
                 }
             }
         }
@@ -120,7 +149,7 @@ pub fn history(records: &Value, date: &str) -> Markup {
                     @for row in group{
                         div class="log"{(icon("circle-check","")) div{
                             b{(field(row,"title"))}
-                            small{(row["minutes"].as_i64().unwrap_or(0))" 分钟 · "(label(&OUTCOMES,field(row,"outcome")))}
+                            small{(row["minutes"].as_i64().unwrap_or(0))" 分钟 · "(if field(row,"note").starts_with("AI 批改 · ") {quiz::mastery(field(row,"outcome"))} else {label(&OUTCOMES,field(row,"outcome"))})}
                             @if !field(row,"note").is_empty(){p{(field(row,"note"))}}
                         }}
                     }}

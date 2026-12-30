@@ -1119,8 +1119,7 @@
       "minutes": 30,
       "reviewable": true,
       "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/collection/java-collection-questions-01.html#⭐️-说说-list-set-queue-map-四者的区别"
+      "requires": []
     },
     {
       "id": "java-2-read",
@@ -1141,8 +1140,7 @@
       "minutes": 30,
       "reviewable": true,
       "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/basis/java-basic-questions-02.html#为什么重写-equals-时必须重写-hashcode-方法"
+      "requires": []
     },
     {
       "id": "java-3-read",
@@ -1163,8 +1161,7 @@
       "minutes": 30,
       "reviewable": true,
       "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/collection/hashmap-source-code.html"
+      "requires": []
     },
     {
       "id": "java-4-read",
@@ -1185,8 +1182,7 @@
       "minutes": 30,
       "reviewable": true,
       "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/collection/arraylist-source-code.html"
+      "requires": []
     },
     {
       "id": "java-5-read",
@@ -1207,8 +1203,7 @@
       "minutes": 30,
       "reviewable": true,
       "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/basis/generics-and-wildcards.html"
+      "requires": []
     },
     {
       "id": "java-6-read",
@@ -1229,8 +1224,7 @@
       "minutes": 30,
       "reviewable": true,
       "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/basis/syntactic-sugar.html#try-with-resource"
+      "requires": []
     },
     {
       "id": "java-7-read",
@@ -1251,8 +1245,7 @@
       "minutes": 30,
       "reviewable": true,
       "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/concurrent/java-concurrent-questions-01.html#如何理解线程安全和不安全"
+      "requires": []
     },
     {
       "id": "java-8-read",
@@ -1273,8 +1266,7 @@
       "minutes": 30,
       "reviewable": true,
       "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/concurrent/java-thread-pool-summary.html#线程池参数分析"
+      "requires": []
     },
     {
       "id": "java-9-read",
@@ -1295,8 +1287,7 @@
       "minutes": 30,
       "reviewable": true,
       "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/concurrent/completablefuture-intro.html#future-介绍"
+      "requires": []
     },
     {
       "id": "java-10-read",
@@ -1317,8 +1308,7 @@
       "minutes": 30,
       "reviewable": true,
       "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/concurrent/jmm.html"
+      "requires": []
     },
     {
       "id": "java-11-read",
@@ -1339,8 +1329,7 @@
       "minutes": 30,
       "reviewable": true,
       "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/concurrent/java-concurrent-questions-01.html#⭐️-死锁"
+      "requires": []
     },
     {
       "id": "java-12-read",
@@ -1361,8 +1350,7 @@
       "minutes": 30,
       "reviewable": true,
       "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/collection/java-collection-questions-02.html#⭐️-concurrenthashmap-能保证复合操作的原子性吗"
+      "requires": []
     },
     {
       "id": "java-13-read",
@@ -1383,8 +1371,7 @@
       "minutes": 30,
       "reviewable": true,
       "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/jvm/memory-area.html"
+      "requires": []
     },
     {
       "id": "java-14-read",
@@ -1405,8 +1392,7 @@
       "minutes": 30,
       "reviewable": true,
       "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/java/jvm/jvm-in-action.html#full-gc-频繁怎么排查"
+      "requires": []
     },
     {
       "id": "java-15-read",
@@ -1427,8 +1413,7 @@
       "minutes": 30,
       "reviewable": true,
       "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/system-design/framework/spring/spring-knowledge-and-questions-summary.html#⭐️bean-的生命周期了解么"
+      "requires": []
     },
     {
       "id": "java-16-read",
@@ -1449,8 +1434,7 @@
       "minutes": 30,
       "reviewable": true,
       "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/system-design/framework/spring/ioc-and-aop.html#aop-aspect-oriented-programming"
+      "requires": []
     },
     {
       "id": "java-17-read",
@@ -1471,8 +1455,7 @@
       "minutes": 30,
       "reviewable": true,
       "ai": false,
-      "requires": [],
-      "url": "https://www.javaguide.cn/system-design/framework/spring/spring-transaction.html"
+      "requires": []
     },
     {
       "id": "java-18-read",
@@ -1493,8 +1476,7 @@
       "minutes": 30,
       "reviewable": true,
       "ai": false,
-      "requires": [],
-      "url": "https://www.xiaolincoding.com/mysql/transaction/mvcc.html"
+      "requires": []
     },
     {
       "id": "java-19-read",
@@ -1515,8 +1497,7 @@
       "minutes": 30,
       "reviewable": true,
       "ai": false,
-      "requires": [],
-      "url": "https://www.xiaolincoding.com/interview/mysql.html#mysql的explain有什么作用"
+      "requires": []
     },
     {
       "id": "java-20-read",
@@ -1537,8 +1518,7 @@
       "minutes": 30,
       "reviewable": true,
       "ai": false,
-      "requires": [],
-      "url": "https://www.xiaolincoding.com/redis/architecture/mysql_redis_consistency.html"
+      "requires": []
     },
     {
       "id": "java-21-read",
@@ -1559,8 +1539,7 @@
       "minutes": 30,
       "reviewable": true,
       "ai": false,
-      "requires": [],
-      "url": "https://www.xiaolincoding.com/interview/mq.html#消息队列的可靠性、顺序性怎么保证"
+      "requires": []
     },
     {
       "id": "java-22-read",
@@ -1581,8 +1560,7 @@
       "minutes": 30,
       "reviewable": true,
       "ai": false,
-      "requires": [],
-      "url": "https://www.xiaolincoding.com/interview/spring.html#微服务调用失败后-能不能直接重试"
+      "requires": []
     },
     {
       "id": "java-23-read",
@@ -1603,8 +1581,7 @@
       "minutes": 30,
       "reviewable": true,
       "ai": true,
-      "requires": [],
-      "url": "https://platform.openai.com/docs/guides/evals"
+      "requires": []
     },
     {
       "id": "java-24-read",
@@ -1625,8 +1602,247 @@
       "minutes": 30,
       "reviewable": true,
       "ai": false,
-      "requires": [],
-      "url": "https://www.xiaolincoding.com/interview/systemdesign.html#对外提供一个api服务-客户说请求接口超时了-怎么排查"
+      "requires": []
+    },
+    {
+      "id": "java-28-read",
+      "title": "手写 Agent Loop：模型与工具调用 · 理解",
+      "track": "backend",
+      "phase": 1,
+      "minutes": 30,
+      "reviewable": false,
+      "ai": true,
+      "requires": []
+    },
+    {
+      "id": "java-28-recall",
+      "title": "手写 Agent Loop：模型与工具调用 · 自测",
+      "track": "backend",
+      "phase": 1,
+      "minutes": 15,
+      "reviewable": true,
+      "ai": true,
+      "requires": []
+    },
+    {
+      "id": "java-29-read",
+      "title": "Agent 工具设计与失败恢复 · 理解",
+      "track": "backend",
+      "phase": 1,
+      "minutes": 30,
+      "reviewable": false,
+      "ai": true,
+      "requires": []
+    },
+    {
+      "id": "java-29-recall",
+      "title": "Agent 工具设计与失败恢复 · 自测",
+      "track": "backend",
+      "phase": 1,
+      "minutes": 15,
+      "reviewable": true,
+      "ai": true,
+      "requires": []
+    },
+    {
+      "id": "java-30-read",
+      "title": "RAG：文档切分与查询改写 · 理解",
+      "track": "backend",
+      "phase": 1,
+      "minutes": 30,
+      "reviewable": false,
+      "ai": true,
+      "requires": []
+    },
+    {
+      "id": "java-30-recall",
+      "title": "RAG：文档切分与查询改写 · 自测",
+      "track": "backend",
+      "phase": 1,
+      "minutes": 15,
+      "reviewable": true,
+      "ai": true,
+      "requires": []
+    },
+    {
+      "id": "java-31-read",
+      "title": "扫描 PDF、表格与知识库版本 · 理解",
+      "track": "backend",
+      "phase": 1,
+      "minutes": 30,
+      "reviewable": false,
+      "ai": true,
+      "requires": []
+    },
+    {
+      "id": "java-31-recall",
+      "title": "扫描 PDF、表格与知识库版本 · 自测",
+      "track": "backend",
+      "phase": 1,
+      "minutes": 15,
+      "reviewable": true,
+      "ai": true,
+      "requires": []
+    },
+    {
+      "id": "java-32-read",
+      "title": "手算 RRF：混合召回与重排 · 理解",
+      "track": "backend",
+      "phase": 1,
+      "minutes": 30,
+      "reviewable": false,
+      "ai": true,
+      "requires": []
+    },
+    {
+      "id": "java-32-recall",
+      "title": "手算 RRF：混合召回与重排 · 自测",
+      "track": "backend",
+      "phase": 1,
+      "minutes": 15,
+      "reviewable": true,
+      "ai": true,
+      "requires": []
+    },
+    {
+      "id": "java-33-read",
+      "title": "父子索引去重与 RAG 评测 · 理解",
+      "track": "backend",
+      "phase": 1,
+      "minutes": 30,
+      "reviewable": false,
+      "ai": true,
+      "requires": []
+    },
+    {
+      "id": "java-33-recall",
+      "title": "父子索引去重与 RAG 评测 · 自测",
+      "track": "backend",
+      "phase": 1,
+      "minutes": 15,
+      "reviewable": true,
+      "ai": true,
+      "requires": []
+    },
+    {
+      "id": "java-34-read",
+      "title": "Agent Harness 与轨迹回放 · 理解",
+      "track": "backend",
+      "phase": 1,
+      "minutes": 30,
+      "reviewable": false,
+      "ai": true,
+      "requires": []
+    },
+    {
+      "id": "java-34-recall",
+      "title": "Agent Harness 与轨迹回放 · 自测",
+      "track": "backend",
+      "phase": 1,
+      "minutes": 15,
+      "reviewable": true,
+      "ai": true,
+      "requires": []
+    },
+    {
+      "id": "java-35-read",
+      "title": "FDE 面试：模型路由与项目复盘 · 理解",
+      "track": "backend",
+      "phase": 1,
+      "minutes": 30,
+      "reviewable": false,
+      "ai": true,
+      "requires": []
+    },
+    {
+      "id": "java-35-recall",
+      "title": "FDE 面试：模型路由与项目复盘 · 自测",
+      "track": "backend",
+      "phase": 1,
+      "minutes": 15,
+      "reviewable": true,
+      "ai": true,
+      "requires": []
+    },
+    {
+      "id": "java-36-read",
+      "title": "RPC 框架与超时治理 · 理解",
+      "track": "backend",
+      "phase": 2,
+      "minutes": 30,
+      "reviewable": false,
+      "ai": false,
+      "requires": []
+    },
+    {
+      "id": "java-36-recall",
+      "title": "RPC 框架与超时治理 · 自测",
+      "track": "backend",
+      "phase": 2,
+      "minutes": 15,
+      "reviewable": true,
+      "ai": false,
+      "requires": []
+    },
+    {
+      "id": "java-37-read",
+      "title": "MySQL 日志与 binlog 格式 · 理解",
+      "track": "backend",
+      "phase": 3,
+      "minutes": 30,
+      "reviewable": false,
+      "ai": false,
+      "requires": []
+    },
+    {
+      "id": "java-37-recall",
+      "title": "MySQL 日志与 binlog 格式 · 自测",
+      "track": "backend",
+      "phase": 3,
+      "minutes": 15,
+      "reviewable": true,
+      "ai": false,
+      "requires": []
+    },
+    {
+      "id": "java-38-read",
+      "title": "Redis ZSet、跳表与主从同步 · 理解",
+      "track": "backend",
+      "phase": 4,
+      "minutes": 30,
+      "reviewable": false,
+      "ai": false,
+      "requires": []
+    },
+    {
+      "id": "java-38-recall",
+      "title": "Redis ZSet、跳表与主从同步 · 自测",
+      "track": "backend",
+      "phase": 4,
+      "minutes": 15,
+      "reviewable": true,
+      "ai": false,
+      "requires": []
+    },
+    {
+      "id": "java-39-read",
+      "title": "Git 分支协作与历史整理 · 理解",
+      "track": "backend",
+      "phase": 1,
+      "minutes": 30,
+      "reviewable": false,
+      "ai": false,
+      "requires": []
+    },
+    {
+      "id": "java-39-recall",
+      "title": "Git 分支协作与历史整理 · 自测",
+      "track": "backend",
+      "phase": 1,
+      "minutes": 15,
+      "reviewable": true,
+      "ai": false,
+      "requires": []
     },
     {
       "id": "java-25",

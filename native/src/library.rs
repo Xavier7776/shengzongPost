@@ -17,6 +17,7 @@ mod collection;
 mod desk;
 mod inbox;
 mod learning;
+pub(crate) use learning::assess_quiz;
 pub(crate) mod pages;
 mod storage;
 type Params = Query<HashMap<String, String>>;

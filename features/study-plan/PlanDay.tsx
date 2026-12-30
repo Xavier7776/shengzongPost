@@ -1,3 +1,4 @@
+import quizzes from '@/native/assets/article-quizzes.json'
 import { ArrowUpRight, Check, Pause, PencilLine, Play, Braces, Cpu, Layers, Network, Sparkles, ListTodo, CalendarDays, CircleCheck, Trophy, Sunrise } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { button } from '@/features/study-records/RecordEditor'
@@ -46,6 +47,9 @@ export default function PlanDay({ schedule, justSaved, practice, date, today, da
     const href = task.url && !task.url.startsWith('#') ? task.url : embeddedIntroResource(task.id)?.url
     return { ...task, subject: focusLabels[task.track], href }
   })
+  day.completed.forEach((entry, index) => {
+    slots['completed-' + index] = <div data-feedback><p>{entry.note || '这次没有填写笔记。'}</p></div>
+  })
   return <View view="ui.day" slots={slots} state={{
     stage: day.stage?.title, justSaved,
     upcoming: Array.from(schedule, ([key, next]) => ({
@@ -53,12 +57,14 @@ export default function PlanDay({ schedule, justSaved, practice, date, today, da
       started: Boolean(next.stage), paused: next.paused, rest: next.sundayRest || next.budget === 0,
       active: key === earlyTask?.planDate ? next.tasks.findIndex(t => t.id === earlyTask.id) : undefined,
       done: next.completed.map(entry => entry.title),
-      tasks: next.tasks.map(({ title, track, minutes, review, deferred }) => ({ title, track, minutes, review, deferred })),
+      tasks: next.tasks.map(({ id, title, track, minutes, review, deferred }) => ({
+        id, title, track, minutes, review, deferred, question: quizzes[id as keyof typeof quizzes]?.questions[0][0],
+      })),
     })).slice(1),
     date, today, label: shortDate(date) + ' · ' + weekdayLabel(date), started: Boolean(day.stage),
     budget: day.budget, paused: day.paused, sundayRest: day.sundayRest, spent: day.spent, dueCount: day.dueCount,
     busy, canRecord, editing, active: activeTaskId, extra: options.extra, button, tasks,
-    completed: day.completed.map(({ id, title, outcome }) => ({ id, title, result: outcomes[outcome] })),
+    completed: day.completed.map(({ id, title, outcome, track, minutes }) => ({ id, title, track, minutes, result: outcomes[outcome] })),
   }} onAction={action => {
     if (action === 'pause') return onTogglePause()
     if (action === 'edit') return onEdit()

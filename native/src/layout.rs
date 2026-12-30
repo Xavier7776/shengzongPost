@@ -48,9 +48,9 @@ fn render(node: &Value, out: &mut String, slot: &dyn Fn(&str) -> Markup) {
     let tag = field(node, "tag");
     let name = match tag {
         "link" | "route" => "a",
-        "a" | "article" | "b" | "button" | "div" | "em" | "h1" | "h2" | "h3" | "header" | "i"
-        | "img" | "li" | "main" | "nav" | "ol" | "p" | "section" | "small" | "span" | "strong"
-        | "time" | "ul" => tag,
+        "details" | "summary" | "a" | "article" | "b" | "button" | "div" | "em" | "h1" | "h2"
+        | "h3" | "header" | "i" | "img" | "li" | "main" | "nav" | "ol" | "p" | "section"
+        | "small" | "span" | "strong" | "time" | "ul" => tag,
         _ => return,
     };
     out.push('<');
@@ -68,10 +68,10 @@ fn render(node: &Value, out: &mut String, slot: &dyn Fn(&str) -> Markup) {
             "className" => "class",
             "fetchPriority" => "fetchpriority",
             "srcSet" => "srcset",
-            "disabled" | "hidden" if val == &false => continue,
+            "open" | "disabled" | "hidden" if val == &false => continue,
             "style" => "style",
-            "id" | "href" | "title" | "role" | "alt" | "loading" | "disabled" | "hidden"
-            | "src" | "sizes" | "decoding" => key,
+            "open" | "id" | "href" | "title" | "role" | "alt" | "loading" | "disabled"
+            | "hidden" | "src" | "sizes" | "decoding" => key,
             k if k.starts_with("aria-") || k.starts_with("data-") => k,
             _ => continue,
         };

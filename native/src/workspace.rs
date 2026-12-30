@@ -37,6 +37,7 @@ pub(crate) fn reply(v: Value) -> Result<Response> {
 }
 async fn handle(
     Extension(auth): Extension<Auth>,
+    peer: Option<Extension<axum::extract::ConnectInfo<std::net::SocketAddr>>>,
     uri: axum::http::Uri,
     method: axum::http::Method,
     h: HeaderMap,
@@ -77,8 +78,34 @@ async fn handle(
         return Err(session::denied());
     }
     let mut input = json!({"op":op,"actor":user.id});
+    let grade = |record_id: String| async move {
+        let graded = match peer {
+            Some(Extension(axum::extract::ConnectInfo(addr))) => {
+                study::grade(c, user.id, addr, &record_id)
+                    .await
+                    .unwrap_or(false)
+            }
+            None => false,
+        };
+        reply(json!({"status":200,"body":{"graded":graded}}))
+    };
+    let mut answer = false;
     if write {
-        input["body"] = body(raw, limit).await?
+        let payload = body(raw, limit).await?;
+        if op == "study.records.write" && payload["type"] == "regrade" {
+            return grade(field(&payload, "id").to_owned()).await;
+        }
+        answer = op == "study.records.write" && payload["type"] == "answer";
+        input["body"] = if answer {
+            match study::submit_answer(&c.db, user.id, &payload).await {
+                Ok(entry) => entry,
+                Err(Failure(status, message)) => {
+                    return reply(json!({"status":status.as_u16(),"body":{"error":message}}));
+                }
+            }
+        } else {
+            payload
+        };
     }
     let plan = run("api.begin", &input)?;
     if plan["status"].is_number() {
@@ -122,6 +149,12 @@ async fn handle(
         }
         _=>return Err(missing())
     };
+    if answer {
+        let Some(record_id) = result[0].as_str() else {
+            return reply(json!({"status":409,"body":{"error":"记录已存在，请重新读取计划。"}}));
+        };
+        return grade(record_id.to_owned()).await;
+    }
     if let Some(key) = plan["wrap"].as_str() {
         return reply(json!({"status":200,"body":{(key):result}}));
     }
