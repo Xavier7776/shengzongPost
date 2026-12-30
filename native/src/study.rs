@@ -104,8 +104,10 @@ fn project(
             task["href"] = unit["url"].clone()
         }
     }
-    for task in day["tasks"].as_array_mut().ok_or_else(missing)? {
-        quiz::assign(task, records, &date);
+    for d in std::iter::once(&mut day).chain(upcoming.iter_mut()) {
+        for task in d["tasks"].as_array_mut().ok_or_else(missing)? {
+            quiz::assign(task, records, &date);
+        }
     }
     for item in day["completed"].as_array_mut().ok_or_else(missing)? {
         let r = &records[item.as_u64().ok_or_else(missing)? as usize];
@@ -114,7 +116,8 @@ fn project(
         } else {
             label(&OUTCOMES, field(r, "outcome"))
         };
-        *item = json!({"title":r["title"],"id":r["id"],"result":result})
+        *item = json!({"title":r["title"],"id":r["id"],"result":result,
+            "recordIndex":*item,"minutes":r["minutes"],"track":r["track"],"assessed":quiz::is_answer(r)})
     }
     let extra = json!({"date":date,"today":date,"started":stage>0,"stage":stage.checked_sub(1).map(|i|&COURSE["stages"][i as usize]),
         "label":format!("{short} · {weekday}"),"upcoming":upcoming,"busy":false,"canRecord":true,"editing":false,
@@ -163,11 +166,19 @@ fn day_icon(day: &Value, key: &str) -> Markup {
 }
 fn tasks(owner: i32, day: &Value, saved: &Value, records: &Value) -> Result<Markup> {
     let date = field(day, "date");
-    let content = view("ui.day", day.clone(), |key| day_icon(day, key))?;
+    let content = view("ui.day", day.clone(), |key| {
+        if let Some(i) = key
+            .strip_prefix("completed-")
+            .and_then(|i| i.parse::<usize>().ok())
+            && let Some(index) = day["completed"][i]["recordIndex"].as_u64()
+        {
+            return quiz::feedback(day, &records[index as usize]);
+        }
+        day_icon(day, key)
+    })?;
     let state = json!({"owner":owner,"date":date,"saved":saved,"tasks":day["tasks"],"upcoming":day["upcoming"],"paused":day["paused"],"completed":day["completed"]});
     Ok(html! {
         p id="study-status" role="status" class="sr-only"{}
-        (quiz::feedback(day,records))
         (content)
         div id="study-support" hidden data-state=(state.to_string()){
             (forms::edit(&saved["snapshot"]["days"][date]))
@@ -280,6 +291,45 @@ mod tests {
     }
 
     #[test]
+    fn finished_day_keeps_clickable_records_above_forecast() {
+        let mut plan = json!({"snapshot":{"startDate":"2026-11-01","weekdayMinutes":90,
+            "weekendMinutes":150,"sundayRest":false,"days":{}}});
+        let mut records = vec![];
+        for (i, (id, outcome, minutes)) in [
+            ("lc-240", "independent", 15),
+            ("lc-160", "independent", 15),
+            ("java-7-recall", "independent", 30),
+            ("lc-48", "hinted", 15),
+            ("lc-234", "again", 15),
+        ]
+        .iter()
+        .enumerate()
+        {
+            let unit = rows(&COURSE["catalog"])
+                .iter()
+                .find(|u| u["id"] == *id)
+                .unwrap();
+            records.push(
+                json!({"id":format!("web:{i}"),"recordedAt":i+1,"date":"2026-12-30",
+                "title":unit["title"],"track":unit["track"],"outcome":outcome,"minutes":minutes,
+                "note":if i==4 {"反转后半段，再逐一比较。"}else{""}}),
+            );
+        }
+        let records = json!(records);
+        let day = project_on("2026-12-30", &mut plan, &records);
+        let html = tasks(1, &day, &plan, &records)
+            .unwrap_or_else(|e| panic!("{}", e.1))
+            .into_string();
+        assert!(html.contains("已完成 5 / 5 项") && html.contains("已学 90 分钟"));
+        let (today, future) = html.split_once("data-upcoming").unwrap();
+        assert_eq!(today.matches("data-task-row").count(), 5);
+        assert!(
+            today.contains("反转后半段") && today.contains("leetcode.cn/problems/rotate-image/")
+        );
+        assert!(future.contains("data-task-row") && future.contains("early/"));
+    }
+
+    #[test]
     fn all_forecast_days_can_be_completed_without_spending_today() {
         let mut plan = json!({"snapshot":{"startDate":"2026-12-29","weekdayMinutes":90,
             "weekendMinutes":90,"sundayRest":false,"days":{}}});
@@ -347,7 +397,10 @@ mod tests {
             .unwrap_or_else(|e| panic!("{}", e.1))
             .into_string();
         assert!(
-            !forecast.contains("early/0/2026-12-30") && !forecast.contains("early-0-2026-12-30")
+            forecast.contains("预览题目")
+                && forecast.contains("用 Java 手写")
+                && !forecast.contains("early/0/2026-12-30")
+                && !forecast.contains("early-0-2026-12-30")
         );
         let today = project_on("2026-12-30", &mut plan, &records);
         let test = &today["tasks"][0];
@@ -385,7 +438,9 @@ mod tests {
         records.as_array_mut().unwrap().push(row.clone());
         let mut after = project_on("2026-12-30", &mut plan, &records);
         after["justSaved"] = row["id"].clone();
-        let feedback = quiz::feedback(&after, &records).into_string();
+        let feedback = tasks(1, &after, &plan, &records)
+            .unwrap_or_else(|e| panic!("{}", e.1))
+            .into_string();
         assert!(
             feedback.contains("answer-feedback")
                 && feedback.contains("class AgentLoop")

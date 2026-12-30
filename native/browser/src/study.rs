@@ -319,7 +319,7 @@ fn save(s: &Value, route: &str, data: &Value, confirmed: Option<String>, message
 fn idle() -> bool {
     !doc().hidden()
         && !SAVING.get()
-        && find("[data-open], [data-dirty], #study-history[open], [data-confetti]").is_none()
+        && find("[data-open], [data-dirty], #study-history[open], .tasks details[open], [data-confetti]").is_none()
 }
 fn sync() {
     thread_local! {static READING:Cell<bool>=const {Cell::new(false)};}

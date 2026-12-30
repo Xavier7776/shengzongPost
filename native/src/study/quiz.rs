@@ -159,43 +159,59 @@ pub(crate) async fn grade(
     Ok(updated.rows_affected() == 1)
 }
 
-pub(super) fn feedback(day: &Value, records: &Value) -> Markup {
+pub(super) fn is_answer(record: &Value) -> bool {
+    record["review"] == true && attempt(record).is_some()
+}
+
+pub(super) fn feedback(day: &Value, record: &Value) -> Markup {
     html! {
-        @for record in rows(records).iter().filter(|r| r["date"] == day["date"] && r["review"] == true) {
-            @if let Some(a) = attempt(record) {
-                @let active = day["justSaved"] == record["id"];
-                details data-feedback open[active] {
-                    summary id=[active.then_some("answer-feedback")] {
-                        (field(record,"title")) " · " (mastery(field(record,"outcome")))
+        div data-feedback {
+            @if let Some(a) = attempt(record).filter(|_| record["review"]==true) {
+                @if let Some(report) = a.report {
+                    p data-assessment {(report)}
+                } @else if record["revision"] == 1 {
+                    p {"回答已保存。AI 暂未给出有效评分，先按「需再练」安排。"}
+                    form method="post" data-regrade=(field(record,"id")) {
+                        button type="submit" class=(forms::button(false)) {"重新批改"}
                     }
-                    @if let Some(report) = a.report {
-                        p data-assessment {(report)}
-                    } @else if record["revision"] == 1 {
-                        p {"回答已保存。AI 暂未给出有效评分，先按「需再练」安排。"}
-                        form method="post" data-regrade=(field(record,"id")) {
-                            button type="submit" class=(forms::button(false)) {"重新批改"}
-                        }
-                    } @else {
-                        p {"已按自评安排复习。"}
-                    }
-                    @if let Some(date) = day["quizDue"][a.unit].as_str() {
-                        p {"下次复习到期日 "(date)"，休息日或时间不足时顺延。"}
-                    }
-                    p {(a.pair[0].as_str().unwrap_or_default())}
-                    strong {"我的回答"}
-                    pre {(a.answer)}
-                    strong {"参考解法"}
-                    pre {(a.pair[1].as_str().unwrap_or_default())}
-                    @if a.report.is_none() {
-                        form method="post" data-grade=(record.to_string()) {
-                            label class=(forms::LABEL) {"也可以对照要点自评"
-                                select name="outcome" class=(forms::control()) {
-                                    (forms::options(&[("independent","已掌握"),("hinted","部分掌握"),("again","需再练")],field(record,"outcome")))
-                                }
+                } @else {
+                    p {"已按自评安排复习。"}
+                }
+                @if let Some(date) = day["quizDue"][a.unit].as_str() {
+                    p {"下次复习到期日 "(date)"，休息日或时间不足时顺延。"}
+                }
+                p {(a.pair[0].as_str().unwrap_or_default())}
+                strong {"我的回答"}
+                pre {(a.answer)}
+                strong {"参考解法"}
+                pre {(a.pair[1].as_str().unwrap_or_default())}
+                @if a.report.is_none() {
+                    form method="post" data-grade=(record.to_string()) {
+                        label class=(forms::LABEL) {"也可以对照要点自评"
+                            select name="outcome" class=(forms::control()) {
+                                (forms::options(&[("independent","已掌握"),("hinted","部分掌握"),("again","需再练")],field(record,"outcome")))
                             }
-                            button type="submit" class=(forms::button(true)) {"保存自评"}
                         }
+                        button type="submit" class=(forms::button(true)) {"保存自评"}
                     }
+                }
+            } @else {
+                @let unit = rows(&COURSE["catalog"]).iter().find(|u|u["title"]==record["title"]);
+                @if let Some(url) = unit.and_then(|u|u["url"].as_str()).filter(|s|s.starts_with("https://")) {
+                    a href=(url) target="_blank" rel="noreferrer" class="text-blue-700 underline" {
+                        (if record["track"]=="algorithm" {"打开题目"} else {"查看学习资料"})
+                    }
+                }
+                @if let Some(base) = unit.and_then(|u|field(u,"id").strip_suffix("-read")) {
+                    @let lesson = &LESSONS[format!("{base}-recall")];
+                    p {(field(lesson,"lesson"))}
+                    @if let Some(code) = lesson["code"].as_str(){ pre {(code)} }
+                }
+                @if !field(record,"note").trim().is_empty(){
+                    strong {"学习笔记"}
+                    p {(field(record,"note"))}
+                } @else {
+                    p {"这次没有填写笔记。"}
                 }
             }
         }

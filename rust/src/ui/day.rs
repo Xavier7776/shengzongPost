@@ -45,6 +45,9 @@ struct Completed {
     id: String,
     title: String,
     result: String,
+    minutes: Option<i32>,
+    track: Option<String>,
+    assessed: Option<bool>,
 }
 #[derive(Deserialize)]
 struct Preview {
@@ -61,6 +64,7 @@ struct Preview {
 }
 #[derive(Deserialize)]
 struct PreviewTask {
+    question: Option<String>,
     id: Option<String>,
     title: String,
     track: String,
@@ -319,20 +323,30 @@ impl Day {
             ));
         }
         if !self.completed.is_empty() {
-            let rows=self.completed.iter().rev().map(|r|element("li",json!({"key":r.id,"className":"flex items-start gap-2 text-sm leading-5 text-slate-700"}),vec![
-                slot("check"),
-                element("span",json!({"className":"min-w-0 flex-1 [overflow-wrap:anywhere]"}),vec![text(&r.title)]),
-                element("span",json!({"className":"shrink-0 text-xs text-slate-600"}),vec![text(&r.result)])
-            ])).collect();
-            items.push(block(
-                "border-t border-slate-200 bg-slate-50 px-4 py-4 sm:px-6",
+            let rows = self.completed.iter().enumerate().rev().map(|(i,r)| {
+                let active = r.assessed == Some(true) && self.just_saved.as_ref()==Some(&r.id);
+                let mut heading = vec![slot("check"), element("span",json!({}),vec![text(&r.title)]),
+                    element("small",json!({}),vec![text(&r.result)])];
+                if let Some(minutes) = r.minutes {
+                    heading.push(element("small",json!({}),vec![text(&format!("{minutes} 分钟"))]));
+                }
+                element("li",json!({"key":r.id,"data-track":r.track}),vec![
+                    element("details",json!({"open":active}),vec![
+                        element("summary", json!({"data-task-row":true,"id":active.then_some("answer-feedback")}),heading),
+                        slot(&format!("completed-{i}"))
+                    ])
+                ])
+            }).collect();
+            items.push(element(
+                "div",
+                json!({"data-completed":true}),
                 vec![
                     element(
                         "h3",
-                        json!({"className":"text-xs font-semibold text-slate-700"}),
-                        vec![text(&format!("已记录 {} 项", self.completed.len()))],
+                        json!({}),
+                        vec![text(&format!("已完成 {} 项", self.completed.len()))],
                     ),
-                    element("ul", json!({"className":"mt-2 space-y-2"}), rows),
+                    element("ul", json!({}), rows),
                 ],
             ));
         }
@@ -465,7 +479,7 @@ impl Day {
             items.push(element(
                 "p",
                 json!({"data-early-hint":true}),
-                vec![text("点击任务可提前完成，自测在当天开放")],
+                vec![text("点击任务可提前完成，自测可预览题目，复习当天提交。")],
             ));
         }
         for (i, d) in self.upcoming.iter().enumerate() {
@@ -527,15 +541,24 @@ impl Day {
                                 element(
                                     "small",
                                     json!({}),
-                                    vec![text(&format!("{} 分", task.minutes))],
+                                    vec![text(&format!("{} 分钟", task.minutes))],
                                 ),
                             ];
-                            if early && !task.id.as_deref().is_some_and(|id| id.ends_with("-recall")) {
+                            if task.id.as_deref().is_some_and(|id| id.ends_with("-recall")) {
+                                children.insert(1,element("small",json!({}),vec![text("预览题目")]));
+                                children = vec![element("details",json!({}),vec![
+                                    element("summary",json!({"data-task-row":true}),children),
+                                    element("div",json!({"data-quiz":true}),vec![
+                                        paragraph("",task.question.as_deref().unwrap_or("请在复习日打开自测。")),
+                                        paragraph("mt-2 text-sm", &format!("{} 开放提交与批改，题目可能随学习进度调整。",d.label))
+                                    ])
+                                ])];
+                            } else if early {
                                 let active = d.active == Some(index);
                                 children = vec![element(
                                     "button",
                                     json!({
-                                        "type":"button","action":format!("early/{index}/{}",d.date),
+                                        "data-task-row":true,"type":"button","action":format!("early/{index}/{}",d.date),
                                         "aria-label":format!("提前完成 {} {prefix}{}",d.label,task.title),
                                         "aria-expanded":active,"disabled":self.busy
                                     }),

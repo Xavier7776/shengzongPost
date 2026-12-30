@@ -3,7 +3,7 @@ import Link from 'next/link'
 import IntentLink from '@/components/ui/IntentLink'
 import { web } from './web'
 
-type Tag = 'i' | 'em' | 'b' | 'small' | 'time' | 'article' | 'strong' | 'img' | 'section' | 'header' | 'h1' | 'h2' | 'h3' | 'ol' | 'ul' | 'li' | 'a' | 'main' | 'div' | 'nav' | 'p' | 'button' | 'span' | 'link' | 'route'
+type Tag = 'details' | 'summary' | 'i' | 'em' | 'b' | 'small' | 'time' | 'article' | 'strong' | 'img' | 'section' | 'header' | 'h1' | 'h2' | 'h3' | 'ol' | 'ul' | 'li' | 'a' | 'main' | 'div' | 'nav' | 'p' | 'button' | 'span' | 'link' | 'route'
 type Tree = string | { slot: string } | {
   tag: Tag
   props: { key?: string; href?: string; action?: string; className?: string; 'aria-current'?: 'page' }
