@@ -199,13 +199,23 @@ pub fn schedule(input: &Value) -> Reply {
             if let Some(u) = unit {
                 let id = u.id.as_str();
                 let previous = progress.get(id).map_or(0, |p| p.stage);
-                let rank = match r.outcome.as_str() {
+                let mut rank = match r.outcome.as_str() {
                     "independent" => 2,
                     "hinted" => 1,
                     _ => 0,
                 };
                 let current_quiz = u.article().is_some() && r.title == u.title;
                 let (stage, gap) = if current_quiz {
+                    // Multiple chapter questions on one date count as one review.
+                    if let Some(p) = progress.get(id).filter(|p| p.last == r.date) {
+                        rank = rank.min(p.rank);
+                        if rank == 2 {
+                            if r.date == date {
+                                quiz_due.insert(id, p.due);
+                            }
+                            continue;
+                        }
+                    }
                     match rank {
                         2 => ((previous + 1).min(3), [3, 7, 21, 30][previous]),
                         1 => (0, 2),

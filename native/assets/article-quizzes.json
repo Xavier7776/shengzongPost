@@ -10,7 +10,30 @@
         "事件依次为 A、B、A、C。用 Java 一行得到首次出现顺序的唯一 ID 列表，结果是什么？",
         "new ArrayList<>(new LinkedHashSet<>(events)) 得到 [A, B, C]。直接转 HashSet 没有顺序保证。"
       ]
-    ]
+    ],
+    "filename": "CollectionChoice.java",
+    "scenario": "一位用户连续点击了 A、B、A、C 四个商品。运营要完整的点击轨迹，推荐系统只要按首次出现排序的商品，统计页还要每个商品的次数。能用同一种结构吗？",
+    "flow": [
+      [
+        "保留事件",
+        "每个点击都占一个位置。List 的第 0 项和第 2 项都可以是 A，按索引回看时不会丢信息。",
+        "A B A C"
+      ],
+      [
+        "识别重复",
+        "把事件依次加入 LinkedHashSet。第二次加入 A 时，集合发现等价元素，保留第一次插入的位置。",
+        "A B C"
+      ],
+      [
+        "聚合次数",
+        "以商品 ID 为键，次数为值。merge 在键不存在时写入 1，存在时调用求和函数，查询单个商品不必扫描整条轨迹。",
+        "A×2 B×1 C×1"
+      ]
+    ],
+    "experiment": "再加入一个 B。试着把 LinkedHashSet 换成 HashSet，解释为什么即使这次顺序没变也不能依赖它。",
+    "check": "原始轨迹长度为 4，去重后有 3 项。A 的次数为 2，B 再次出现只改变计数和轨迹。",
+    "code": "import java.util.*;\n\nclass CollectionChoice {\n    public static void main(String[] args) throws Exception {\n        var clicks = List.of(\"A\", \"B\", \"A\", \"C\");\n        var unique = new LinkedHashSet<>(clicks);\n        Map<String,Integer> counts = new LinkedHashMap<>();\n        for (String id : clicks) counts.merge(id, 1, Integer::sum);\n        System.out.println(clicks);\n        System.out.println(unique);\n        System.out.println(counts);\n    }\n}",
+    "output": "[A, B, A, C]\n[A, B, C]\n{A=2, B=1, C=1}"
   },
   "java-2-recall": {
     "lesson": "哈希表先用散列值定位，再比较键是否相等。让 equals 和 hashCode 使用同一组稳定字段，尤其要避免把可变业务状态放进键。",
@@ -23,7 +46,30 @@
         "把用户作为 Map 的键，随后改了参与散列的昵称。用同一个对象 get 能保证命中吗？如何修复？",
         "不能保证。查询按新哈希定位，旧条目仍记录插入时的哈希。改用不可变的用户 ID 作键，已有错误条目需重建映射。"
       ]
-    ]
+    ],
+    "filename": "StableKey.java",
+    "scenario": "同一个用户在两个请求里被构造成两个对象。第二次请求怎样查到第一次缓存的购物车？",
+    "flow": [
+      [
+        "定义身份",
+        "同一个租户里的用户编号相同，就应定位到同一辆购物车。昵称变化不应改变身份，不能拿它参与键的比较。",
+        "租户 1 · 用户 42"
+      ],
+      [
+        "定位候选",
+        "Map 先用散列值缩小候选范围。相等对象必须有相同散列值，但散列值相同的对象不一定相等。",
+        "同一散列桶"
+      ],
+      [
+        "验证相等",
+        "record 自动为所有组件生成相等判断和散列函数。这里两个组件都是稳定值，所以重新构造键也能命中。",
+        "命中 cart-7"
+      ]
+    ],
+    "experiment": "把第二个键的租户换成 9，再把两个键的租户恢复一致。分别比较 ==、equals 和 get 的结果。",
+    "check": "不同对象可以表示同一个用户。换租户必须查不到原购物车。避免把会被原地修改的集合当作 record 的键组件。",
+    "code": "import java.util.*;\n\nclass StableKey {\n    record UserKey(int tenant, int id) {}\n\n    public static void main(String[] args) throws Exception {\n        var a = new UserKey(1, 42);\n        var b = new UserKey(1, 42);\n        var carts = new HashMap<UserKey, String>();\n        carts.put(a, \"cart-7\");\n        System.out.println(a == b);\n        System.out.println(a.equals(b));\n        System.out.println(carts.get(b));\n    }\n}",
+    "output": "false\ntrue\ncart-7"
   },
   "java-3-recall": {
     "lesson": "HashMap 用混合后的哈希值与容量减一做按位与。碰撞时在桶内比较键。容量翻倍时，多出的一位决定元素留在原桶还是移动到原下标加旧容量。",
@@ -36,7 +82,30 @@
         "容量从 16 扩到 32，混合哈希值为 5 和 21 的两个键各在哪个桶？写出计算过程。",
         "原来 5 & 15 和 21 & 15 都是 5。扩容后 5 & 31 = 5，21 & 31 = 21，新增的第 5 位把它们分开。"
       ]
-    ]
+    ],
+    "filename": "BucketSplit.java",
+    "scenario": "容量为 16 的表里两个键落进同一个桶。扩容一倍后，为什么只有一部分键需要移动到新的位置？",
+    "flow": [
+      [
+        "选桶",
+        "以常见 JDK HashMap 的桶数组为例，容量是 2 的幂。混合后的散列值与 15 按位与，只留下低四位。",
+        "5 & 15 = 5"
+      ],
+      [
+        "比较键",
+        "同一桶只代表下标相同。put 还要比较键，只有匹配原键才覆盖它的值，否则保留两条映射。",
+        "21 & 15 = 5"
+      ],
+      [
+        "拆分桶",
+        "容量变为 32，掩码从二进制 01111 变为 11111。只需检查新增的 16 这一位，原下标要么不变，要么加 16。",
+        "5 和 21 分开"
+      ]
+    ],
+    "experiment": "把第二个散列值改成 37。先写出低五位，再运行确认这次扩容能否分开它们。",
+    "check": "这是桶下标演示，输入已经过混合。能区分“落在同一桶”和“两个键相等”，并解释为什么扩容不保证消除所有碰撞。",
+    "code": "import java.util.*;\n\nclass BucketSplit {\n    public static void main(String[] args) throws Exception {\n        for (int hash : new int[]{5, 21}) {\n            int oldIndex = hash & 15;\n            int newIndex = hash & 31;\n            System.out.println(hash + \": \" + oldIndex + \" -> \" + newIndex);\n        }\n    }\n}",
+    "output": "5: 5 -> 5\n21: 5 -> 21"
   },
   "java-4-recall": {
     "lesson": "ArrayList 把元素引用放在连续数组中。尾部追加通常很快，容量不足时重新分配并复制。中间删除会移动后缀并清空最后的空位。",
@@ -49,7 +118,30 @@
         "从一个有 n 个元素的 ArrayList 反复 remove(0) 直到空，时间复杂度是多少？换什么结构？",
         "每次移动剩余元素，合计 n(n−1)/2 次移动，时间为 O(n²)。队列场景用 ArrayDeque.pollFirst()，总时间 O(n)。"
       ]
-    ]
+    ],
+    "filename": "ListRemoval.java",
+    "scenario": "列表里有两条相邻的过期任务，为什么正向遍历、边走边删，最后还剩一条？",
+    "flow": [
+      [
+        "删除下标 0",
+        "删除第一个元素后，原来下标 1 的元素左移补位。数组尾部不再使用的位置要释放旧引用。",
+        "[旧, 旧, 新]"
+      ],
+      [
+        "下标前进",
+        "循环执行 i++，下一次检查下标 1，刚移动到 0 的过期项就被略过了。",
+        "[旧, 新]"
+      ],
+      [
+        "批量过滤",
+        "用 removeIf 表达保留条件的反面，让容器统一处理移动。若主要操作是频繁从队首取任务，考虑 ArrayDeque。",
+        "[新]"
+      ]
+    ],
+    "experiment": "在删除前后打印 i 和整个列表。再从末尾倒序删除，比较访问过程和移动次数。",
+    "check": "能复现漏删并获得只含有效任务的列表。预分配容量可以减少增长时的复制，但不会让头部删除变成常数时间。",
+    "code": "import java.util.*;\n\nclass ListRemoval {\n    public static void main(String[] args) throws Exception {\n        var tasks = List.of(\"old\", \"old\", \"new\");\n        var bad = new ArrayList<>(tasks);\n        for (int i = 0; i < bad.size(); i++) {\n            if (bad.get(i).equals(\"old\")) bad.remove(i);\n        }\n        var good = new ArrayList<>(tasks);\n        good.removeIf(\"old\"::equals);\n        System.out.println(bad);\n        System.out.println(good);\n    }\n}",
+    "output": "[old, new]\n[new]"
   },
   "java-5-recall": {
     "lesson": "泛型在编译期限制类型，擦除后许多类型参数不再参与运行时分派。读取上界用 extends，写入下界用 super。",
@@ -62,7 +154,30 @@
         "写出把整数从一个列表复制进 List<Number> 或 List<Object> 的方法签名，解释目标列表为什么这样写。",
         "void copy(List<? extends Integer> src, List<? super Integer> dst)。目标能接收 Integer，读取目标时只能安全地假设为 Object。"
       ]
-    ]
+    ],
+    "filename": "GenericCopy.java",
+    "scenario": "把一批整数复制到 Number 或 Object 列表。为什么把两个参数都声明成 List<Number>，反而不能传入 List<Integer>？",
+    "flow": [
+      [
+        "输入端读取",
+        "List<Integer> 不能当作 List<Number> 任意写入，否则可能写入 Double。用 ? extends T 承诺只按 T 读取元素。",
+        "List<Integer>"
+      ],
+      [
+        "输出端写入",
+        "目标容器可以存放 T 或它的父类型。用 ? super T 允许安全写入 T，但读取时只能保证是 Object。",
+        "List<Number>"
+      ],
+      [
+        "擦除后的签名",
+        "编译器检查参数并插入必要的转换。两个仅以列表元素类型区分的重载擦除后会有相同签名。",
+        "List"
+      ]
+    ],
+    "experiment": "把目标换为 ArrayList<Object>。再试着往输入列表里添加一个整数，观察编译器为什么拒绝。",
+    "check": "同一方法可以复制到两种目标列表，不需要强制类型转换。运行时类相同不代表两种泛型可以任意互换。",
+    "code": "import java.util.*;\n\nclass GenericCopy {\n    static <T> void copy(List<? extends T> src,\n                         List<? super T> dst) {\n        for (T item : src) dst.add(item);\n    }\n\n    public static void main(String[] args) throws Exception {\n        var src = new ArrayList<>(List.of(3, 5));\n        var dst = new ArrayList<Number>();\n        copy(src, dst);\n        System.out.println(dst);\n        System.out.println(src.getClass() == dst.getClass());\n    }\n}",
+    "output": "[3, 5]\ntrue"
   },
   "java-6-recall": {
     "lesson": "try-with-resources 负责按逆序关闭已经初始化成功的资源。先发生的异常向外传播，后续关闭异常会附在主异常上。",
@@ -75,7 +190,30 @@
         "先开 A，再开 B，初始化 B 失败。哪些资源会被关闭？A 关闭时也失败怎么办？",
         "自动关闭已成功创建的 A。B 初始化异常是主异常，A 的关闭异常可从主异常的 getSuppressed() 中读取。"
       ]
-    ]
+    ],
+    "filename": "CloseOrder.java",
+    "scenario": "导入订单时解析失败，随后两个资源在关闭时也报错。日志应该先显示哪一个错误？",
+    "flow": [
+      [
+        "按顺序获取",
+        "资源 A 先创建，B 后创建。若 B 初始化就失败，已成功创建的 A 仍会被关闭，B 不会进入关闭列表。",
+        "构造 A、B"
+      ],
+      [
+        "逆序释放",
+        "离开 try 块时先关闭 B 再关闭 A。业务异常已经存在时，后续关闭失败不能遮住最初的故障。",
+        "先关 B 再关 A"
+      ],
+      [
+        "查看附加异常",
+        "捕获主异常并遍历 getSuppressed()。如果业务成功而关闭失败，第一个关闭失败会成为主异常。",
+        "主异常 + 2 条"
+      ]
+    ],
+    "experiment": "删除业务抛错语句再运行，观察哪个错误成为主异常、哪个出现在附加列表。",
+    "check": "原始输出的第一行是业务错误，之后按 B、A 的顺序列出关闭错误。能区分 cause 和 suppressed。",
+    "code": "import java.util.*;\n\nclass CloseOrder {\n    record Resource(String name) implements AutoCloseable {\n        public void close() { throw new RuntimeException(\"close \" + name); }\n    }\n\n    public static void main(String[] args) throws Exception {\n        try (var a = new Resource(\"A\"); var b = new Resource(\"B\")) {\n            throw new IllegalStateException(\"parse\");\n        } catch (Exception e) {\n            System.out.println(e.getMessage());\n            for (Throwable t : e.getSuppressed()) {\n                System.out.println(t.getMessage());\n            }\n        }\n    }\n}",
+    "output": "parse\nclose B\nclose A"
   },
   "java-7-recall": {
     "lesson": "把共享状态的操作拆成读、计算、写，再画出两个线程交错的顺序。涉及多个字段的不变量通常要用同一个临界区保护。",
@@ -88,7 +226,30 @@
         "库存只剩 1，两个线程都先 get 再 decrementAndGet。为什么还会超卖？写出原子更新方式。",
         "检查和扣减可以交错。可用 int old = stock.getAndUpdate(n -> n > 0 ? n - 1 : n)，只有 old > 0 才接受订单。"
       ]
-    ]
+    ],
+    "filename": "LostUpdate.java",
+    "scenario": "两个窗口同时卖出一件商品，库存应该减二，系统却只减了一。怎样稳定地复现这个偶发问题？",
+    "flow": [
+      [
+        "读同一旧值",
+        "用屏障让两个线程在写入之前都读到 0。volatile 能保证字段可见，却不会把读、加一、写变为一个动作。",
+        "T1 读 0 · T2 读 0"
+      ],
+      [
+        "覆盖结果",
+        "两个线程都算出 1，然后分别写回。后写入的 1 覆盖先写入的 1，两个线程都执行了，只有一次累加生效。",
+        "先写 1 再写 1"
+      ],
+      [
+        "合并更新",
+        "AtomicInteger 的递增把单个值的修改变为原子操作。库存还要求不能小于零，检查和扣减也必须在同一原子操作里完成。",
+        "原子递增至 2"
+      ]
+    ],
+    "experiment": "把计数初始值改为 10。然后试用 updateAndGet(x -> Math.max(0, x - 1)) 演示只剩一件库存的情况。",
+    "check": "屏障控制交错，重复运行仍能看到 1 和 2 的差异。原子扣减的返回值还需要能区分成功和售罄。",
+    "code": "import java.util.*;\nimport java.util.concurrent.*;\nimport java.util.concurrent.atomic.*;\n\nclass LostUpdate {\n    static volatile int value;\n\n    public static void main(String[] args) throws Exception {\n        var gate = new CyclicBarrier(2);\n        var atomic = new AtomicInteger();\n        Runnable task = () -> {\n            int before = value;\n            try { gate.await(); }\n            catch (Exception e) { throw new RuntimeException(e); }\n            value = before + 1;\n            atomic.incrementAndGet();\n        };\n        var t1 = new Thread(task);\n        var t2 = new Thread(task);\n        t1.start(); t2.start();\n        t1.join(); t2.join();\n        System.out.println(value + \" vs \" + atomic.get());\n    }\n}",
+    "output": "1 vs 2"
   },
   "java-8-recall": {
     "lesson": "ThreadPoolExecutor 先创建核心线程，再尝试排队，队列满后扩到上限，最后触发拒绝策略。容量决定积压和排队延迟。",
@@ -101,7 +262,30 @@
         "最大线程数调到 200，队列却越来越长且活跃线程停在 8。给出一个可能的配置原因和调整方案。",
         "核心线程为 8 且使用近似无界队列时，任务总能入队。改用有界队列，结合下游吞吐设置线程数并监控排队时间与拒绝量。"
       ]
-    ]
+    ],
+    "filename": "BoundedPool.java",
+    "scenario": "查询接口突然来了 8 个耗时任务。线程池有 2 个核心线程、4 个最大线程和容量为 3 的队列，哪些任务要等待？",
+    "flow": [
+      [
+        "占用核心线程",
+        "先让两个任务运行，并用闸门阻止它们过早结束，排除机器快慢对实验的影响。",
+        "任务 1–2"
+      ],
+      [
+        "填满队列",
+        "第三到第五个任务进入队列。此时即使最大线程数更高，能排队就不会因为这个提交继续扩容。",
+        "任务 3–5"
+      ],
+      [
+        "额外线程与拒绝",
+        "第六、七个任务占用额外线程。第八个既不能入队也不能新建线程，默认拒绝策略抛异常，调用方要决定降级或限流。",
+        "6–7 运行 · 8 拒绝"
+      ]
+    ],
+    "experiment": "把队列容量从 3 改为 5，保持 8 个任务都不结束。先预测拒绝次数，再验证。",
+    "check": "原配置运行 4 个、排队 3 个、拒绝 1 个。解释为什么新任务可能比已经排队的任务更早开始。",
+    "code": "import java.util.*;\nimport java.util.concurrent.*;\n\nclass BoundedPool {\n    public static void main(String[] args) throws Exception {\n        var gate = new CountDownLatch(1);\n        var pool = new ThreadPoolExecutor(2, 4, 5, TimeUnit.SECONDS,\n                new ArrayBlockingQueue<>(3));\n        try {\n            for (int i = 1; i <= 8; i++) {\n                try {\n                    pool.submit(() -> { gate.await(); return 1; });\n                } catch (RejectedExecutionException e) {\n                    System.out.println(\"rejected \" + i);\n                }\n            }\n            System.out.println(\"workers=\" + pool.getPoolSize()\n                    + \" queued=\" + pool.getQueue().size());\n        } finally {\n            gate.countDown();\n            pool.shutdown();\n        }\n    }\n}",
+    "output": "rejected 8\nworkers=4 queued=3"
   },
   "java-9-recall": {
     "lesson": "Future.get 的超时只约束等待者。工作线程需要响应中断，网络调用需要独立的截止时间。异步链要区分观察失败和恢复失败。",
@@ -114,7 +298,30 @@
         "CompletableFuture 链中如何记录异常并继续传播？什么时候用 exceptionally？",
         "用 whenComplete 记录结果或异常，回调正常结束时保留原来的失败。需要把失败恢复成默认结果时用 exceptionally。"
       ]
-    ]
+    ],
+    "filename": "FutureWait.java",
+    "scenario": "一次远程查询等了 20 毫秒就超时了。调用方已经走降级分支，后台工作也会自动停止吗？",
+    "flow": [
+      [
+        "提交任务",
+        "submit 立即返回 Future。示例用闸门让任务保持未完成，模拟等待远端数据。",
+        "闸门关闭"
+      ],
+      [
+        "等待超时",
+        "get 的超时限制的是调用线程。捕获 TimeoutException 后检查 isDone，任务依旧可以继续执行。",
+        "20 ms 已到"
+      ],
+      [
+        "选择处置",
+        "这里放开闸门，让同一个 Future 返回结果。真实请求若决定放弃，还要显式取消并检查底层客户端是否响应中断。",
+        "开闸返回 done"
+      ]
+    ],
+    "experiment": "在异常分支中调用 cancel(true)，用 isCancelled 区分取消，避免再次无条件 get。",
+    "check": "超时后原任务仍能成功。能说清等待超时、主动取消与任务内部抛错对应的不同处理方式。",
+    "code": "import java.util.*;\nimport java.util.concurrent.*;\n\nclass FutureWait {\n    public static void main(String[] args) throws Exception {\n        var gate = new CountDownLatch(1);\n        var pool = Executors.newSingleThreadExecutor();\n        try {\n            var f = pool.submit(() -> { gate.await(); return \"done\"; });\n            try { f.get(20, TimeUnit.MILLISECONDS); }\n            catch (TimeoutException e) {\n                System.out.println(\"timeout, done=\" + f.isDone());\n            }\n            gate.countDown();\n            System.out.println(f.get());\n        } finally { pool.shutdownNow(); }\n    }\n}",
+    "output": "timeout, done=false\ndone"
   },
   "java-10-recall": {
     "lesson": "先行发生关系描述内存可见性。程序顺序、同一监视器的释放与后续获取、同一 volatile 字段的写读可以组合成一条传递链。",
@@ -127,7 +334,30 @@
         "先把 volatile ready 设为 true，再写普通字段 data。另一个线程看到 ready 为真，能保证 data 已更新吗？",
         "不能。data 写在发布动作之后。先写 data 再写 ready，并让读线程先读到该标记再取 data。"
       ]
-    ]
+    ],
+    "filename": "PublishData.java",
+    "scenario": "一个线程填好配置，另一个线程看到 ready 后就开始读取。怎样保证它读到的是刚写入的配置？",
+    "flow": [
+      [
+        "先写数据",
+        "生产者先写普通字段 data，再将 volatile 标记设为 true。程序顺序把两次写联系起来。",
+        "data = 42"
+      ],
+      [
+        "发布标记",
+        "消费者读到这次 volatile 写入的 true，建立跨线程的可见性关系。若先发布标记再写数据，后面的写入不受这条关系保护。",
+        "ready = true"
+      ],
+      [
+        "沿关系读取",
+        "借助传递性，消费者随后的 data 读取能观察到发布前的写入。这里只演示一次发布，不处理多轮并发改写。",
+        "读到 42"
+      ]
+    ],
+    "experiment": "在纸上交换生产者两条赋值的顺序，列出消费者可能插入的位置。不要用偶尔跑通证明顺序安全。",
+    "check": "能从写 data 一直画到读 data，并指出 volatile 不能让 data++ 自动变成原子操作。",
+    "code": "import java.util.*;\n\nclass PublishData {\n    static int data;\n    static volatile boolean ready;\n\n    public static void main(String[] args) throws Exception {\n        var reader = new Thread(() -> {\n            while (!ready) Thread.onSpinWait();\n            System.out.println(data);\n        });\n        reader.start();\n        data = 42;\n        ready = true;\n        reader.join();\n    }\n}",
+    "output": "42"
   },
   "java-11-recall": {
     "lesson": "排查死锁要找等待环。先记录每个线程持有和等待的锁，再按资源编号规定统一取锁顺序，异常路径也要释放。",
@@ -140,7 +370,30 @@
         "转账时总是先锁转出账户再锁转入账户安全吗？用两笔交易说明并改进。",
         "A 转 B 与 B 转 A 会形成反向加锁。统一先锁 ID 小的账户再锁大的，处理相同账户，解锁放在 finally 中。"
       ]
-    ]
+    ],
+    "filename": "LockOrder.java",
+    "scenario": "A 转账给 B 和 B 转账给 A 同时发生。如果双方先锁住自己的账户，为什么两个线程都走不下去？",
+    "flow": [
+      [
+        "列出持有关系",
+        "线程甲持有 A、等待 B，线程乙持有 B、等待 A。把线程和锁连接后形成闭环。线程转储里应寻找相互等待的拥有者。",
+        "A 等 B · B 等 A"
+      ],
+      [
+        "规定全序",
+        "为每个账户分配唯一且不变的编号。无论转账方向，先申请较小编号的锁，再申请另一把。",
+        "先 0 后 1"
+      ],
+      [
+        "临界区内更新",
+        "两笔余额变化在同一临界区完成。退出 synchronized 自动释放锁。排序要覆盖所有相关写路径才有效。",
+        "余额 90 / 110"
+      ]
+    ],
+    "experiment": "把两次转账改成同方向。记录最终余额，并画出两个线程争用第一把锁时谁可以前进。",
+    "check": "两笔反向转账后余额为 90、110，总额为 200。示例只演示锁顺序，真实扣款还需校验金额和可用余额。",
+    "code": "import java.util.*;\n\nclass LockOrder {\n    static final Object[] locks = {new Object(), new Object()};\n    static final int[] balance = {100, 100};\n    static void transfer(int from, int to, int amount) {\n        synchronized (locks[Math.min(from, to)]) {\n            synchronized (locks[Math.max(from, to)]) {\n                balance[from] -= amount;\n                balance[to] += amount;\n            }\n        }\n    }\n\n    public static void main(String[] args) throws Exception {\n        var a = new Thread(() -> transfer(0, 1, 20));\n        var b = new Thread(() -> transfer(1, 0, 10));\n        a.start(); b.start();\n        a.join(); b.join();\n        System.out.println(Arrays.toString(balance));\n    }\n}",
+    "output": "[90, 110]"
   },
   "java-12-recall": {
     "lesson": "并发容器保证特定方法的原子性。单键的条件写入、计数和初始化可以直接用原子组合方法，跨键一致性仍要单独设计。",
@@ -153,7 +406,30 @@
         "用 ConcurrentHashMap<String,Integer> 统计请求数。手写一行原子的加一操作，首次出现应记为 1。",
         "counts.merge(key, 1, Integer::sum)。缺失时放入 1，存在时在单键原子操作内完成求和。"
       ]
-    ]
+    ],
+    "filename": "AtomicMap.java",
+    "scenario": "四个采集线程同时给同一个用户记点击次数。换成并发 Map 以后，为什么 get 再 put 仍可能丢数据？",
+    "flow": [
+      [
+        "拆开调用",
+        "每次读取和写入都可以是安全的，但另一个线程可能在两步之间修改同一个键，旧值计算出的结果会覆盖新值。",
+        "get + put"
+      ],
+      [
+        "按键合并",
+        "merge 在键不存在时放入初值，存在时执行合并。ConcurrentHashMap 保证这次针对该键的更新是原子的。",
+        "单键 merge"
+      ],
+      [
+        "控制临界区",
+        "映射函数应短小，不要在里面等待网络或递归修改该 Map。跨两个账户的转账仍需要另外的一致性机制。",
+        "4 × 1000"
+      ]
+    ],
+    "experiment": "把同一个键换成线程编号，分别输出每个键的次数并校验总和。",
+    "check": "4 个线程各执行 1000 次，最终恰好为 4000。能区分单键原子性和全表一致快照。",
+    "code": "import java.util.*;\nimport java.util.concurrent.*;\n\nclass AtomicMap {\n    public static void main(String[] args) throws Exception {\n        var counts = new ConcurrentHashMap<String,Integer>();\n        var workers = new ArrayList<Thread>();\n        for (int i = 0; i < 4; i++) {\n            var t = new Thread(() -> {\n                for (int j = 0; j < 1000; j++)\n                    counts.merge(\"U1\", 1, Integer::sum);\n            });\n            workers.add(t);\n            t.start();\n        }\n        for (var t : workers) t.join();\n        System.out.println(counts.get(\"U1\"));\n    }\n}",
+    "output": "4000"
   },
   "java-13-recall": {
     "lesson": "线程栈中的局部引用和静态字段都可能让堆对象保持可达。定位泄漏时，沿引用链找到实际持有者，检查它的生命周期。",
@@ -166,7 +442,30 @@
         "线程池处理完请求后，ThreadLocal 里的大对象为何可能长期存活？怎么改？",
         "工作线程会复用，线程持有的 ThreadLocalMap 可能长期强引用值。请求结束时在 finally 中执行 remove()。"
       ]
-    ]
+    ],
+    "filename": "Retention.java",
+    "scenario": "请求结束后局部变量已经离开作用域，为什么上传文件的字节数组还在堆里？",
+    "flow": [
+      [
+        "构造对象",
+        "局部变量保存的是引用。把数组放进静态缓存后，缓存也持有一条到数组的强引用。",
+        "请求 → 数组"
+      ],
+      [
+        "方法返回",
+        "栈帧退出会消除局部引用。只要类和静态缓存仍可达，数组依旧可以沿缓存找到。",
+        "缓存 → 数组"
+      ],
+      [
+        "断开持有链",
+        "从缓存删除过期条目。若没有其他强引用，数组才有机会被回收。运行时何时真正回收不由 clear 决定。",
+        "移除 A、B"
+      ]
+    ],
+    "experiment": "多次调用 load，比较使用相同键和不同键时缓存条目数，给缓存设计一个最大容量。",
+    "check": "观察的是缓存条目数，并非已回收字节数。排查时要在堆转储中验证具体的持有路径。",
+    "code": "import java.util.*;\n\nclass Retention {\n    static final Map<String,byte[]> cache = new HashMap<>();\n    static void load(String key) { cache.put(key, new byte[1024]); }\n\n    public static void main(String[] args) throws Exception {\n        load(\"A\"); load(\"B\");\n        System.out.println(cache.size());\n        cache.remove(\"A\");\n        System.out.println(cache.size());\n        cache.clear();\n        System.out.println(cache.size());\n    }\n}",
+    "output": "2\n1\n0"
   },
   "java-14-recall": {
     "lesson": "把停顿起止时间与请求时间对齐。回收后占用反映存活集，分配速率影响回收频率。单次高峰不足以判定泄漏。",
@@ -179,7 +478,30 @@
         "同样流量下，每轮完整回收后的堆占用从 2 GB 涨到 6 GB。下一步怎样验证原因？",
         "比较不同时刻的对象直方图和堆快照，沿 GC Roots 查找持续增长的集合或缓存。结合流量、预热和缓存上限排除合理增长。"
       ]
-    ]
+    ],
+    "filename": "PauseWindow.java",
+    "scenario": "日志里有一次 90 ms 的 GC 停顿。某个 200 ms 的慢请求是不是全部慢在 GC？",
+    "flow": [
+      [
+        "对齐时钟",
+        "把请求和停顿都换算到同一时间轴。示例请求从 100 到 300 ms，两次不重叠的停顿分别落在请求的两端。",
+        "请求 100–300"
+      ],
+      [
+        "求区间交集",
+        "较小的结束时间减去较大的开始时间，负数记为零。只能计入重叠部分；若事件本身重叠，先合并区间。",
+        "30 + 20 ms"
+      ],
+      [
+        "补充证据",
+        "重叠说明时间上相关。若请求同时在等待外部 I/O，不能直接把重叠全部当成新增耗时，还要结合线程状态和调用链。",
+        "占比 25%"
+      ]
+    ],
+    "experiment": "加入一个完全落在请求后的停顿，再加入落在中间的 10 ms 停顿。比较两者对结果的影响。",
+    "check": "两段重叠分别为 30 ms 和 20 ms，占请求区间的 25%。这是简化日志计算，不触发真实 GC。",
+    "code": "import java.util.*;\n\nclass PauseWindow {\n    public static void main(String[] args) throws Exception {\n        int[][] pauses = {{40, 130}, {280, 320}};\n        int total = 0;\n        for (var p : pauses) {\n            int left = Math.max(100, p[0]);\n            int right = Math.min(300, p[1]);\n            total += Math.max(0, right - left);\n        }\n        System.out.println(total + \" ms\");\n    }\n}",
+    "output": "50 ms"
   },
   "java-15-recall": {
     "lesson": "Spring 先实例化对象，填充依赖，再执行初始化回调。容器还可以在后处理阶段返回代理。构造器注入能明确必需依赖。",
@@ -192,7 +514,30 @@
         "单例 Bean 直接注入一个 prototype Bean，每次调用都能拿到新实例吗？",
         "通常只在单例创建时解析一次。需要每次创建时注入 ObjectProvider，并在每次调用中 getObject()。"
       ]
-    ]
+    ],
+    "filename": "BeanLifecycle.java",
+    "scenario": "订单服务依赖库存服务。启动时谁创建谁？构造器里能不能直接使用另一个尚未装配好的字段？",
+    "flow": [
+      [
+        "构造依赖",
+        "先把没有依赖的库存服务建好。再通过构造器传入订单服务，使必需依赖在对象构造完成时就有效。",
+        "Inventory"
+      ],
+      [
+        "初始化",
+        "容器完成属性装配后，可以运行初始化逻辑。此时适合检查配置或构建内部索引，不应假设所有代理和整个应用都已准备完毕。",
+        "Orders.init()"
+      ],
+      [
+        "使用与销毁",
+        "请求拿到的是容器最终暴露的对象，有时是包装后的代理。退出时关闭容器管理的资源，避免连接和线程泄漏。",
+        "place → close"
+      ]
+    ],
+    "experiment": "把 init 移到下单之后，观察保护条件。再画出构造器互相依赖的两个对象，说明为什么无法按顺序创建它们。",
+    "check": "示例手动扮演容器，展示创建、初始化、调用、销毁的先后；没有启动 Spring。",
+    "code": "import java.util.*;\n\nclass BeanLifecycle {\n    record Inventory(int stock) {}\n    static class Orders implements AutoCloseable {\n        final Inventory inventory;\n        boolean ready;\n        Orders(Inventory i) {\n            inventory = Objects.requireNonNull(i);\n            System.out.println(\"create\");\n        }\n        void init() { ready = true; System.out.println(\"init\"); }\n        void place() {\n            if (!ready) throw new IllegalStateException();\n            System.out.println(\"stock=\" + inventory.stock());\n        }\n        public void close() { System.out.println(\"close\"); }\n    }\n\n    public static void main(String[] args) throws Exception {\n        var inventory = new Inventory(8);\n        try (var service = new Orders(inventory)) {\n            service.init();\n            service.place();\n        }\n    }\n}",
+    "output": "create\ninit\nstock=8\nclose"
   },
   "java-16-recall": {
     "lesson": "代理式 AOP 在调用穿过代理边界时织入逻辑。直接 new 出来的对象和类内 this 调用常会绕过容器代理。",
@@ -205,7 +550,30 @@
         "日志切面只在 Controller 调用服务时生效，定时任务里 new 同一个服务却没有日志。如何验证并修复？",
         "检查定时任务拿到的是不是容器管理的代理。让定时任务由容器管理并注入服务，通过代理执行目标方法。"
       ]
-    ]
+    ],
+    "filename": "ProxyBoundary.java",
+    "scenario": "给支付方法加了耗时统计，外部调用能看到日志，类内调用却没记录。是哪一次调用绕过了代理？",
+    "flow": [
+      [
+        "进入代理",
+        "调用者持有接口代理。invoke 收到方法、参数和代理对象，可以在转交真实对象前后做统计。",
+        "外部 → proxy"
+      ],
+      [
+        "调用目标",
+        "代理把工作交给目标实例。目标方法中的 this 指向真实实例，直接调另一个方法不会再次通过这个接口代理。",
+        "this.pay()"
+      ],
+      [
+        "重新划分边界",
+        "若内层方法必须单独统计，把它提取为另一个由容器注入的服务。检查外部是否持有代理，而非自己 new 出来的实例。",
+        "调用独立服务"
+      ]
+    ],
+    "experiment": "把 proxy.submit() 换成 target.submit()。再给代理增加 finally 日志，比较成功和抛异常时的轨迹。",
+    "check": "JDK 动态代理只拦到外部进入的 pay 和 submit。第二次实际支付虽然执行了，但没有第二条 enter pay。",
+    "code": "import java.util.*;\nimport java.lang.reflect.Proxy;\n\nclass ProxyBoundary {\n    interface Pay { void pay(); void submit(); }\n    static class Shop implements Pay {\n        public void pay() { System.out.println(\"paid\"); }\n        public void submit() { this.pay(); }\n    }\n\n    public static void main(String[] args) throws Exception {\n        var target = new Shop();\n        Pay proxy = (Pay) Proxy.newProxyInstance(\n            Pay.class.getClassLoader(), new Class<?>[]{Pay.class},\n            (obj, method, params) -> {\n                System.out.println(\"enter \" + method.getName());\n                return method.invoke(target, params);\n            });\n        proxy.pay();\n        proxy.submit();\n    }\n}",
+    "output": "enter pay\npaid\nenter submit\npaid"
   },
   "java-17-recall": {
     "lesson": "事务拦截器在代理边界开始和结束事务，按传播行为决定是否参加已有事务。默认回滚规则通常覆盖运行时异常和 Error。",
@@ -218,7 +586,30 @@
         "事务方法抛出受检 IOException，如何让数据库修改随之回滚？若方法由本类直接调用还要查什么？",
         "在受代理的方法上配置 @Transactional(rollbackFor = IOException.class)，让异常向外传播。检查内部调用是否绕开了事务代理。"
       ]
-    ]
+    ],
+    "filename": "RollbackBoundary.java",
+    "scenario": "一笔订单写了一半就抛异常。为什么方法内部捕获异常并返回后，外层事务可能还是提交了？",
+    "flow": [
+      [
+        "建立边界",
+        "把事务理解为围绕目标方法的一层控制逻辑。进入前建立工作副本，顺利返回时提交，异常离开边界时按规则回滚。",
+        "工作副本 100"
+      ],
+      [
+        "比较两条路径",
+        "示例的第一条路径让运行时异常到达边界，丢弃工作副本。第二条在业务方法内部吞掉异常，外层看到正常返回。",
+        "异常前余额 80"
+      ],
+      [
+        "回到框架",
+        "Spring 代理模式下，类内自调用通常不会新触发事务拦截。内部已有事务被标记为仅回滚时，即使捕获异常也不保证能提交。",
+        "回滚或提交"
+      ]
+    ],
+    "experiment": "在 catch 中重新抛出异常，比较余额。写出把扣款放入另一项代理服务后事务边界会怎样变化。",
+    "check": "示例用内存副本演示异常传播，不模拟数据库隔离。能解释为什么直接调用和经代理调用可能不同。",
+    "code": "import java.util.*;\n\nclass RollbackBoundary {\n    static void execute(boolean swallow) {\n        int balance = 100, working = balance;\n        try {\n            try {\n                working -= 20;\n                throw new IllegalStateException(\"write failed\");\n            } catch (RuntimeException e) {\n                if (!swallow) throw e;\n            }\n            balance = working;\n            System.out.println(\"commit \" + balance);\n        } catch (RuntimeException e) {\n            System.out.println(\"rollback \" + balance);\n        }\n    }\n\n    public static void main(String[] args) throws Exception {\n        execute(false);\n        execute(true);\n    }\n}",
+    "output": "rollback 100\ncommit 80"
   },
   "java-18-recall": {
     "lesson": "InnoDB 快照读借助一致性视图和历史版本判断可见性。锁定读会尝试读取当前版本并取得相应的锁，适用于随后要修改的行。",
@@ -231,7 +622,30 @@
         "两个事务先查余额再扣款，怎样用一条 SQL 避免扣成负数？怎么判断成功？",
         "UPDATE account SET balance = balance - ? WHERE id = ? AND balance >= ?。金额为正且两处金额相同，受影响行数为 1 才算成功。"
       ]
-    ]
+    ],
+    "filename": "ConditionalStock.java",
+    "scenario": "最后一件库存同时被两位顾客看到。两人都读到了 1，怎样保证真正扣减时最多一人成功？",
+    "flow": [
+      [
+        "读旧状态",
+        "事务读到的快照描述一个可见版本。两个事务都可以看到库存充足。只在 Java 里判断旧值，不能保证写入时仍然成立。",
+        "A、B 都看到 1"
+      ],
+      [
+        "在写入点判断",
+        "让数据库执行 UPDATE product SET stock=stock-1 WHERE id=? AND stock>0。条件与扣减由一条语句完成。",
+        "stock > 0"
+      ],
+      [
+        "核对结果",
+        "检查受影响行数，成功才继续创建订单。在一笔事务里处理关联写入；锁等待超时和死锁要与售罄区分。",
+        "成功 1 · 失败 1"
+      ]
+    ],
+    "experiment": "把初始库存改为 2。再用两次无条件减一模拟错误写法，比较最终库存。",
+    "check": "用 Java 的条件原子更新模拟争用，不模拟 InnoDB。两份快照都为 1，第二次更新仍失败。",
+    "code": "import java.util.*;\nimport java.util.concurrent.atomic.AtomicInteger;\n\nclass ConditionalStock {\n    public static void main(String[] args) throws Exception {\n        var stock = new AtomicInteger(1);\n        int viewA = stock.get(), viewB = stock.get();\n        System.out.println(\"views=\" + viewA + \",\" + viewB);\n        for (int i = 0; i < 2; i++) {\n            int before = stock.getAndUpdate(n -> n > 0 ? n - 1 : n);\n            System.out.println(before > 0 ? \"ok\" : \"sold out\");\n        }\n        System.out.println(\"left=\" + stock.get());\n    }\n}",
+    "output": "views=1,1\nok\nsold out\nleft=0"
   },
   "java-19-recall": {
     "lesson": "InnoDB 的 B+ 树内部节点存分隔键和子页指针，叶子按键有序且相连。联合索引按列顺序排列。二级索引叶子含主键，覆盖查询可以少一次回表。",
@@ -244,7 +658,30 @@
         "为什么 B+ 树适合范围查询？查某用户最近 20 笔订单，只取时间和主键，如何设计索引？",
         "内部节点扇出高，定位范围起点后沿叶页扫描。建 (user_id, created_at) 索引，按时间逆向扫描并限制 20 条，InnoDB 二级索引含主键，可覆盖所需列。"
       ]
-    ]
+    ],
+    "filename": "IndexRange.java",
+    "scenario": "按用户 ID 和下单时间查订单，为什么联合索引能快速定位某个用户的一个时间段？",
+    "flow": [
+      [
+        "排序键",
+        "先按用户编号排序，同一用户再按时间排序，时间相同再用订单号区分。目标用户的时间区间因而连续。",
+        "用户 07"
+      ],
+      [
+        "定位下界",
+        "B+ 树内部页用分隔键缩小范围，到叶子页后找到第一条符合条件的记录。示例用有序集合模拟这种键顺序。",
+        "起点 07:10"
+      ],
+      [
+        "连续扫描",
+        "沿有序键向后读取，超过上界就停止。若只按时间查，不同用户的相同时间散落在多个区间。用执行计划确认真实扫描成本。",
+        "终点不含 07:12"
+      ]
+    ],
+    "experiment": "把时间上界从 12 调到 13。再换成只按时间过滤，解释为何很难用一对连续边界表示。",
+    "check": "查询用户 7 在 [10,12) 的订单，只返回 10、11 点。TreeSet 展示有序边界，不复刻数据库的页结构。",
+    "code": "import java.util.*;\n\nclass IndexRange {\n    public static void main(String[] args) throws Exception {\n        var keys = new TreeSet<String>();\n        // 固定宽度，才能按字符串比较数值顺序\n        keys.addAll(List.of(\"07:09\", \"07:10\", \"07:11\", \"07:12\", \"08:10\"));\n        System.out.println(keys.subSet(\"07:10\", true, \"07:12\", false));\n    }\n}",
+    "output": "[07:10, 07:11]"
   },
   "java-20-recall": {
     "lesson": "缓存旁路模式先读缓存，未命中才查数据库并回填。写入后失效缓存仍可能与旧读交错，要按业务允许的陈旧时间选择保护措施。",
@@ -257,7 +694,30 @@
         "热键过期时上千个请求同时回源，怎样限制回源量？锁内为什么还要再查一次缓存？",
         "按键合并并发加载，用互斥或 single-flight。排队者获得执行权时可能已有新值，二次检查能避免串行重复回源。"
       ]
-    ]
+    ],
+    "filename": "CacheRace.java",
+    "scenario": "写请求先更新数据库，再删除缓存。为什么下一位顾客仍可能读到旧价格？",
+    "flow": [
+      [
+        "旧读出发",
+        "缓存未命中。读请求从数据库拿到版本 1，但尚未回填，此时在网络上停了一会。",
+        "暂存版本 1"
+      ],
+      [
+        "新写提交",
+        "写请求提交版本 2 并删除缓存。如果缓存本来就空，删除并没有留下能够阻止旧回填的标记。",
+        "数据库版本 2"
+      ],
+      [
+        "延迟回填",
+        "版本 1 现在才回来，写入后又变成可见旧值。可用版本水位挡住旧写入，检查与回填必须原子执行，并处理失效消息延迟。",
+        "阻止回填 1"
+      ]
+    ],
+    "experiment": "让旧读在新写前回填，比较删除后的结果。再模拟水位也一起被删除，观察保护为何失效。",
+    "check": "演示保留水位时旧版本被挡住，下一次重新读取版本 2。真实分布式系统还要处理水位过期及通知丢失。",
+    "code": "import java.util.*;\n\nclass CacheRace {\n    public static void main(String[] args) throws Exception {\n        int db = 1;\n        int slowRead = db;\n        db = 2;\n        Integer cache = null;\n        int watermark = db;\n        cache = slowRead;\n        System.out.println(\"naive=\" + cache);\n        cache = null;\n        if (slowRead >= watermark) cache = slowRead;\n        if (cache == null) cache = db;\n        System.out.println(\"guarded=\" + cache);\n    }\n}",
+    "output": "naive=1\nguarded=2"
   },
   "java-21-recall": {
     "lesson": "先持久化业务结果再确认消息。重复投递是正常路径，业务流水唯一约束与状态变化要处于同一事务。",
@@ -270,7 +730,30 @@
         "生产者落库成功却在发消息前宕机，怎么避免订单永远不被下游看见？",
         "订单和待发送事件写入同一本地事务。投递器扫描或订阅变更并重试发布，消费者按事件 ID 去重。"
       ]
-    ]
+    ],
+    "filename": "Deduplicate.java",
+    "scenario": "消费者已完成扣款，但发送确认前进程退出。消息重新送达，怎么把业务影响限制在一次？",
+    "flow": [
+      [
+        "识别业务事件",
+        "消息可能在不同连接、不同时间到达。用稳定的业务流水号识别同一笔扣款，不能每次消费都生成新号。",
+        "X · X · Y"
+      ],
+      [
+        "提交业务结果",
+        "在同一数据库事务中写入唯一流水并修改余额。重复流水不能再扣款，事务失败时两步一起回滚。",
+        "写入 X 和 Y"
+      ],
+      [
+        "提交后确认",
+        "业务完成后再确认消息。若确认丢失，重复投递只需要读取既有结果。提前确认则可能在业务操作前丢失任务。",
+        "余额 80"
+      ]
+    ],
+    "experiment": "把最后一次流水号换成之前的号码。再推演先写去重标记、后扣款却未处于同一事务的故障。",
+    "check": "三次投递仅两笔生效。集合只演示去重规则，进程重启后的可靠性需要持久化。",
+    "code": "import java.util.*;\n\nclass Deduplicate {\n    public static void main(String[] args) throws Exception {\n        var applied = new HashSet<String>();\n        int balance = 100;\n        for (String event : List.of(\"X\", \"X\", \"Y\")) {\n            if (applied.add(event)) balance -= 10;\n            System.out.println(event + \" \" + balance);\n        }\n    }\n}",
+    "output": "X 90\nX 90\nY 80"
   },
   "java-22-recall": {
     "lesson": "超时只说明调用方没及时收到结果。重试要有总时限、次数上限、退避和抖动。带写入的操作要能识别同一业务请求。",
@@ -283,7 +766,30 @@
         "三层调用每层最多重试两次，最底层最多收到多少次调用？如何收敛？",
         "每层连同首次请求可调用 3 次，最坏 3³ = 27 次。集中在一层重试，传递剩余时限，区分可重试和永久错误。"
       ]
-    ]
+    ],
+    "filename": "RetryBudget.java",
+    "scenario": "推荐接口剩余 500 ms，前两次调用都失败。继续尝试是否还有意义？",
+    "flow": [
+      [
+        "区分失败",
+        "参数缺失应直接修正，临时断连才考虑重试。写操作超时后可能已经生效，需要先按业务号查状态。",
+        "临时断连"
+      ],
+      [
+        "预留时间",
+        "每轮都从总预算扣掉等待和实际调用耗时。下次调用的超时上限不能超过剩余预算。",
+        "500 → 300 → 50"
+      ],
+      [
+        "限制放大",
+        "示例采用 50、100 毫秒的退避。真实环境可加入随机抖动，防止大量客户端同一时刻再次请求。只在一个合适的层级重试。",
+        "停止第 3 次"
+      ]
+    ],
+    "experiment": "把总预算改成 700，比较第三次请求的可用时间。尝试在每轮都重置 500 ms，观察总时长会怎样变化。",
+    "check": "原始输入只发两次，第三次所需的等待会耗尽剩余预算，不能再发请求。",
+    "code": "import java.util.*;\n\nclass RetryBudget {\n    public static void main(String[] args) throws Exception {\n        int left = 500;\n        for (int i = 0; i < 3; i++) {\n            int wait = i == 0 ? 0 : 50 << (i - 1);\n            if (left <= wait) break;\n            left -= wait;\n            int limit = Math.min(left, 200);\n            left -= limit; // 模拟每次都超时\n            System.out.println(\"call \" + (i + 1) + \", left=\" + left);\n        }\n    }\n}",
+    "output": "call 1, left=300\ncall 2, left=50"
   },
   "java-23-recall": {
     "lesson": "固定任务样本、评分口径和环境，再比较方案。把检索、工具、生成拆分评测，并跟踪端到端完成率、尾延迟和单次成功成本。",
@@ -296,7 +802,30 @@
         "模型回答看起来正确，工具却查错了用户。评测该如何发现这种问题？",
         "逐例声明允许的工具、参数和预期状态，校验实际调用轨迹与返回依据。将越权或错误写入作为独立失败条件，即使文本正确也不通过。"
       ]
-    ]
+    ],
+    "filename": "AgentScore.java",
+    "scenario": "新模型说得很像标准答案，实际上查的是另一个人的订单。只给最终文字打分会漏掉什么？",
+    "flow": [
+      [
+        "固定验收样本",
+        "每条样本记录用户、允许调用的工具、目标对象和预期答案。对新旧方案输入相同样本，保留完整执行轨迹。",
+        "三个样本"
+      ],
+      [
+        "拆解失败层",
+        "先比较工具和目标参数，再看返回证据能否支持结论。即便两个订单都在运输中，查错对象仍是严重失败。",
+        "文字正确 2 条"
+      ],
+      [
+        "汇总指标",
+        "分别报告文字匹配率与任务成功率。把越权或误写单列，结合成功任务成本和尾延迟再做上线判断。",
+        "任务成功 1 条"
+      ]
+    ],
+    "experiment": "让第二条样本的工具参数恢复正确，第三条仍答错。估计两项指标的变化，再运行。",
+    "check": "文字匹配两条，但同时满足调用与回答正确的只有一条。这里的布尔值代表人工标注，未调用真实模型。",
+    "code": "import java.util.*;\n\nclass AgentScore {\n    record Run(boolean rightOrder, boolean correctText) {}\n\n    public static void main(String[] args) throws Exception {\n        var runs = List.of(new Run(true,true), new Run(false,true),\n                           new Run(true,false));\n        long text = runs.stream().filter(Run::correctText).count();\n        long tasks = runs.stream()\n            .filter(r -> r.rightOrder() && r.correctText()).count();\n        System.out.println(\"text=\" + text + \"/3, task=\" + tasks + \"/3\");\n    }\n}",
+    "output": "text=2/3, task=1/3"
   },
   "java-24-recall": {
     "lesson": "从用户请求的延迟分布入手，沿同一 trace 找到关键路径。把线程池、连接池的等待与实际执行分开计时，再结合负载指标定位瓶颈。",
@@ -309,7 +838,30 @@
         "SQL 只跑 20 ms，但数据库调用跨度有 800 ms。你会追加哪些观测？",
         "拆开连接获取、网络往返、执行和结果反序列化。看连接池等待队列和超时数，对照同一请求的时间线验证。"
       ]
-    ]
+    ],
+    "filename": "TailLatency.java",
+    "scenario": "平均耗时从 50 ms 升到 65 ms，看似变化不大，为什么用户会明显感到卡顿？",
+    "flow": [
+      [
+        "选择统计口径",
+        "区分排队、连接获取、实际执行三段耗时。先固定统计窗口，确保超时请求也被计入。",
+        "100 个请求"
+      ],
+      [
+        "查看高分位",
+        "把 100 个请求按耗时排序。示例采用最近秩定义，第 95 位是 P95，第 99 位是 P99。少量慢请求可能只体现在更高分位。",
+        "P99 = 800 ms"
+      ],
+      [
+        "追踪慢样本",
+        "找到最慢请求的 trace，按时间线看哪个阶段在等待。SQL 本身仅 20 ms，也可能因为等连接 780 ms 而拖慢响应。",
+        "等待 780 ms"
+      ]
+    ],
+    "experiment": "把慢请求从 2 个增加到 6 个，重新计算 P95。为什么平均数不能代替分位数？",
+    "check": "98 次 50 ms 和 2 次 800 ms 的平均为 65 ms，P95 为 50 ms，P99 为 800 ms。",
+    "code": "import java.util.*;\n\nclass TailLatency {\n    public static void main(String[] args) throws Exception {\n        int[] ms = new int[100];\n        Arrays.fill(ms, 50);\n        ms[0] = ms[1] = 800;\n        Arrays.sort(ms);\n        System.out.println(Arrays.stream(ms).average().orElseThrow());\n        System.out.println(\"p95=\" + ms[94] + \" p99=\" + ms[98]);\n    }\n}",
+    "output": "65.0\np95=50 p99=800"
   },
   "java-28-recall": {
     "lesson": "把模型当成返回 Turn 的函数。下面约定模型每轮要么给最终文本，要么给一批工具调用。先保存整轮响应，再执行允许的工具，把每个结果按调用 ID 写回历史，下一轮才能利用证据。\n\n试着跟踪「查杭州天气」这条链路。第一次模型请求 weather(\"杭州\")，工具返回 18°C，第二次模型据此作答。若模型一直要查，达到轮数上限就显式退出。\n\n示例只用 Java 17 和同步只读工具。步数限制管不住一次永久阻塞的请求，真实调用还要设截止时间、参数校验和权限检查。",
@@ -327,7 +879,34 @@
         "给循环设置 maxSteps 和总截止时间。对只读工具记录规范化参数和结果，连续多轮无进展就返回明确原因。用假模型验证直接回答零次调用、一次工具后成功、持续请求时在预算内退出。"
       ]
     ],
-    "code": "import java.util.*;\nimport java.util.function.*;\n\nclass AgentLoop {\n    record Call(String id, String name, String arg) {}\n    record Turn(String text, List<Call> calls) {}\n    record Result(String callId, String content) {}\n\n    static String run(String task, Function<List<Object>, Turn> model,\n                      Map<String, Function<String, String>> tools, int limit) {\n        List<Object> history = new ArrayList<>();\n        history.add(task);\n        for (int step = 0; step < limit; step++) {\n            Turn turn = model.apply(List.copyOf(history));\n            history.add(turn);\n            if (turn.calls().isEmpty()) return turn.text();\n            for (Call call : turn.calls()) {\n                var tool = tools.get(call.name());\n                String output;\n                if (tool == null || call.arg() == null || call.arg().isBlank()) {\n                    output = \"INVALID_CALL\";\n                } else {\n                    try {\n                        output = tool.apply(call.arg());\n                    } catch (RuntimeException failed) {\n                        output = \"TOOL_ERROR\";\n                    }\n                }\n                history.add(new Result(call.id(), output));\n            }\n        }\n        return \"STEP_LIMIT\";\n    }\n}"
+    "code": "import java.util.*;\nimport java.util.function.*;\n\nclass AgentLoop {\n    record Call(String id, String name, String arg) {}\n    record Turn(String text, List<Call> calls) {}\n    record Result(String callId, String content) {}\n\n    static String run(String task, Function<List<Object>, Turn> model,\n                      Map<String, Function<String, String>> tools, int limit) {\n        List<Object> history = new ArrayList<>();\n        history.add(task);\n        for (int step = 0; step < limit; step++) {\n            Turn turn = model.apply(List.copyOf(history));\n            history.add(turn);\n            if (turn.calls().isEmpty()) return turn.text();\n            for (Call call : turn.calls()) {\n                var tool = tools.get(call.name());\n                String output;\n                if (tool == null || call.arg() == null || call.arg().isBlank()) {\n                    output = \"INVALID_CALL\";\n                } else {\n                    try {\n                        output = tool.apply(call.arg());\n                    } catch (RuntimeException failed) {\n                        output = \"TOOL_ERROR\";\n                    }\n                }\n                history.add(new Result(call.id(), output));\n            }\n        }\n        return \"STEP_LIMIT\";\n    }\n\n    public static void main(String[] args) {\n        var call = new Call(\"c1\", \"weather\", \"杭州\");\n        var ask = new Turn(\"\", List.of(call));\n        Function<List<Object>, Turn> model = history -> {\n            Object last = history.get(history.size() - 1);\n            if (last instanceof Result result) {\n                return new Turn(\"杭州：\" + result.content(), List.of());\n            }\n            return ask;\n        };\n        Map<String, Function<String, String>> tools =\n            Map.of(\"weather\", city -> \"18°C\");\n        System.out.println(run(\"查杭州天气\", model, tools, 3));\n        System.out.println(run(\"永远调用\", h -> ask, tools, 2));\n    }\n}",
+    "filename": "AgentLoop.java",
+    "scenario": "用户问「杭州天气怎么样？」模型自己没有实时天气数据。怎样让它主动查一次工具、读回结果，再给出有依据的回答？",
+    "flow": [
+      [
+        "模型提出调用",
+        "把用户消息交给模型。第一轮只提议 weather，并生成唯一调用 ID c1。先把整个 Turn 写入历史，才能解释随后返回的工具结果。",
+        "weather · c1"
+      ],
+      [
+        "执行器检查",
+        "从注册表中查找工具，校验参数和权限。未知工具要返回明确的失败类型；不能把模型给出的名称直接当作可执行代码。",
+        "校验「杭州」"
+      ],
+      [
+        "回填工具结果",
+        "保存 Result(c1,18°C)。同一轮有多个调用时，每个都要有对应结果，失败也要回填。结果按 ID 配对，不依赖任务返回顺序。",
+        "c1 → 18°C"
+      ],
+      [
+        "再次决策",
+        "把更新后的历史发给模型。没有工具请求时返回最终文本。超出轮数必须退出，还应为可能阻塞的模型或工具设置超时。",
+        "生成最终回答"
+      ]
+    ],
+    "experiment": "把 weather 从注册表移除，再让模型每轮都产生相同调用。观察 INVALID_CALL 和 STEP_LIMIT 分别出现在哪一层。",
+    "check": "第一次调用后历史应有用户问题、模型提议、工具结果三项。演示使用本地模拟模型与天气，第二次运行故意触发轮数限制。",
+    "output": "杭州：18°C\nSTEP_LIMIT"
   },
   "java-29-recall": {
     "lesson": "给工具声明名称、输入结构、返回结构和失败类型。模型提议操作，执行器根据当前用户权限和参数决定能否执行。查订单可以限次重试。创建退款若超时，先按业务请求号查状态，再决定是否补发。",
@@ -340,7 +919,30 @@
         "手写工具分发伪代码，区分未知工具、参数缺失和临时超时。哪些错误值得重试？",
         "tool = registry.get(name)；不存在则返回 UNKNOWN_TOOL。按 schema 验参并检查权限，失败时返回可修正的错误。仅对允许重试的临时故障，在剩余预算内有限退避，保留原调用 ID。"
       ]
-    ]
+    ],
+    "filename": "ToolDispatch.java",
+    "scenario": "模型提出退款请求，工具返回超时。用户追问「退好了吗」，助手能不能直接再执行一次？",
+    "flow": [
+      [
+        "检查输入",
+        "先确定工具在白名单里，校验金额为正、订单属于当前用户，实际退款还要核对可退金额和用户确认。调用 ID 用于对话配对，不能代替业务请求号。",
+        "请求号 r1"
+      ],
+      [
+        "识别结果未知",
+        "服务端可能已写入流水，只是响应丢了。示例在保存成功状态后模拟超时，调用方此时看到的是未知结果。",
+        "UNKNOWN"
+      ],
+      [
+        "查询后恢复",
+        "再次收到同一业务请求号时核对请求内容，读取已有状态。若远端尚未确认且不支持幂等，先挂起核实，避免发起第二笔退款。",
+        "CONFIRMED"
+      ]
+    ],
+    "experiment": "把最后一次金额改成 30，验证重复请求号但不同参数被拒绝。再把订单改成不属于当前用户的编号。",
+    "check": "示例在内存中模拟单用户串行请求，第一次丢响应，第二次查到结果。生产系统还要用持久化唯一约束处理并发。",
+    "code": "import java.util.*;\n\nclass ToolDispatch {\n    static final Map<String,Integer> paid = new HashMap<>();\n    static String refund(String key, String order, int amount) {\n        if (!\"A17\".equals(order) || amount <= 0) return \"DENIED\";\n        Integer old = paid.putIfAbsent(key, amount);\n        if (old == null) return \"UNKNOWN\"; // 模拟提交后响应丢失\n        return old == amount ? \"CONFIRMED\" : \"CONFLICT\";\n    }\n\n    public static void main(String[] args) throws Exception {\n        System.out.println(refund(\"r1\", \"A17\", 20));\n        System.out.println(refund(\"r1\", \"A17\", 20));\n        System.out.println(refund(\"r1\", \"A17\", 30));\n        System.out.println(\"writes=\" + paid.size());\n    }\n}",
+    "output": "UNKNOWN\nCONFIRMED\nCONFLICT\nwrites=1"
   },
   "java-30-recall": {
     "lesson": "离线把文档解析成标题、段落和表格，按语义边界分块，保留文档 ID、父章节、页码、版本和权限。在线先把追问改成独立问题，保留型号、数字和否定词，再召回、重排、拼接证据并引用原文。",
@@ -353,7 +955,35 @@
         "切块后经常召回半句话，直接把块长翻倍会有什么代价？设计一个对照实验。",
         "长块增加上下文成本，也可能稀释匹配。对照定长、标题分段和父子检索，固定问题集、语料与总 token 预算，比较证据召回率、答案正确率和延迟。"
       ]
-    ]
+    ],
+    "filename": "ChunkSearch.java",
+    "scenario": "用户先问 A2 电池保修多久，接着追问「那旧款呢？」如果直接拿这五个字去搜，知识库可能完全找不到相关段落。",
+    "flow": [
+      [
+        "离线切分",
+        "以产品型号、章节和表格边界切分。每块同时保存正文、父标题、版本、文档和页码，避免把保修年限从适用型号中拆走。",
+        "A1 · 第 3 页"
+      ],
+      [
+        "补全查询",
+        "只有产品目录明确旧款为 A1 时才补出型号，并保留电池和保修两个限制。多个型号都可能时要先追问。",
+        "旧款 → A1"
+      ],
+      [
+        "筛选与召回",
+        "先限定可访问的资料，再用独立问题召回候选。示例用字符串匹配演示，实际可叠加关键词和向量检索。",
+        "匹配电池保修"
+      ],
+      [
+        "核实并引用",
+        "回答前再核对证据里的型号和单位。把来源页码和关键事实一起返回，便于读者复查。",
+        "12 个月"
+      ]
+    ],
+    "experiment": "新增一个同名旧型号 A1 Pro，让映射存在歧义。写出需要追问的信息，再比较把两款资料合在一块的风险。",
+    "check": "输出仅包含 A1 的 12 个月和第 3 页。示例没有做向量化，重点在消歧、切块元数据和引用。",
+    "code": "import java.util.*;\n\nclass ChunkSearch {\n    record Chunk(String model, String text, int page) {}\n\n    public static void main(String[] args) throws Exception {\n        var docs = List.of(new Chunk(\"A2\", \"电池保修 24 个月\", 6),\n                           new Chunk(\"A1\", \"电池保修 12 个月\", 3));\n        var previous = Map.of(\"A2\", \"A1\");\n        String target = previous.get(\"A2\");\n        System.out.println(target + \" 电池保修多久？\");\n        docs.stream().filter(c -> c.model().equals(target))\n            .filter(c -> c.text().contains(\"电池保修\"))\n            .forEach(c -> System.out.println(c.text() + \" p.\" + c.page()));\n    }\n}",
+    "output": "A1 电池保修多久？\n电池保修 12 个月 p.3"
   },
   "java-31-recall": {
     "lesson": "扫描页先做 OCR 和版面识别，保留坐标与页码。跨页表格要合并表头、单位和行键。按文档及版本保存生效区间，查询时先限定可访问且在目标日期有效的版本。新索引校验通过后切换，旧版保留供历史查询。",
@@ -366,7 +996,35 @@
         "先取全库 Top 10 再过滤旧版，结果只剩一条。你如何处理当前查询和历史追溯？",
         "在召回前按访问权限和有效区间限定范围，避免旧块挤占名额。发布新版本时同步关闭旧版有效区间，历史查询按指定日期选版本。返回前再核验。"
       ]
-    ]
+    ],
+    "filename": "ValidVersion.java",
+    "scenario": "扫描规范的金额表跨了两页，旧版限额 50 元，新版是 80 元。查询去年和今年的规定，结果应该相同吗？",
+    "flow": [
+      [
+        "还原版面",
+        "对无文字层的页面做 OCR，保留页码与坐标。跨页表格用表头、列位置和行键核对，把单位带入每条记录。低置信度数字交给人工复核。",
+        "表头 + 行键"
+      ],
+      [
+        "划分有效期",
+        "同一条款的不同版本各自保存，使用左闭右开的生效区间。旧版的结束日期和新版的开始日期相同，也不会重复命中。",
+        "v1 / v2"
+      ],
+      [
+        "先过滤再排名",
+        "根据查询日期、权限、适用对象选择候选，再做相关性排序。只在返回后删除旧版会让正确条款挤不进候选集。",
+        "按查询日选版"
+      ],
+      [
+        "切换索引",
+        "更新时先准备新索引并检查覆盖率，再切换线上读取版本。历史索引保留用于回溯，不能混入当前问题的回答。",
+        "新旧不混用"
+      ]
+    ],
+    "experiment": "把查询日设为新版本生效当天。再人为制造两版重叠，增加检查，出现多条有效记录时提示人工核对。",
+    "check": "两次查询分别返回旧、新限额。代码从已完成校对的行开始，不调用 OCR，也没有假装识别真实扫描件。",
+    "code": "import java.util.*;\n\nclass ValidVersion {\n    record Rule(String version, int from, int until, int amount) {}\n\n    public static void main(String[] args) throws Exception {\n        var rows = List.of(\n            new Rule(\"v1\", 20250101, 20260101, 50),\n            new Rule(\"v2\", 20260101, 20270101, 80));\n        for (int day : new int[]{20251231, 20260101}) {\n            for (Rule r : rows)\n                if (r.from() <= day && day < r.until())\n                    System.out.println(r.version() + \" \" + r.amount());\n        }\n    }\n}",
+    "output": "v1 50\nv2 80"
   },
   "java-32-recall": {
     "lesson": "BM25 擅长匹配型号和术语，向量检索能补充语义近似项。RRF 为各路出现的文档累加 1/(k + 名次)，名次从 1 开始，缺席贡献 0。先融合候选，再将有限候选送去更昂贵的重排。k 越大，前后名次的相对差距越小。",
@@ -379,7 +1037,30 @@
         "面试官问为什么不直接 Rerank 全库。RRF 的 k 和送入重排的候选数怎么分别定？",
         "全库逐对打分成本高。k 控制名次权重平滑程度，候选数决定覆盖与计算开销。在标注验证集分别扫描这两个参数，比较 Recall@K、排序质量、P95 和成本，留独立测试集复核。"
       ]
-    ]
+    ],
+    "filename": "RankFusion.java",
+    "scenario": "关键词检索第一名是 A，向量检索第一名是 B。两边原始分数的量纲不同，怎样把它们合成一份候选列表？",
+    "flow": [
+      [
+        "统一身份",
+        "先以稳定文档 ID 对齐两路结果，每个候选在每一路只记一次名次，避免重复切块刷分。",
+        "两路列表"
+      ],
+      [
+        "按名次累加",
+        "示例 k 取 1，第一名贡献 1/2，第二名贡献 1/3。两路都靠前的候选即使没有两次排第一，也可能胜过只出现一次的候选。",
+        "B = ⅓ + ½"
+      ],
+      [
+        "截断与重排",
+        "按总分降序取候选，再让重排器同时读取问题和候选正文。重排能细分语义相关性，但无法补回两路都没有召回的文档。",
+        "B → A → D → C"
+      ]
+    ],
+    "experiment": "把 k 从 1 改为 60，观察各文档之间的分差，再移除关键词检索结果，比较排名变化。",
+    "check": "B 得到 1/3 加 1/2，A 得到 1/2 加 1/4。能解释 k 调整的是名次权重，和截取多少候选是两个参数。",
+    "code": "import java.util.*;\n\nclass RankFusion {\n    public static void main(String[] args) throws Exception {\n        int k = 1;\n        var scores = new TreeMap<String, Double>();\n        for (var list : List.of(List.of(\"A\",\"B\",\"C\"), List.of(\"B\",\"D\",\"A\"))) {\n            for (int i = 0; i < list.size(); i++)\n                scores.merge(list.get(i), 1.0 / (k + i + 1), Double::sum);\n        }\n        scores.entrySet().stream()\n            .sorted(Map.Entry.<String, Double>comparingByValue().reversed())\n            .forEach(e -> System.out.printf(Locale.ROOT, \"%s %.3f%n\",\n                e.getKey(), e.getValue()));\n    }\n}",
+    "output": "B 0.833\nA 0.750\nD 0.333\nC 0.250"
   },
   "java-33-recall": {
     "lesson": "用小块做匹配，用父条款提供完整上下文。每块保留文档、版本、父条款和偏移量。按父键聚合并保留命中位置。评测时先定义证据单位，再区分证据召回和答案正确。",
@@ -392,7 +1073,30 @@
         "一道题有 4 条标注证据，Top 5 中 3 个块命中同一条，另一个块命中第二条。父级 Recall@5 是多少？如何抽检答案正确性？",
         "去重后命中 2 条，Recall@5 = 2/4 = 50%。按场景分层抽样，按事实、完整性和引用支持度复核。正确率的分母是抽检问题数，另报无答案问题的拒答表现。"
       ]
-    ]
+    ],
+    "filename": "ParentRecall.java",
+    "scenario": "检索返回 5 个片段，其中 3 个来自同一条款。把它们都塞给模型，会占掉多少本可用于其他证据的位置？",
+    "flow": [
+      [
+        "小块定位",
+        "用短片段匹配问题，留下命中位置和分值。遇到适用条件、例外和跨句指代时，按需取回父条款。",
+        "5 个子块"
+      ],
+      [
+        "按父键归并",
+        "使用文档、版本、父条款组成的键，保留首次命中顺序和所有子块位置。只用条款编号会跨文档或版本误合并。",
+        "3 个父键"
+      ],
+      [
+        "计算覆盖率",
+        "以标注的父条款集合为分母，已命中的不同有效条款为分子。不能把同一条款的三个片段当作三条证据。",
+        "命中 2 / 4"
+      ]
+    ],
+    "experiment": "把最后一个父键改成 v1 的 d。再把前三个命中分别标记为不同版本，检查分母是否仍然一致。",
+    "check": "5 个片段归并为 3 个父键，只有 2 个属于 4 条标准证据。这里算的是取前 5 个片段后的父级召回率。",
+    "code": "import java.util.*;\n\nclass ParentRecall {\n    public static void main(String[] args) throws Exception {\n        var hits = List.of(\"v1:a\",\"v1:a\",\"v1:a\",\"v1:b\",\"v2:c\");\n        var expected = Set.of(\"v1:a\",\"v1:b\",\"v1:c\",\"v1:d\");\n        var groups = new LinkedHashMap<String, List<Integer>>();\n        for (int i = 0; i < hits.size(); i++)\n            groups.computeIfAbsent(hits.get(i), k -> new ArrayList<>()).add(i);\n        long count = groups.keySet().stream().filter(expected::contains).count();\n        System.out.println(groups);\n        System.out.println(\"recall=\" + (double) count / expected.size());\n    }\n}",
+    "output": "{v1:a=[0, 1, 2], v1:b=[3], v2:c=[4]}\nrecall=0.5"
   },
   "java-34-recall": {
     "lesson": "Harness 是包围模型的运行与测试环境。它提供工具、上下文、权限、预算和日志。把一次请求的模型版本、工具输入输出、耗时与终止原因串起来，用固定工具响应回放失败路径。",
@@ -405,7 +1109,30 @@
         "一次 Agent 任务失败，怎样区分模型选错工具、工具返回错和执行器丢消息？",
         "按 run、step 和 call ID 串联原始模型输出、校验、工具结果、下一轮输入和终止原因。用脱敏快照回放，逐段比较首次偏差位置。"
       ]
-    ]
+    ],
+    "filename": "TraceReplay.java",
+    "scenario": "Agent 最后说「工单已创建」，但系统里真的只创建了一张吗？只看最后一句话，重复写入可能完全不可见。",
+    "flow": [
+      [
+        "固定输入",
+        "保存脱敏输入、模型版本、工具定义和运行预算。用固定的工具响应代替真实写入，保证每次回放不会改变外部状态。",
+        "固定输入"
+      ],
+      [
+        "记录轨迹",
+        "将每次调用与返回结果用 ID 连接起来，记录工具、参数、耗时、重试原因和是否实际写入。区分一次提议、一次尝试和一次已提交的操作。",
+        "记录每次提交"
+      ],
+      [
+        "建立断言",
+        "除了核对最终文字，还要检查授权、调用顺序、实际写入次数和终止原因。用首个偏离预期的事件定位失败层。",
+        "断言写入 1 次"
+      ]
+    ],
+    "experiment": "把第二次写入改成返回已有工单，保留两次调用但只让一次 committed 为真。比较检查提议次数与提交次数的差别。",
+    "check": "两条轨迹的最终回答相同，只有实际提交一次的轨迹通过。示例回放事件，不会访问工单系统。",
+    "code": "import java.util.*;\n\nclass TraceReplay {\n    record Event(String tool, boolean committed) {}\n\n    public static void main(String[] args) throws Exception {\n        var saved = new Event(\"create\", true);\n        var lookup = new Event(\"lookup\", false);\n        for (var trace : List.of(List.of(lookup,saved), List.of(saved,saved))) {\n            long writes = trace.stream().filter(Event::committed).count();\n            System.out.println(\"工单已创建 / \" + (writes == 1 ? \"PASS\" : \"FAIL\"));\n        }\n    }\n}",
+    "output": "工单已创建 / PASS\n工单已创建 / FAIL"
   },
   "java-35-recall": {
     "lesson": "从用户任务和验收标准出发。先用固定流程跑出基线，确需动态选择工具时再加 Agent。按任务难度、时限和风险路由，在验证集比较质量、延迟和成本；先定位失败层，再决定改检索、提示或模型。",
@@ -418,7 +1145,35 @@
         "用两分钟讲一个真实的 Agent 项目。说明客户痛点、框架选择、你手写的部分和一次失败复盘。",
         "按需求与验收标准、原基线、框架能力与缺口、个人实现、失败轨迹、验证结果讲述。没有线上指标时说明离线样本与局限，区分个人贡献和团队成果。"
       ]
-    ]
+    ],
+    "filename": "ModelRouter.java",
+    "scenario": "客户希望所有问答换成更便宜的模型。查订单、解释政策例外、发起退款，应该走同一条处理路径吗？",
+    "flow": [
+      [
+        "明确成功标准",
+        "与使用者确定哪几类错误不可接受，记录原流程的解决率、人工处理时间和每个成功任务的总成本。",
+        "明确验收"
+      ],
+      [
+        "选择路径",
+        "有结构化结果的查询走确定性工具。复杂解释在证据充足时交给合适模型。涉及写入的请求先做权限和确认，模型能力不能替代授权。",
+        "按任务分流"
+      ],
+      [
+        "保留升级条件",
+        "工具无结果、证据冲突或高风险请求要明确追问、拒答或转人工。升级也消耗时间，应受总预算限制。",
+        "高风险确认"
+      ],
+      [
+        "对照复盘",
+        "在同一批分层样本上比较成功率、尾延迟和成本。讲项目时说明自己的决策、观察到的失败和仍然存在的限制。",
+        "核对质量与成本"
+      ]
+    ],
+    "experiment": "加入“有两份相互矛盾的政策”这一输入，让它优先进入人工核对。比较全部使用大模型能否消除这类问题。",
+    "check": "示例是本地规则路由，实际选型还需用业务样本验证。三种请求分别进入查询、推理、人工确认。",
+    "code": "import java.util.*;\n\nclass ModelRouter {\n    public static void main(String[] args) throws Exception {\n        for (String task : List.of(\"status\",\"policy\",\"refund\")) {\n            String route = switch (task) {\n                case \"status\" -> \"lookup\";\n                case \"policy\" -> \"reason-with-evidence\";\n                default -> \"confirm\";\n            };\n            System.out.println(task + \" -> \" + route);\n        }\n    }\n}",
+    "output": "status -> lookup\npolicy -> reason-with-evidence\nrefund -> confirm"
   },
   "java-36-recall": {
     "lesson": "一次远程调用从客户端代理开始，经服务发现与负载均衡选实例，编码请求并通过网络传输，服务端解码和分派，再用请求 ID 匹配响应。跨机器调用要考虑部分失败和截止时间。",
@@ -431,7 +1186,30 @@
         "RPC 超时就重试可能导致什么？怎样控制跨服务调用的总耗时？",
         "下游可能已经成功。写入使用业务幂等键，沿链路传递截止时间，限制可重试错误、次数和退避，超出预算后快速失败。"
       ]
-    ]
+    ],
+    "filename": "RpcReplies.java",
+    "scenario": "客户端在一条连接上同时发起订单和物流查询。物流后发先到，能直接把第一条响应交给最早的请求吗？",
+    "flow": [
+      [
+        "登记等待者",
+        "发送之前先用请求 ID 登记对应的 Future。若先发后登记，极快的响应可能找不到接收者。",
+        "请求 1 / 2"
+      ],
+      [
+        "根据 ID 分派",
+        "响应解码后，以相同 ID 取出并移除等待者，然后完成 Future。两个请求即使逆序返回，业务代码仍拿到各自结果。",
+        "先回 2 再回 1"
+      ],
+      [
+        "处理迟到响应",
+        "超时或取消也要清理等待表。清理与正常响应竞争时只能有一方取得等待者。避免过早复用 ID，让迟到响应找错对象。",
+        "等待表清空"
+      ]
+    ],
+    "experiment": "交换两次 reply 的顺序，重复发送第二条响应。再模拟请求 1 超时，先从表中移除并异常完成它。",
+    "check": "最终输出按业务顺序组合。等待表归零，重复响应不会覆盖原值。示例省略网络，重点演示并发请求与响应配对。",
+    "code": "import java.util.*;\nimport java.util.concurrent.*;\n\nclass RpcReplies {\n    static final Map<Integer, CompletableFuture<String>> pending =\n        new ConcurrentHashMap<>();\n    static void reply(int id, String body) {\n        var future = pending.remove(id);\n        if (future != null) future.complete(body);\n    }\n\n    public static void main(String[] args) throws Exception {\n        var order = new CompletableFuture<String>();\n        var shipping = new CompletableFuture<String>();\n        pending.put(1, order);\n        pending.put(2, shipping);\n        reply(2, \"on the way\");\n        reply(1, \"A17\");\n        reply(2, \"duplicate\");\n        System.out.println(order.join() + \" \" + shipping.join());\n        System.out.println(\"pending=\" + pending.size());\n    }\n}",
+    "output": "A17 on the way\npending=0"
   },
   "java-37-recall": {
     "lesson": "InnoDB 的 redo 支持崩溃恢复，undo 支持回滚和历史版本读取。服务层 binlog 记录逻辑变更，可用于复制和配合备份恢复。STATEMENT 记录语句，ROW 记录行变化，MIXED 按规则选择。",
@@ -444,7 +1222,30 @@
         "比较 STATEMENT、ROW 和 MIXED。为什么同一条语句在两台机器重放可能产生不同结果？",
         "语句模式依赖执行环境和确定性，非确定表达式可能导致差异。行模式记录行变更，批量修改时日志可能更大。混合模式对部分不安全语句改用行事件。"
       ]
-    ]
+    ],
+    "filename": "LogRoles.java",
+    "scenario": "账户余额从 100 改为 80。主动撤销、机器掉电和从旧备份追到某一时刻，分别要解决什么问题？",
+    "flow": [
+      [
+        "恢复旧版本",
+        "事务修改记录时保留足以撤销变更的信息。回滚可据此还原旧值，快照读也可能借助版本链访问较早的记录。",
+        "undo → 100"
+      ],
+      [
+        "恢复数据页",
+        "内存页中的修改可能尚未写回数据文件。持久化的 redo 用于重放必要的页修改，恢复过程中还要处理未提交事务。",
+        "redo → 80"
+      ],
+      [
+        "重放逻辑变更",
+        "从一致备份开始，在正确位置重放 binlog 到目标时间点。语句格式记录执行的语句，行格式记录行变化，混合格式按规则选择。",
+        "备份 + binlog"
+      ]
+    ],
+    "experiment": "把修改设成两次，先减 20 再加 5。写出恢复到第一次提交后的重放范围，并描述未提交的第二次修改应怎样处理。",
+    "check": "示例用余额前后值类比三类恢复目标，不模拟真实日志文件、刷盘及两阶段提交。能说明为什么只有备份或只有增量日志都不一定够。",
+    "code": "import java.util.*;\n\nclass LogRoles {\n    public static void main(String[] args) throws Exception {\n        int backup = 100;\n        int before = backup;\n        int updated = before - 20;\n        System.out.println(\"rollback=\" + before);\n        System.out.println(\"recovered committed value=\" + updated);\n        int restored = backup;\n        for (int delta : List.of(-20)) restored += delta;\n        System.out.println(\"restore and replay=\" + restored);\n    }\n}",
+    "output": "rollback=100\nrecovered committed value=80\nrestore and replay=80"
   },
   "java-38-recall": {
     "lesson": "大规模有序集合常用字典快速查成员分值，跳表支持有序遍历。插入时从高层向下寻找前驱，随机层高并更新指针和跨度。复制时通过复制标识与偏移量判断能否增量同步。",
@@ -457,7 +1258,30 @@
         "新从库第一次连接主库与断线重连有何区别？快照生成期间的新写入怎么办？",
         "首次通常全量同步，加载快照后继续应用生成和传输期间积累的写命令。重连时若复制标识有效且积压缓冲区仍覆盖所需偏移，可部分重同步，否则重新全量。"
       ]
-    ]
+    ],
+    "filename": "ScoreIndex.java",
+    "scenario": "排行榜要既能按名字查分，也能按分数读排名。用户 A 从 10 分增加到 30 分，为什么不能只改一张表？",
+    "flow": [
+      [
+        "按成员定位",
+        "用字典保存成员到分数的映射。更新时先取得旧分数，才能找到有序结构中需要移除的旧位置。",
+        "A → 10"
+      ],
+      [
+        "重建有序位置",
+        "跳表从高层向下找前驱，在选定层级插入并更新跨度。同分时还需按成员排序。示例用 TreeSet 演示双索引，成员限定为 ASCII。",
+        "B 20 · A 30"
+      ],
+      [
+        "理解副本追赶",
+        "副本根据复制标识和偏移量请求缺失的数据。若所需区间仍可获得，可增量追赶；否则需全量同步并继续接收期间的新写入。",
+        "校验复制偏移"
+      ]
+    ],
+    "experiment": "让 A 和 B 同分，再故意去掉删除旧位置的代码。检查字典条目数和有序结构条目数是否仍相等。",
+    "check": "A 更新后只出现一次，B 排在 A 之前。示例模拟两种查询视角；不实现 Redis 的跳表节点或复制协议。",
+    "code": "import java.util.*;\n\nclass ScoreIndex {\n    record Row(String name, int score) {}\n    static final Map<String,Integer> scores = new HashMap<>();\n    static final Set<Row> rank = new TreeSet<>(\n        Comparator.comparingInt(Row::score).thenComparing(Row::name));\n    static void put(String name, int score) {\n        var old = scores.put(name, score);\n        if (old != null) rank.remove(new Row(name, old));\n        rank.add(new Row(name, score));\n    }\n\n    public static void main(String[] args) throws Exception {\n        put(\"A\", 10); put(\"B\", 20); put(\"A\", 30);\n        System.out.println(scores.get(\"A\"));\n        for (var row : rank) System.out.println(row.name() + \" \" + row.score());\n    }\n}",
+    "output": "30\nB 20\nA 30"
   },
   "java-39-recall": {
     "lesson": "分叉后 merge 可以用合并提交保留双方历史。rebase 把本地提交逐个重放到新基点，产生新的提交 ID。共享分支改写历史会影响已基于旧提交工作的人。",
@@ -470,6 +1294,29 @@
         "你和同事都基于同一个公开功能分支继续开发。更新主线时会怎么选择？",
         "通常合并主线以保留共享提交，解决冲突后运行测试。仅整理个人未共享的提交时，可用 rebase 获得线性历史。"
       ]
-    ]
+    ],
+    "filename": "CommitGraph.java",
+    "scenario": "你和同事从同一个提交 A 出发。主线前进到 B，功能分支增加 C 和 D。怎样把这两条开发历史放在一起？",
+    "flow": [
+      [
+        "找共同祖先",
+        "从两个分支尖端沿父提交向回追溯。示例中 B 和 D 的共同祖先为 A，两个分支都有自己的新提交。",
+        "共同祖先 A"
+      ],
+      [
+        "保留分叉",
+        "在功能分支合并主线，生成有两个父节点 D、B 的合并提交 M。已有提交不需要改变。",
+        "合并 M(D,B)"
+      ],
+      [
+        "重放修改",
+        "把 C 和 D 的变更依次放到 B 后面，新的父节点使重放后的提交拥有新身份。若同事还基于旧 D 开发，需要先协调历史改写。",
+        "重放 C′ D′"
+      ]
+    ],
+    "experiment": "把主线停在 A，判断此时是否可以直接快进。再画出两个人都基于 D 开发时，重放后各自指向哪条链。",
+    "check": "程序仅生成提交关系示意，不操作真实仓库。合并保留分叉，重放后的 C 和 D 使用新标签。",
+    "code": "import java.util.*;\n\nclass CommitGraph {\n    public static void main(String[] args) throws Exception {\n        var parents = new LinkedHashMap<String,List<String>>();\n        parents.put(\"B\", List.of(\"A\"));\n        parents.put(\"C\", List.of(\"A\"));\n        parents.put(\"D\", List.of(\"C\"));\n        parents.put(\"M\", List.of(\"D\",\"B\"));\n        System.out.println(\"merge \" + parents);\n        var replay = new ArrayList<>(List.of(\"A\",\"B\"));\n        for (String id : List.of(\"C\",\"D\")) replay.add(id + \"'\");\n        System.out.println(\"rebase \" + replay);\n    }\n}",
+    "output": "merge {B=[A], C=[A], D=[C], M=[D, B]}\nrebase [A, B, C', D']"
   }
 }

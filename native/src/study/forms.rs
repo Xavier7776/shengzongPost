@@ -28,7 +28,8 @@ pub fn record(i: usize, t: &Value, date: &str, early: bool) -> Markup {
     let project = guides::has(unit);
     let lesson = unit
         .strip_suffix("-read")
-        .map(|base| &quiz::LESSONS[format!("{base}-recall")]);
+        .filter(|base| quiz::LESSONS[format!("{base}-recall")].is_object());
+    let standalone = t["standalone"] == true;
     let question = t["question"].as_str();
     let id = if early {
         format!("early-{i}-{date}")
@@ -53,7 +54,7 @@ pub fn record(i: usize, t: &Value, date: &str, early: bool) -> Markup {
             @if early {
                 p data-early-info{"计入 "(date)" 的计划，不占用今天的学习时间。"}
             }
-            @if early || lesson.is_some() {
+            @if early && lesson.is_none() {
                 @if let Some(url)=t["href"].as_str().filter(|url|url.starts_with("https://")){
                     a href=(url) target="_blank" rel="noreferrer" {
                         (if track=="algorithm" {"打开题目"} else {"查看学习资料"})(icon("arrow-up-right","size-4"))
@@ -68,23 +69,24 @@ pub fn record(i: usize, t: &Value, date: &str, early: bool) -> Markup {
                     input type="hidden" name="track" value=(track);
                     input type="hidden" name="outcome" value="independent";
                     @if let Some(prompt) = question {
+                        @if standalone {input type="hidden" name="exam" value="1";}
                         input type="hidden" name="unit" value=(unit);
                         input type="hidden" name="variant" value=(t["variant"]);
                         div data-quiz { p tabindex="-1" data-question {(prompt)} }
                         label class=(LABEL) {"我的回答"
                             textarea class=(control()) name="note" required rows=(if unit=="java-28-recall"{14}else{6}) maxlength="3500" spellcheck="false" placeholder="写下思路或代码，提交后由 AI 批改" {}
                         }
-                    } @else if let Some(material) = lesson {
-                        div data-quiz {
-                            p tabindex="-1" data-question {(field(material,"lesson"))}
-                            @if let Some(code)=material["code"].as_str(){pre {(code)}}
+                    } @else if let Some(base) = lesson {
+                        (lessons::render(base))
+                        @if let Some(url) = t["href"].as_str().or(t["url"].as_str()).filter(|url|url.starts_with("https://")) {
+                            a href=(url) target="_blank" rel="noreferrer" {"延伸阅读" (icon("arrow-up-right","size-4"))}
                         }
                         label class=(LABEL) {"学习笔记（选填）" textarea class=(control()) name="note" rows="3" maxlength="4000" {}}
                         p class="text-sm text-slate-600" {"学完后，从下一个学习日起安排自测。"}
                     }
                     div class="flex flex-wrap items-end justify-between gap-3" {
                         label class=(LABEL) {"用时（分钟）" input class=(control()) name="minutes" type="number" required min="1" max="600" value=(t["minutes"]);}
-                        div class="flex flex-wrap gap-2" {(cancel()) button type="submit" class=(button(true)){
+                        div class="flex flex-wrap gap-2" {@if standalone { a href="/study" {"返回今日任务"} } @else {(cancel())} button type="submit" class=(button(true)){
                             (if question.is_some() {"提交回答并批改"} else if early {"提前学完"} else {"完成学习"})
                         }}
                     }
