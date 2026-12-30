@@ -1,3 +1,4 @@
+import course from '@/native/assets/curriculum.json'
 import { planner } from '@/shared/rust/planner'
 import { studyPilotTitles } from '@/features/study-records/study-pilot-titles'
 import type { SavedEntry } from '@/features/study-records/model'
@@ -5,7 +6,7 @@ import { algorithms, sourceLinks, stages } from './curriculum'
 import { addMonths, type DayOverride, type DeferredTask, type Focus, type StudyPlan } from './model'
 
 type Track = Exclude<Focus, 'balanced' | 'ai'>
-type Unit = { id: string; title: string; track: Track; phase: number; minutes: number; reviewable: boolean; url?: string }
+type Unit = { id: string; title: string; track: Track; phase: number; minutes: number; reviewable: boolean; url?: string; ai?: boolean }
 export type PlannedTask = { id: string; title: string; minutes: number; track: Focus; review: boolean; practice?: boolean; url?: string; deferred?: true }
 export type PlannedDay = {
   stage: (typeof stages)[number] | null
@@ -21,8 +22,7 @@ const foundations = [1, 206, 3, 102, 33, 198, 49, 128, 283, 11, 15, 438, 560, 23
 const projects = [[1], [6, 4], [7, 2, 5], [11, 3], [8, 9, 10], [12]]
 const secondTopics = new Set(['普通数组', '矩阵', '链表', '二叉树'])
 const thirdTopics = new Set(['图论', '回溯', '二分查找', '栈', '堆'])
-const aiTopics = new Set(['java-23', 'java-27', 'project-8', 'project-9'])
-const isAiUnit = (unit: Unit) => aiTopics.has(unit.id.match(/^java-\d+/)?.[0] ?? unit.id)
+const isAiUnit = (unit: Unit) => unit.ai ?? ['project-8', 'project-9'].includes(unit.id)
 const prerequisites: Partial<Record<string, string[]>> = {
   'hw-18': ['hw-9', 'hw-11'],
   'hw-19': ['hw-9', 'hw-11', 'hw-16', 'hw-17'],
@@ -35,20 +35,13 @@ const prerequisites: Partial<Record<string, string[]>> = {
 const lesson = (id: string, track: Track, phase: number, minutes: number, reviewable: boolean, url = sourceLinks[id]): Unit =>
   ({ id, title: studyPilotTitles[id] ?? id, track, phase, minutes, reviewable, url })
 
-const titleStages = [['read', '理解'], ['recall', '自测']] as const
 const findPhase = (number: number, boundaries: number[]) => boundaries.findIndex(max => number <= max) + 1
 const algorithmOrder = (id: number) => foundations.includes(id) ? foundations.indexOf(id) : foundations.length
 const catalog: Unit[] = [
   ...[...algorithms].sort(([a], [b]) => algorithmOrder(a) - algorithmOrder(b)).map(([number, slug, topic]) =>
     lesson('lc-' + number, 'algorithm', foundations.includes(number) ? 1 : secondTopics.has(topic) ? 2 : thirdTopics.has(topic) ? 3 : 4,
       30, true, 'https://leetcode.cn/problems/' + slug + '/')),
-  ...Array.from({ length: 27 }, (_, index) => {
-    const number = index + 1
-    const base = lesson('java-' + number, 'backend', findPhase(number, [6, 14, 19, 22, 24, 27]), 30, true)
-    return number > 24 ? [base] : titleStages.map(([suffix, label]) => ({
-      ...base, id: base.id + '-' + suffix, title: base.title + ' · ' + label, reviewable: suffix === 'recall',
-    }))
-  }).flat(),
+  ...course.catalog.filter(unit => unit.id.startsWith('java-')).map(unit => ({ ...unit, track: 'backend' as const })),
   ...projects.flatMap((group, i) => group.map(number => lesson('project-' + number, 'project', i + 1, 45, false))),
   ...Array.from({ length: 24 }, (_, index) => {
     const number = index + 1

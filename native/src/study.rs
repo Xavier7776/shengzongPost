@@ -8,6 +8,8 @@ use chrono::{Datelike, Duration as Span, NaiveDate, Utc};
 use maud::{Markup, html};
 use std::sync::LazyLock;
 mod forms;
+mod quiz;
+pub(crate) use quiz::grade;
 
 pub(crate) static COURSE: LazyLock<Value> =
     LazyLock::new(|| serde_json::from_str(include_str!("../assets/curriculum.json")).unwrap());
@@ -92,6 +94,9 @@ fn project(
         )
     {
         task["subject"] = label(&TRACKS, field(task, "track")).into();
+        if field(task, "id").ends_with("-recall") {
+            continue;
+        }
         if let Some(unit) = rows(&COURSE["catalog"])
             .iter()
             .find(|u| u["id"] == task["id"])
@@ -99,10 +104,17 @@ fn project(
             task["href"] = unit["url"].clone()
         }
     }
+    for task in day["tasks"].as_array_mut().ok_or_else(missing)? {
+        quiz::assign(task, records, &date);
+    }
     for item in day["completed"].as_array_mut().ok_or_else(missing)? {
         let r = &records[item.as_u64().ok_or_else(missing)? as usize];
-        *item =
-            json!({"title":r["title"],"id":r["id"],"result":label(&OUTCOMES,field(r,"outcome"))})
+        let result = if field(r, "note").starts_with("AI 批改 · ") {
+            quiz::mastery(field(r, "outcome"))
+        } else {
+            label(&OUTCOMES, field(r, "outcome"))
+        };
+        *item = json!({"title":r["title"],"id":r["id"],"result":result})
     }
     let extra = json!({"date":date,"today":date,"started":stage>0,"stage":stage.checked_sub(1).map(|i|&COURSE["stages"][i as usize]),
         "label":format!("{short} · {weekday}"),"upcoming":upcoming,"busy":false,"canRecord":true,"editing":false,
@@ -112,6 +124,14 @@ fn project(
         .extend(extra.as_object().unwrap().clone());
     Ok(day)
 }
+pub(crate) async fn submit_answer(db: &PgPool, owner: i32, body: &Value) -> Result<Value> {
+    let (mut saved, records) =
+        tokio::try_join!(workspace::load(db, owner), workspace::records(db, owner))?;
+    let today = (Utc::now() + Span::hours(8)).date_naive();
+    let day = project(today, &mut saved, &records, None)?;
+    quiz::answer(&day, body)
+}
+
 fn day_icon(day: &Value, key: &str) -> Markup {
     let (name, class) = match key {
         "calendar" | "upcoming" => ("calendar-days", ""),
@@ -147,6 +167,7 @@ fn tasks(owner: i32, day: &Value, saved: &Value, records: &Value) -> Result<Mark
     let state = json!({"owner":owner,"date":date,"saved":saved,"tasks":day["tasks"],"upcoming":day["upcoming"],"paused":day["paused"],"completed":day["completed"]});
     Ok(html! {
         p id="study-status" role="status" class="sr-only"{}
+        (quiz::feedback(day,records))
         (content)
         div id="study-support" hidden data-state=(state.to_string()){
             (forms::edit(&saved["snapshot"]["days"][date]))
@@ -155,7 +176,9 @@ fn tasks(owner: i32, day: &Value, saved: &Value, records: &Value) -> Result<Mark
             }
             @for preview in rows(&day["upcoming"]){
                 @for (i,t) in rows(&preview["tasks"]).iter().enumerate(){
-                    (forms::record(i,t,field(preview,"date"),true))
+                    @if !field(t,"id").ends_with("-recall") {
+                        (forms::record(i,t,field(preview,"date"),true))
+                    }
                 }
             }
             (forms::history(records,date))
@@ -305,6 +328,106 @@ mod tests {
     }
 
     #[test]
+    fn agent_loop_lesson_then_blind_test_then_review() {
+        let mut plan = json!({"snapshot":{"startDate":"2026-12-29","weekdayMinutes":10,
+        "weekendMinutes":10,"sundayRest":false,"days":{
+            "2026-12-29":{"focus":"ai","mode":"normal","minutes":30}
+        }}});
+        let first = project_on("2026-12-29", &mut plan, &json!([]));
+        let lesson = &first["tasks"][0];
+        assert_eq!(lesson["id"], "java-28-read");
+        let html = forms::record(0, lesson, "2026-12-29", false).into_string();
+        assert!(html.contains("class AgentLoop") && html.contains("完成学习"));
+        assert!(!html.contains("提交回答"));
+        let mut records = json!([{"id":"web:read","recordedAt":1,"date":"2026-12-29","title":lesson["title"],"track":"ai","outcome":"independent","minutes":30}]);
+        let same = project_on("2026-12-29", &mut plan, &records);
+        assert!(rows(&same["tasks"]).is_empty());
+        assert_eq!(same["upcoming"][0]["tasks"][0]["id"], "java-28-recall");
+        let forecast = tasks(1, &same, &plan, &records)
+            .unwrap_or_else(|e| panic!("{}", e.1))
+            .into_string();
+        assert!(
+            !forecast.contains("early/0/2026-12-30") && !forecast.contains("early-0-2026-12-30")
+        );
+        let today = project_on("2026-12-30", &mut plan, &records);
+        let test = &today["tasks"][0];
+        assert_eq!(test["id"], "java-28-recall");
+        assert!(test["href"].is_null());
+        let html = tasks(1, &today, &plan, &records)
+            .unwrap_or_else(|e| panic!("{}", e.1))
+            .into_string();
+        assert!(
+            html.contains("提交回答")
+                && html.contains("用 Java 手写")
+                && !html.contains("class AgentLoop")
+        );
+        let mut body = json!({"unit":test["id"],"variant":0,"entry":{"id":"web:reply","date":"2026-12-30","minutes":8,"note":"   "}});
+        assert!(quiz::answer(&today, &body).is_err());
+        body["entry"]["note"] = "for (int i=0; i<5; i++) { /* <script> */ }".into();
+        assert!(quiz::answer(&same, &body).is_err());
+        body["variant"] = 1.into();
+        assert!(quiz::answer(&today, &body).is_err());
+        body["variant"] = 0.into();
+        let payload = quiz::answer(&today, &body).unwrap_or_else(|e| panic!("{}", e.1));
+        let write = run(
+            "api.begin",
+            &json!({"op":"study.records.write","actor":1,"body":payload}),
+        )
+        .unwrap_or_else(|e| panic!("{}", e.1));
+        assert_eq!(write["calls"][0][0], "insertStudyRecords");
+        let row = &write["calls"][0][1][1][0];
+        assert_eq!(row["review"], true);
+        assert_eq!(row["outcome"], "again");
+        let note = field(row, "note");
+        assert!(
+            note.contains(field(test, "question")) && note.contains(field(&body["entry"], "note"))
+        );
+        records.as_array_mut().unwrap().push(row.clone());
+        let mut after = project_on("2026-12-30", &mut plan, &records);
+        after["justSaved"] = row["id"].clone();
+        let feedback = quiz::feedback(&after, &records).into_string();
+        assert!(
+            feedback.contains("answer-feedback")
+                && feedback.contains("class AgentLoop")
+                && !feedback.contains("<script>")
+        );
+        assert!(quiz::answer(&after, &body).is_err());
+        let next = project_on("2026-12-31", &mut plan, &records);
+        assert_eq!(next["tasks"][0]["variant"], 1);
+        assert_ne!(next["tasks"][0]["question"], test["question"]);
+    }
+
+    #[test]
+    fn quiz_spacing_tracks_mastery_and_resets_on_a_miss() {
+        let mut plan = json!({"snapshot":{"startDate":"2026-12-01","weekdayMinutes":15,"weekendMinutes":15,"sundayRest":false,"days":{}}});
+        let mut records = json!([]);
+        let mut date = NaiveDate::from_ymd_opt(2026, 12, 1).unwrap();
+        for (outcome, gap) in [
+            ("independent", 3),
+            ("independent", 7),
+            ("independent", 21),
+            ("independent", 30),
+            ("hinted", 2),
+            ("independent", 3),
+            ("again", 1),
+        ] {
+            records.as_array_mut().unwrap().push(json!({"id":"web:quiz","title":"集合选型：List、Set、Map · 自测","track":"backend","date":date.to_string(),"recordedAt":1,"outcome":outcome,"minutes":15}));
+            let next = date + Span::days(gap);
+            let day = project_on(&date.to_string(), &mut plan, &records);
+            assert_eq!(day["quizDue"]["java-1-recall"], next.to_string());
+            let before = project_on(&(next - Span::days(1)).to_string(), &mut plan, &records);
+            assert!(
+                rows(&before["tasks"])
+                    .iter()
+                    .all(|t| t["id"] != "java-1-recall")
+            );
+            let due = project_on(&next.to_string(), &mut plan, &records);
+            assert_eq!(due["tasks"][0]["id"], "java-1-recall");
+            date = next;
+        }
+    }
+
+    #[test]
     fn article_quizzes_follow_real_reads_and_preserve_legacy_progress() {
         let mut plan = json!({"snapshot":{"startDate":"2026-12-01","weekdayMinutes":90,"weekendMinutes":90,"sundayRest":false,"days":{},
             "pauses":{"2026-12-28":[{"id":"java-1-lab","title":"旧验证","minutes":15}]}}});
@@ -321,15 +444,21 @@ mod tests {
             .iter()
             .filter(|t| field(t, "id").ends_with("-recall"))
             .collect();
-        assert_eq!(quizzes.len(), 24);
+        assert_eq!(quizzes.len(), 36);
         for t in quizzes {
-            let pair = &forms::QUIZZES[field(t, "id")];
-            assert_eq!(rows(pair).len(), 2);
-            assert!(
-                rows(pair)
-                    .iter()
-                    .all(|s| s.as_str().is_some_and(|v| !v.is_empty()))
-            );
+            let chapter = &quiz::LESSONS[field(t, "id")];
+            assert!(!field(chapter, "lesson").is_empty());
+            let bank = rows(&chapter["questions"]);
+            assert!(bank.len() >= 2);
+            for pair in bank {
+                assert_eq!(rows(pair).len(), 2);
+                assert!(
+                    rows(pair)
+                        .iter()
+                        .all(|s| s.as_str().is_some_and(|v| !v.is_empty()))
+                );
+                assert!(pair[0].as_str().unwrap().encode_utf16().count() <= 450);
+            }
         }
         let mut records = json!([{"id":"web:read","recordedAt":1,"date":"2026-12-29","title":"集合选型：List、Set、Map · 理解","track":"backend","outcome":"again","minutes":30}]);
         let has_quiz = |d: &Value| rows(&d["tasks"]).iter().any(|t| t["id"] == "java-1-recall");

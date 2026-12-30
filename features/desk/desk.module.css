@@ -166,8 +166,17 @@ body:has(.dialog[open]) {overflow:hidden}
 .tasks [data-upcoming] form a {display:inline-flex;align-items:center;gap:4px;color:#076eb6;font-weight:600;margin-bottom:12px}
 .tasks [data-early-done] p {display:flex;align-items:start;gap:5px;margin-top:9px;font-size:13px;color:#06785f;overflow-wrap:anywhere}
 .tasks [data-quiz] {padding:14px 16px;margin-bottom:16px;border-radius:10px;background:#eef7ff;font-size:15px;line-height:1.7;color:#123b60}
-.tasks [data-quiz] summary {margin-top:8px;color:#076eb6;cursor:pointer;font-size:14px;font-weight:600}
-.tasks [data-quiz] details p {margin-top:8px;color:#365471;font-size:14px}
+.tasks [data-quiz] p,.tasks [data-feedback] p {white-space:pre-wrap;overflow-wrap:anywhere}
+.tasks [data-quiz] pre,.tasks [data-feedback] pre {margin-block:10px;padding:14px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f8fc;color:#183750;font:14px/1.7 ui-monospace,monospace}
+.tasks [data-quiz] pre {background:white}
+.tasks [data-quiz]+label textarea {font-family:ui-monospace,monospace;line-height:1.65;tab-size:4}
+.tasks [data-feedback] {grid-column:1/-1;min-width:0;padding:16px 20px;border:1px solid var(--line);border-radius:16px;background:white;color:#253f59;font-size:15px}
+.tasks [data-feedback] [data-assessment] {border-left:3px solid #1478bd;padding:12px 16px;border-radius:6px;background:#eef7ff;line-height:1.8}
+.tasks [data-feedback] summary {cursor:pointer;font-weight:650;color:#075d9f;scroll-margin-top:100px}
+.tasks [data-feedback] p {margin-block:12px;line-height:1.7}
+.tasks [data-feedback] form {display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:16px 0 8px}
+.tasks [data-feedback] small {color:#536a80}
+.tasks [data-record] a {display:inline-flex;align-items:center;gap:4px;color:#076eb6;margin-bottom:12px}
 .tasks [data-confetti] {position:fixed;inset:0;z-index:90;pointer-events:none;overflow:hidden;contain:strict}
 .tasks [data-confetti] i {
   position:absolute;top:77%;width:8px;height:14px;border-radius:2px;

@@ -30,6 +30,7 @@ impl Model {
         }
         let action = match target {
             "plan" => "study-plan",
+            "assessment" => "study-quiz",
             "question" => "question-format",
             "insights" => "note-insights",
             "learning" => "note-learning",
@@ -48,7 +49,7 @@ impl Model {
         .await?;
         Ok(Self {
             key,
-            staff: matches!(target, "plan" | "question"),
+            staff: matches!(target, "plan" | "question" | "assessment"),
         })
     }
     pub(super) async fn ask(&self, task: &str, input: Value) -> Result<Value> {
@@ -71,7 +72,7 @@ impl Model {
                 50,
             )
         };
-        let body = json!({"model":model,"stream":false,"max_tokens":if system==prompt("plan"){2300}else{6000},"temperature":if self.staff{0.2}else{0.15},"messages":[{"role":"system","content":system},{"role":"user","content":input}]});
+        let body = json!({"model":model,"stream":false,"max_tokens":if system==prompt("assessment"){1800}else if system==prompt("plan"){2300}else{6000},"temperature":if self.staff{0.2}else{0.15},"messages":[{"role":"system","content":system},{"role":"user","content":input}]});
         let mut res = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .timeout(Duration::from_secs(timeout))
@@ -130,6 +131,18 @@ fn fixture(_: &str, _: &Value) -> Result<Value> {
 #[cfg(test)]
 fn fixture(system: &str, input: &Value) -> Result<Value> {
     let data: Value = serde_json::from_str(input.as_str().unwrap_or("null")).unwrap();
+    if system == prompt("assessment") {
+        assert_eq!(data.as_object().unwrap().len(), 3);
+        assert!(field(&data, "reference").contains("class AgentLoop"));
+        assert!(field(&data, "question").contains("Java"));
+        return match field(&data, "answer") {
+            "暂时失败" => Err(bad_ai()),
+            "格式错误" => Ok(json!({"score":105})),
+            _ => Ok(
+                json!({"score":65,"feedback":"写出了循环和停止条件，缺少工具调用结果回填。","practice":"按调用 ID 逐一记录工具结果，再请求模型。"}),
+            ),
+        };
+    }
     if system == prompt("question") {
         return Ok(data);
     }

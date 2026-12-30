@@ -61,6 +61,7 @@ struct Preview {
 }
 #[derive(Deserialize)]
 struct PreviewTask {
+    id: Option<String>,
     title: String,
     track: String,
     minutes: i32,
@@ -155,6 +156,15 @@ impl Day {
         )
     }
     fn task(&self, i: usize, t: &Task) -> Node {
+        let quiz = t.id.ends_with("-recall");
+        let lesson = t.id.starts_with("java-") && t.id.ends_with("-read");
+        let action = if quiz {
+            "开始自测"
+        } else if lesson {
+            "开始学习"
+        } else {
+            "记录"
+        };
         let deferred = t.deferred == Some(true);
         let practice = t.practice == Some(true);
         let label = if t.id == "custom" || t.id.starts_with("custom:") {
@@ -164,7 +174,11 @@ impl Day {
                 "自定义任务".into()
             }
         } else {
-            let kind = if deferred && practice {
+            let kind = if quiz {
+                "测试巩固"
+            } else if lesson {
+                "首次学习"
+            } else if deferred && practice {
                 "顺延练习"
             } else if deferred {
                 "顺延"
@@ -196,13 +210,12 @@ impl Day {
             )
         };
         let active = self.active.as_ref() == Some(&t.id);
-        let quiz = t.id.ends_with("-recall");
         let mut buttons = vec![element(
             "span",
             json!({"className":"whitespace-nowrap text-xs font-medium tabular-nums text-slate-600 sm:text-sm"}),
             vec![text(&format!("{} 分钟", t.minutes))],
         )];
-        if !quiz {
+        if !quiz && !lesson {
             buttons.push(element(
                 "button",
                 json!({"className":"px-2 py-1.5 text-sm font-medium text-sky-700 hover:underline","action":format!("practice/{i}")}),
@@ -210,10 +223,10 @@ impl Day {
             ));
         }
         if self.date <= self.today {
-            buttons.push(element("button",json!({"type":"button","aria-label":format!("{} {}",if quiz {"开始自测"}else{"记录"},t.title),"aria-expanded":active,
+            buttons.push(element("button",json!({"type":"button","aria-label":format!("{} {}",action,t.title),"aria-expanded":active,
                 "action":format!("record/{i}"),"disabled":self.busy||!self.can_record,
                 "className":"inline-flex min-h-9 items-center justify-center gap-1 rounded-lg border border-sky-200 px-3 text-sm font-medium text-sky-700 enabled:hover:bg-sky-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-50"
-            }),vec![slot("edit"),text(if quiz {"开始自测"}else{"记录"})]));
+            }),vec![slot("edit"),text(action)]));
         }
         let mut row = vec![
             block(
@@ -452,7 +465,7 @@ impl Day {
             items.push(element(
                 "p",
                 json!({"data-early-hint":true}),
-                vec![text("点击任务可提前完成")],
+                vec![text("点击任务可提前完成，自测在当天开放")],
             ));
         }
         for (i, d) in self.upcoming.iter().enumerate() {
@@ -517,7 +530,7 @@ impl Day {
                                     vec![text(&format!("{} 分", task.minutes))],
                                 ),
                             ];
-                            if early {
+                            if early && !task.id.as_deref().is_some_and(|id| id.ends_with("-recall")) {
                                 let active = d.active == Some(index);
                                 children = vec![element(
                                     "button",

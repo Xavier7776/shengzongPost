@@ -8,6 +8,18 @@ mod insights;
 mod provider;
 mod review;
 
+pub(crate) async fn assess_quiz(
+    c: &Config,
+    user: i32,
+    peer: SocketAddr,
+    input: Value,
+) -> Result<Value> {
+    provider::Model::new(c, user, peer, "assessment")
+        .await?
+        .ask("assessment", input)
+        .await
+}
+
 fn short(s: &str, n: usize) -> String {
     s.chars().take(n).collect()
 }

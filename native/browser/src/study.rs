@@ -140,7 +140,26 @@ fn submit(e: Event) -> Option<()> {
     let number = |k: &str| val(k).parse::<u32>().ok();
     let mut s = state()?;
     let date = s["date"].as_str()?.to_owned();
-    if f.has_attribute("data-record") {
+    if let Some(id) = f.get_attribute("data-regrade") {
+        save(
+            &s,
+            "study-records",
+            &json!({"type":"regrade","id":id}),
+            Some(id),
+            "批改已完成，复习计划已更新。",
+        );
+    } else if let Some(raw) = f.get_attribute("data-grade") {
+        let mut entry: Value = serde_json::from_str(&raw).ok()?;
+        entry["outcome"] = val("outcome").into();
+        save(
+            &s,
+            "study-records",
+            &json!({"type":"update", "id":entry["id"],
+            "revision":entry["revision"], "entry":entry}),
+            None,
+            "自评已保存，复习计划已更新。",
+        );
+    } else if f.has_attribute("data-record") {
         let early = f.has_attribute("data-early");
         if early && today() != date {
             notice("日期已变化，请刷新后再记录。", true);
@@ -155,6 +174,22 @@ fn submit(e: Event) -> Option<()> {
             let _ = parent.set_attribute("data-id", &uid);
             uid
         });
+        if data.has("unit") {
+            if val("note").is_empty() {
+                notice("请先填写回答。", true);
+                return None;
+            }
+            save(
+                &s,
+                "study-records",
+                &json!({"type":"answer","unit":val("unit"),
+                    "variant":number("variant"),"entry":{"id":id,"date":val("date"),
+                        "minutes":number("minutes"),"note":data.get("note").as_string()}}),
+                Some(id),
+                "回答已保存，AI 已批改并更新复习计划。",
+            );
+            return Some(());
+        }
         let entry = json!({"id":id,"recordedAt":js_sys::Date::now() as u64,"date":val("date"),"track":val("track"),
             "title":val("title"),"minutes":number("minutes"),"note":val("note"),"outcome":val("outcome"),"review":data.has("review")});
         let final_id = (!early
@@ -187,15 +222,21 @@ fn save(s: &Value, route: &str, data: &Value, confirmed: Option<String>, message
     if SAVING.replace(true) {
         return;
     }
-    let focus = data["entry"]["date"]
-        .as_str()
-        .filter(|date| {
-            s["upcoming"]
-                .as_array()
-                .is_some_and(|days| days.iter().any(|d| d["date"].as_str() == Some(*date)))
-        })
-        .map(|date| format!("forecast-{date}"))
-        .unwrap_or_else(|| "day-plan-heading".into());
+    let grading = data["type"] == "answer" || data["type"] == "regrade";
+    let focus = if grading {
+        notice("正在批改，请稍候…", false);
+        "answer-feedback".to_string()
+    } else {
+        data["entry"]["date"]
+            .as_str()
+            .filter(|date| {
+                s["upcoming"]
+                    .as_array()
+                    .is_some_and(|days| days.iter().any(|d| d["date"].as_str() == Some(*date)))
+            })
+            .map(|date| format!("forecast-{date}"))
+            .unwrap_or_else(|| "day-plan-heading".into())
+    };
     let owner = s["owner"].to_string();
     let msg = message.to_owned();
     let payload = data.to_string();
@@ -241,11 +282,24 @@ fn save(s: &Value, route: &str, data: &Value, confirmed: Option<String>, message
                 }
                 return Ok(());
             }
+            let failed_grade = if grading {
+                let result = JsFuture::from(response.json()?).await?;
+                js_sys::Reflect::get(&result, &"graded".into())?.as_bool() != Some(true)
+            } else {
+                false
+            };
             if refresh(&owner, confirmed, None).await.is_err() {
                 let _ = win().location().reload();
                 return Ok(());
             }
-            notice(&msg, false);
+            notice(
+                if failed_grade {
+                    "回答已保存，AI 暂未评分，可重新批改或自评。"
+                } else {
+                    &msg
+                },
+                false,
+            );
             if let Some(heading) = doc().get_element_by_id(&focus) {
                 let _ = heading.unchecked_into::<web_sys::HtmlElement>().focus();
             }

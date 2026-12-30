@@ -130,6 +130,7 @@ pub fn schedule(input: &Value) -> Reply {
 
     for date in start.iter_days().take_while(|&d| d <= last) {
         let mut completed = Vec::new();
+        let mut quiz_due = Map::new();
         let mut spent = 0;
         let mut java = 0;
         let mut used = Set::new();
@@ -203,11 +204,21 @@ pub fn schedule(input: &Value) -> Reply {
                     "hinted" => 1,
                     _ => 0,
                 };
-                let (stage, gap) = if rank == 2 {
+                let current_quiz = u.article().is_some() && r.title == u.title;
+                let (stage, gap) = if current_quiz {
+                    match rank {
+                        2 => ((previous + 1).min(3), [3, 7, 21, 30][previous]),
+                        1 => (0, 2),
+                        _ => (0, 1),
+                    }
+                } else if rank == 2 {
                     ((previous + 1).min(3), [1, 3, 7, 21][previous])
                 } else {
                     (0, 1)
                 };
+                if current_quiz && r.date == date {
+                    quiz_due.insert(u.id.as_str(), date + Days::new(gap));
+                }
                 progress.insert(
                     id,
                     Progress {
@@ -268,7 +279,7 @@ pub fn schedule(input: &Value) -> Reply {
         if date >= first {
             days.push(
                 json!([date,{"stage":phase,"sundayRest":sunday,"budget":budget,"paused":paused,
-                "spent":spent,"dueCount":due,"tasks":tasks,"completed":completed}]),
+                "spent":spent,"dueCount":due,"tasks":tasks,"completed":completed,"quizDue":quiz_due}]),
             );
         }
     }
@@ -289,6 +300,11 @@ struct Day<'a> {
 }
 
 impl Unit {
+    fn read(&self) -> Option<&str> {
+        self.id
+            .strip_suffix("-read")
+            .filter(|s| s.starts_with("java-"))
+    }
     fn article(&self) -> Option<&str> {
         self.id
             .strip_suffix("-recall")
@@ -317,6 +333,11 @@ impl<'a> Day<'a> {
                 .progress
                 .get(format!("{base}-read").as_str())
                 .is_none_or(|p| p.rank == 0 || p.last >= self.date);
+        }
+        if let Some(base) = u.read() {
+            return self
+                .progress
+                .contains_key(format!("{base}-recall").as_str());
         }
         u.requires.iter().any(|id| self.missing(id))
     }
@@ -421,6 +442,7 @@ impl<'a> Day<'a> {
                     || self.used.contains(&u.id)
                     || self.held(&u.id)
                     || self.blocked(u)
+                    || u.article().is_some()
                     || u.id.ends_with("-read"))
             })
             .filter(|u| {
@@ -448,16 +470,29 @@ impl<'a> Day<'a> {
             .iter()
             .filter(|u| u.reviewable && !self.unavailable(&u.id))
             .filter_map(|u| {
-                self.progress
-                    .get(u.id.as_str())
-                    .filter(|p| p.due <= self.date)
-                    .map(|p| (u, p))
+                if let Some(p) = self.progress.get(u.id.as_str()) {
+                    return (p.due <= self.date).then_some((u, p.due, p.stage));
+                }
+                // The first test is due the day after a completed lesson, even
+                // when a short day or another focus would crowd out new units.
+                let base = u.article()?;
+                let read = self.progress.get(format!("{base}-read").as_str())?;
+                (read.rank > 0 && read.last < self.date && !self.held(&u.id)).then_some((
+                    u,
+                    read.last + Days::new(1),
+                    0,
+                ))
             })
             .collect();
-        due.sort_by_key(|(_, p)| (p.due, p.stage));
+        due.sort_by_key(|&(_, date, stage)| (date, stage));
         self.due = due.len();
-        for (u, _) in due {
-            if !self.add(u, 15, true, false) {
+        for (u, _, _) in due {
+            let minutes = if u.article().is_some() && self.remaining >= 10 {
+                self.remaining.min(15)
+            } else {
+                15
+            };
+            if !self.add(u, minutes, true, false) {
                 return;
             }
         }

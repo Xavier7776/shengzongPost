@@ -53,7 +53,7 @@ export default function PlanDay({ schedule, justSaved, practice, date, today, da
       started: Boolean(next.stage), paused: next.paused, rest: next.sundayRest || next.budget === 0,
       active: key === earlyTask?.planDate ? next.tasks.findIndex(t => t.id === earlyTask.id) : undefined,
       done: next.completed.map(entry => entry.title),
-      tasks: next.tasks.map(({ title, track, minutes, review, deferred }) => ({ title, track, minutes, review, deferred })),
+      tasks: next.tasks.map(({ id, title, track, minutes, review, deferred }) => ({ id, title, track, minutes, review, deferred })),
     })).slice(1),
     date, today, label: shortDate(date) + ' · ' + weekdayLabel(date), started: Boolean(day.stage),
     budget: day.budget, paused: day.paused, sundayRest: day.sundayRest, spent: day.spent, dueCount: day.dueCount,

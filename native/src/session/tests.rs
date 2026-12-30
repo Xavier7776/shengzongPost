@@ -91,6 +91,87 @@ impl Client {
 }
 #[tokio::test]
 #[ignore = "isolated PostgreSQL fixture only"]
+async fn study_quiz_round_trip() {
+    // A single session keeps every table local to this test, even with a populated fixture.
+    let db = PgPoolOptions::new()
+        .max_connections(1)
+        .connect(&env::var("MINDSTACK_TEST_DATABASE_URL").unwrap())
+        .await
+        .unwrap();
+    sqlx::raw_sql("CREATE TEMP TABLE users(id int PRIMARY KEY, email text, name text, password text, role text, avatar text);
+        INSERT INTO users VALUES(1,'test@example.invalid','quiz','test','admin',null);
+        CREATE TEMP TABLE auth_rate_limits(scope text, subject_hash text, window_started_at timestamptz, hit_count int, PRIMARY KEY(scope,subject_hash));
+        SET search_path TO pg_temp;").execute(&db).await.unwrap();
+    for schema in [
+        include_str!("../../../supabase/migrations/058_study_records.sql"),
+        include_str!("../../../supabase/migrations/059_study_device_sync.sql"),
+        include_str!("../../../supabase/migrations/060_study_plan.sql"),
+    ] {
+        sqlx::raw_sql(schema).execute(&db).await.unwrap();
+    }
+    let c = Arc::new(config(db.clone()));
+    let site = app(db.clone(), Path::new(env!("CARGO_MANIFEST_DIR")))
+        .layer(Extension(Auth(Some(c.clone()))))
+        .layer(Extension(ConnectInfo(
+            "127.0.0.1:5200".parse::<SocketAddr>().unwrap(),
+        )));
+    let a=Client{site,token:format!("{}={}", c.name(),c.encode(&json!({"dbId":"1","role":"admin","email":"test@example.invalid","exp":Utc::now().timestamp()+120})).ok().unwrap())};
+    let today = (Utc::now() + chrono::Duration::hours(8)).date_naive();
+    let yesterday = today.pred_opt().unwrap().to_string();
+    let unit = "java-28-recall";
+    a.post(RECORDS,json!({"type":"create","entry":{"id":"web:lesson","title":"手写 Agent Loop：模型与工具调用 · 理解","track":"ai","minutes":30,"review":false,"outcome":"independent","date":yesterday,"note":"","recordedAt":1}}),200).await;
+    let before = a.request("GET", "/study", Value::Null, 200).await;
+    assert!(before.contains("提交回答") && !before.contains("class AgentLoop"));
+    let payload = json!({"type":"answer","unit":unit,"variant":0,"entry":{"date":today.to_string(),"minutes":15,"id":"web:answer","note":"while (step < max) { model(); }"}});
+    let mut blank = payload.clone();
+    blank["entry"]["note"] = "  ".into();
+    a.post(RECORDS, blank, 400).await;
+    assert_eq!(a.post(RECORDS, payload.clone(), 200).await["graded"], true);
+    a.post(RECORDS, payload, 409).await;
+    let after = a.request("GET", "/study", Value::Null, 200).await;
+    assert!(after.contains("class AgentLoop") && after.contains("AI 批改 · 65 分 · 部分掌握"));
+    assert!(after.contains(&(today + chrono::Duration::days(2)).to_string()));
+    assert!(!after.contains("data-grade="));
+    assert_eq!(
+        a.post(RECORDS, json!({"type":"regrade","id":"web:answer"}), 200)
+            .await["graded"],
+        false
+    );
+    let mut entry = workspace::records(&db, 1).await.ok().unwrap()[0].clone();
+    assert_eq!(entry["id"], "web:answer");
+    assert_eq!(entry["outcome"], "hinted");
+    assert_eq!(entry["revision"], 2);
+    assert!(
+        field(&entry, "note").contains("while (step < max)")
+            && field(&entry, "note").contains("用 Java 手写")
+    );
+    entry["outcome"] = "independent".into();
+    let patch =
+        json!({"type":"update","id":entry["id"],"revision":entry["revision"],"entry":entry});
+    a.post(RECORDS, patch.clone(), 200).await;
+    a.post(RECORDS, patch, 409).await;
+    let log = workspace::records(&db, 1).await.ok().unwrap();
+    assert_eq!(rows(&log).len(), 2);
+    assert_eq!(log[0]["outcome"], "independent");
+    assert_eq!(log[0]["note"], entry["note"]);
+    for (i, answer) in ["暂时失败", "格式错误"].iter().enumerate() {
+        sqlx::query("DELETE FROM study_records WHERE user_id=1 AND review")
+            .execute(&db)
+            .await
+            .unwrap();
+        let id = format!("web:retry{i}");
+        let payload = json!({"type":"answer","unit":unit,"variant":0,"entry":{"date":today.to_string(),"minutes":15,"id":id,"note":answer}});
+        assert_eq!(a.post(RECORDS, payload, 200).await["graded"], false);
+        let html = a.request("GET", "/study", Value::Null, 200).await;
+        assert!(html.contains("重新批改") && html.contains("保存自评"));
+        let saved = workspace::records(&db, 1).await.ok().unwrap();
+        assert!(field(&saved[0], "note").ends_with(answer));
+        assert_eq!(saved[0]["outcome"], "again");
+    }
+}
+
+#[tokio::test]
+#[ignore = "isolated PostgreSQL fixture only"]
 async fn accounts_records_workbook_and_devices() {
     let _guard = crate::tests::DATABASE.lock().await;
     let db = PgPool::connect(&env::var("MINDSTACK_TEST_DATABASE_URL").unwrap())

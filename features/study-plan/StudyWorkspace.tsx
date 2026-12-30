@@ -7,7 +7,7 @@ import RecordEditor, { type TaskRecordDraft } from '@/features/study-records/Rec
 import { readHome, SessionChanged } from '../desk/read'
 import { remember } from '../desk/cache'
 import { writeStudyRecord } from '@/features/study-records/client'
-import { limits, type Entry, type SavedEntry } from '@/features/study-records/model'
+import { limits, outcomes, type Outcome, type Entry, type SavedEntry } from '@/features/study-records/model'
 import { chinaDate } from '@/lib/learn/document'
 import { addDays, defaultDay, defaultPlan, type SavedPlan, type StudyPlan } from './model'
 import { deferDay, planSchedule, type PlannedTask } from './planner'
@@ -15,6 +15,7 @@ import { DayEditor } from './PlanForms'
 import PlanDay from './PlanDay'
 import quizzes from '@/native/assets/article-quizzes.json'
 
+const chapters: Record<string, { lesson: string; questions: string[][]; code?: string }> = quizzes
 const api = '/api/admin/study-plan'
 const noRecords: readonly SavedEntry[] = []
 const subtleAction = 'inline-flex min-h-10 items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-slate-700 enabled:hover:bg-slate-100 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600'
@@ -40,6 +41,7 @@ export default function StudyWorkspace({ owner, bank, start, initialPlan, initia
     key: string
     entry: TaskRecordDraft
   } | null>(null)
+  const [feedback, setFeedback] = useState<{record: SavedEntry; solution: string}>()
   const [busy, setBusy] = useState(false)
   const [unavailable, setUnavailable] = useState(loadFailed)
   const [notice, setNotice] = useState('')
@@ -198,11 +200,30 @@ export default function StudyWorkspace({ owner, bank, start, initialPlan, initia
     setRecordDraft({ id: task.id, planDate, key, entry })
   }
 
+  const chapter = recordDraft && chapters[recordDraft.id.replace(/-read$/, '-recall')]
+  const lesson = recordDraft?.id.endsWith('-read') && chapter ? chapter : undefined
+  const attempts = recordDraft && chapter && !lesson ? (recordList ?? []).filter(r => r.date < today &&
+    (r.title === recordDraft.entry.title || r.title === recordDraft.entry.title.replace(' · 自测', ' · 复述'))).length : 0
+  const quiz = chapter && !lesson ? chapter.questions[attempts % chapter.questions.length] : undefined
+
+  async function grade(outcome: Outcome) {
+    if (!feedback) return
+    const { record } = feedback
+    await run(async () => {
+      const entry = { ...record, outcome }
+      await writeStudyRecord({ type: 'update', id: record.id, revision: record.revision, entry })
+      setRecordList(list => list?.map(r => r.id === entry.id ? { ...entry, revision: entry.revision + 1 } : r))
+      setFeedback(undefined)
+      setNotice('自评已保存，复习计划已更新。')
+    })
+  }
+
   async function saveTask(entry: Entry, id?: string) {
     await run(async () => {
       if (!id) return
       const recorded = { ...entry, id, recordedAt: Date.now() }
       await writeStudyRecord({ type: 'create', entry: recorded })
+      if (quiz) setFeedback({ record: { ...recorded, revision: 1 }, solution: quiz[1] })
       if (recordDraft) taskDrafts.current.delete(recordDraft.key)
       // Only a confirmed write for the last open task can trigger the animation.
       if (recordDraft?.planDate === today && recorded.date === today && today === chinaDate()
@@ -222,6 +243,14 @@ export default function StudyWorkspace({ owner, bank, start, initialPlan, initia
   const resource = early ? schedule.get(recordDraft.planDate)?.tasks.find(t => t.id === recordDraft.id)?.url : undefined
   return <LearningDesk records={recordList} owner={owner} bank={bank} start={start} today={today} tasks={practice=><>
     <p role="status" className={notice ? 'mt-3 text-sm font-medium text-blue-800' : 'sr-only'}>{notice}</p>
+    {feedback && <details data-feedback open>
+      <summary>{feedback.record.title} · 对照解析</summary>
+      <pre>{feedback.record.note}</pre>
+      <strong>参考解法</strong><pre>{feedback.solution}</pre>
+      <p>对照要点自评，未评分按「还需再练」安排。</p>
+      <div className="flex flex-wrap gap-3">{Object.entries(outcomes).map(([key, label]) =>
+        <button type="button" className={subtleAction} key={key} disabled={busy} onClick={() => grade(key as Outcome)}>{label}</button>)}</div>
+    </details>}
     {error && <div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2">
       <p role="alert" className="flex-1 text-sm text-red-800">{error}</p>
       {conflict && <button type="button" className={subtleAction} disabled={busy} onClick={reload}>重新读取计划</button>}
@@ -246,7 +275,7 @@ export default function StudyWorkspace({ owner, bank, start, initialPlan, initia
               if (!day) { setError('请检查当天的计划设置。'); return }
               if (await commit({ ...snapshot, days: { ...snapshot.days, [date]: day } }, '已保存当天的安排，后续计划已更新。')) setEditDay(false)
             }} /> : preparing ? <RecordEditor key={recordDraft.key} entry={null} draft={recordDraft.entry} today={today} early={early}
-              resource={resource} quiz={quizzes[recordDraft.id as keyof typeof quizzes]}
+              resource={resource} quiz={quiz} lesson={lesson}
               onDraftChange={entry => taskDrafts.current.set(recordDraft.key, entry)} busy={disabled} onSave={saveTask}
               onCancel={() => {
                 taskDrafts.current.delete(recordDraft.key)
