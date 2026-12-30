@@ -2,7 +2,9 @@ body:has(.shell)::before {display:none}
 .shell {
   --accent:#0876c8; --ink:#162434; --muted:#55667a; --line:#e0e7ef; --top:64px;
   color:var(--ink);background:#f6f8fb;min-height:100dvh;
-  font:14px/1.55 var(--font-switzer),"PingFang SC","Microsoft YaHei UI",sans-serif
+  --desk-text:"DM Sans","PingFang SC","Noto Sans SC","Microsoft YaHei","Hiragino Sans GB",system-ui,sans-serif;
+  --desk-mono:"Cascadia Code","SFMono-Regular",Consolas,"DM Mono","PingFang SC","Noto Sans SC","Microsoft YaHei",monospace;
+  font:14px/1.6 var(--desk-text)
 }
 .bar {position:sticky;top:0;z-index:12;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
   height:var(--top);padding:0 clamp(18px,4vw,80px);border-bottom:1px solid var(--line);background:white}
@@ -139,7 +141,7 @@ body:has(.dialog[open]) {overflow:hidden}
 .tasks [data-upcoming] article {padding:18px 0}
 .tasks [data-upcoming] article+article {border-top:1px solid var(--line)}
 .tasks [data-upcoming] article header {display:flex;align-items:baseline;gap:9px}
-.tasks [data-upcoming] strong {font-size:15px;font-weight:680}
+.tasks [data-upcoming]>article>header strong {font-size:15px;font-weight:680}
 .tasks [data-upcoming] :is(small,time) {font-size:12px;color:#60768c;flex:none;font-variant-numeric:tabular-nums}
 .tasks [data-upcoming] small {margin-left:auto}
 .tasks [data-upcoming] header small {color:#076eb6;font-weight:600}
@@ -174,15 +176,105 @@ body:has(.dialog[open]) {overflow:hidden}
 .tasks [data-upcoming] form [data-early-info] {color:#536a80;font-size:13px;line-height:1.6;margin-bottom:10px}
 .tasks [data-upcoming] form a {display:inline-flex;align-items:center;gap:4px;color:#076eb6;font-weight:600;margin-bottom:12px}
 .tasks [data-early-done] p {display:flex;align-items:start;gap:5px;margin-top:9px;font-size:13px;color:#06785f;overflow-wrap:anywhere}
-.tasks [data-quiz] {padding:14px 16px;margin-bottom:16px;border-radius:10px;background:#eef7ff;font-size:15px;line-height:1.7;color:#123b60}
+.tasks [data-guides] {
+  min-width:0;padding:0 clamp(16px,3vw,36px);border-radius:16px;
+  border:1px solid var(--line);background:#fff;counter-reset:project
+}
+.tasks [data-guides]>details {border-top:1px solid var(--line);scroll-margin-top:calc(var(--top) + 4px);counter-increment:project}
+.tasks :is([data-guides],[data-guide]) summary {
+  display:flex;align-items:center;gap:14px;list-style:none;cursor:pointer;
+  padding:19px 0;scroll-margin-top:90px;font-size:16px;color:#253a4f;font-weight:550
+}
+.tasks :is([data-guides],[data-guide]) summary::-webkit-details-marker {display:none}
+.tasks :is([data-guides],[data-guide]) summary::after {
+  content:"";margin:0 5px 3px auto;flex:none;width:8px;height:8px;border:solid #7791a8;
+  border-width:0 1.5px 1.5px 0;transform:rotate(45deg)
+}
+.tasks :is([data-guides],[data-guide]) details[open]>summary::after,.tasks [data-guides][open]>summary::after {transform:rotate(225deg);margin-top:7px}
+.tasks [data-guides]>summary {font-size:19px;color:var(--ink);font-weight:650;padding:22px 0}
+.tasks [data-guides]>details>summary::before {
+  content:counter(project,decimal-leading-zero);font:500 14px/1.4 "DM Sans",system-ui,sans-serif;
+  color:#668098;font-variant-numeric:tabular-nums
+}
+.tasks [data-guides]>details[open]>summary {font-size:clamp(21px,2vw,25px);font-weight:650;letter-spacing:.015em;color:#142f4b;padding:26px 0 20px}
+.tasks [data-guides]>details[open]>summary::before {color:#0876c8;font-size:16px;font-weight:700}
+.tasks :is([data-guides],[data-guide]) summary:hover {color:#076eb6}
+.tasks :is([data-guides],[data-guide]) summary:focus-visible {outline:2px solid #0876c8;outline-offset:2px;border-radius:5px}
+.tasks [data-guide] {
+  max-width:46rem;min-width:0;margin:0 auto 32px;
+  font-size:clamp(16px,1.3vw,17px);line-height:1.9;color:#34475b;
+  letter-spacing:.012em;overflow-wrap:anywhere;text-wrap:pretty;line-break:strict
+}
+.tasks [data-guides]>details>summary {max-width:46rem;margin:auto}
+.tasks [data-guide] p {line-height:inherit;margin:0}
+.tasks [data-record]:has([data-guide])>h2,.tasks [data-record]:has([data-guide])>[data-early-info],.tasks [data-record]:has([data-guide])>fieldset {max-width:46rem;margin-inline:auto}
+.tasks [data-guide]>[data-question] {
+  font-size:1.08em;font-weight:530;color:#172f48;margin:0 0 14px;
+  line-height:1.8;scroll-margin-top:100px
+}
+.tasks [data-guide] h3 {display:flex;align-items:center;gap:10px;margin:32px 0 12px;font-size:1.1em;font-weight:650;color:#18344e;line-height:1.5}
+.tasks [data-guide] h3::before {content:"";width:4px;height:1em;border-radius:4px;background:#2480cb}
+.tasks [data-guide] [data-criteria]::before {background:#129779}
+.tasks [data-guide] [data-interview]::before {background:#9066c9}
+.tasks [data-guide] ol {list-style:none;counter-reset:step}
+.tasks [data-guide] li {counter-increment:step;position:relative;padding-left:36px}
+.tasks [data-guide] li+li {margin-top:14px}
+.tasks [data-guide] li::before {
+  content:counter(step);position:absolute;left:0;top:.3em;display:grid;place-items:center;
+  width:24px;height:24px;border-radius:50%;background:#eaf3fc;color:#12649e;font-weight:650;font-size:14px
+}
+.tasks [data-guide] pre {
+  white-space:pre-wrap;overflow-wrap:anywhere;padding:18px 20px;margin:20px 0;
+  background:#f3f6fa;border-radius:12px;color:#253c55;font:15px/1.8 var(--desk-mono);letter-spacing:0
+}
+.tasks [data-guide] details {margin-top:20px;border:1px solid #d7e4f0;border-radius:12px;overflow:hidden}
+.tasks [data-guide] details summary {padding:13px 16px;gap:9px;background:#f6faff;color:#185280;font-size:14px;font-weight:550}
+.tasks [data-guide] details summary::before {content:"</>";color:#2274b0;font:600 15px/1 var(--desk-mono)}
+.tasks [data-guide] details pre {margin:0;background:#172b40;color:#e0efff;border-radius:0;font-size:14px;tab-size:4}
+.tasks [data-budget] {
+  --first:#2779bf;--wait:#e4a240;--retry:#169483;--end:#9282cb;
+  margin-top:24px;padding:20px 24px;border:1px solid #dce6ef;border-radius:14px;background:#f7fafd;
+  font-size:15px;line-height:1.75;font-variant-numeric:tabular-nums
+}
+.tasks [data-budget] figcaption {display:flex;align-items:baseline;justify-content:space-between;font-weight:620;font-size:16px;color:#19364f}
+.tasks [data-budget] figcaption span {color:#536b81;font-weight:500;font-size:14px}
+.tasks [data-budget]>div {display:grid;grid-template-columns:6fr 1fr 6fr 2fr;gap:3px;height:12px;margin:16px 0 14px;border-radius:5px;overflow:hidden}
+.tasks [data-budget] :is(i,dl>div):nth-child(1) {--part:var(--first)}
+.tasks [data-budget] :is(i,dl>div):nth-child(2) {--part:var(--wait)}
+.tasks [data-budget] :is(i,dl>div):nth-child(3) {--part:var(--retry)}
+.tasks [data-budget] :is(i,dl>div):nth-child(4) {--part:var(--end)}
+.tasks [data-budget] i,.tasks [data-budget] dt::before {background:var(--part)}
+.tasks [data-budget] dl {display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:14px;color:#486078}
+.tasks [data-budget] dl div {display:flex;align-items:center;gap:7px}
+.tasks [data-budget] dt::before {content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:.08em}
+.tasks [data-budget] dd {color:#1d354c;font-weight:600;white-space:nowrap}
+.tasks [data-budget] p {border-top:1px solid #dce6ef;margin-top:16px;padding-top:14px}
+@media(max-width:820px) {
+  .tasks [data-budget] dl {display:grid;grid-template-columns:1fr 1fr;gap:8px 16px}
+  .tasks [data-budget] dl div {justify-content:space-between}
+}
+@media(max-width:600px) {
+  .tasks [data-guide] {line-height:1.85;margin-bottom:24px}
+  .tasks [data-guide] li {padding-left:31px}
+  .tasks [data-guide] li::before {width:22px;height:22px}
+  .tasks [data-guide] h3 {margin:24px 0 10px}
+  .tasks [data-guide] pre {padding:14px;font-size:14px}
+  .tasks [data-guide] details summary {padding:12px 10px;font-size:13px;gap:7px}
+  .tasks [data-guide] details summary::before {display:none}
+  .tasks [data-budget] {padding:16px;margin-top:18px}
+  .tasks [data-budget] dl {gap:6px 14px;font-size:13px}
+  .tasks [data-budget] dl div {align-items:start;flex-direction:column;gap:0}
+  .tasks [data-budget] dd {margin-left:15px;font-size:14px}
+}
+.tasks [data-quiz] {padding:14px 16px;margin-bottom:16px;border-radius:10px;background:#eef7ff;font-size:16px;line-height:1.85;color:#203c58}
 .tasks [data-quiz] p,.tasks [data-feedback] p {white-space:pre-wrap;overflow-wrap:anywhere}
-.tasks [data-quiz] pre,.tasks [data-feedback] pre {margin-block:10px;padding:14px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f8fc;color:#183750;font:14px/1.7 ui-monospace,monospace}
+.tasks [data-quiz] pre,.tasks [data-feedback] pre {margin-block:10px;padding:14px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f8fc;color:#183750;font:14px/1.75 var(--desk-mono)}
 .tasks [data-quiz] pre {background:white}
-.tasks [data-quiz]+label textarea {font-family:ui-monospace,monospace;line-height:1.65;tab-size:4}
+.tasks [data-quiz]+label textarea {font-family:var(--desk-mono);line-height:1.65;tab-size:4}
 .tasks [data-feedback] {grid-column:1/-1;min-width:0;padding:16px 20px;border:1px solid var(--line);border-radius:16px;background:white;color:#253f59;font-size:15px}
 .tasks [data-feedback] [data-assessment] {border-left:3px solid #1478bd;padding:12px 16px;border-radius:6px;background:#eef7ff;line-height:1.8}
 .tasks [data-feedback] summary {cursor:pointer;font-weight:650;color:#075d9f;scroll-margin-top:100px}
-.tasks [data-feedback] p {margin-block:12px;line-height:1.7}
+.tasks [data-feedback]>p {margin-block:12px;line-height:1.85;font-size:16px}
 .tasks [data-feedback] form {display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:16px 0 8px}
 .tasks [data-feedback] small {color:#536a80}
 .tasks [data-record] a {display:inline-flex;align-items:center;gap:4px;color:#076eb6;margin-bottom:12px}
@@ -222,6 +314,7 @@ body:has(.dialog[open]) {overflow:hidden}
   .tasks>section>ol>li>div:last-child:has(form) {margin-left:-12px}
   .tasks [data-upcoming] {padding:17px 16px 3px}
   .tasks [data-completed] {padding:16px}
+  .tasks [data-guides] {padding:0 16px}
   .tasks [data-task-row] {display:grid;grid-template-columns:3px minmax(0,1fr) auto 8px;gap:2px 9px;padding:10px 11px;font-size:14px}
   .tasks [data-task-row] span {grid-column:2;grid-row:1/3}
   .tasks [data-task-row] svg {display:none}

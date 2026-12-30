@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { ProjectGuide } from '../study-plan/ProjectGuide'
 import { limits, outcomes, parseEntry, tracks, type Entry, type SavedEntry } from './model'
 
 const focus = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600'
@@ -25,6 +26,7 @@ type Props = {
   draft?: TaskRecordDraft
   early?: boolean
   resource?: string
+  project?: string
   quiz?: string[]
   lesson?: { lesson: string; code?: string }
   onDraftChange?: (draft: TaskRecordDraft) => void
@@ -34,7 +36,7 @@ type Props = {
   onCancel: () => void
 }
 
-export default function RecordEditor({ entry, draft, early, resource, quiz, lesson, onDraftChange, today, busy, onSave, onCancel }: Props) {
+export default function RecordEditor({ entry, draft, early, resource, quiz, lesson, project, onDraftChange, today, busy, onSave, onCancel }: Props) {
   const id = useId()
   const titleRef = useRef<HTMLInputElement>(null)
   const draftId = useRef<string | undefined>(undefined)
@@ -82,9 +84,10 @@ export default function RecordEditor({ entry, draft, early, resource, quiz, less
     <form onSubmit={submit} onChange={event => {
       if (draft && onDraftChange) onDraftChange({ ...recordFields(event.currentTarget), recordId: draft.recordId })
     }} method="post" aria-labelledby={id + '-heading'} className="mt-7 rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
-      <h2 id={id + '-heading'} className="mb-5 text-xl font-bold tracking-tight">{entry ? '编辑记录' : early ? '提前完成任务' : quiz ? '闭卷自测' : lesson ? '学习新知识' : '新增记录'}</h2>
+      <h2 id={id + '-heading'} className="mb-5 text-xl font-bold tracking-tight">{entry ? '编辑记录' : project ? draft?.title : early ? '提前完成任务' : quiz ? '闭卷自测' : lesson ? '学习新知识' : '新增记录'}</h2>
       {early && <p data-early-info>计入 {draft?.date} 的计划，不占用今天的学习时间。</p>}
       {resource?.startsWith('https://') && <a href={resource} target="_blank" rel="noreferrer">{draft?.track === 'algorithm' ? '打开题目' : '查看学习资料'}</a>}
+      {project && <ProjectGuide id={project} focus={questionRef} />}
       {lesson && <div data-quiz><p ref={questionRef} tabIndex={-1}>{lesson.lesson}</p>{lesson.code && <pre>{lesson.code}</pre>}</div>}
       {quiz && <div data-quiz>
         <p ref={questionRef} tabIndex={-1}>{quiz[0]}</p>
@@ -92,7 +95,7 @@ export default function RecordEditor({ entry, draft, early, resource, quiz, less
       <fieldset disabled={busy} className="min-w-0 space-y-4">
         <div>
           <label htmlFor={id + '-title'} className="mb-1.5 block text-sm font-medium">学习内容（必填）</label>
-          <input id={id + '-title'} ref={titleRef} name="title" readOnly={early || Boolean(quiz || lesson)} required maxLength={limits.title}
+          <input id={id + '-title'} ref={titleRef} name="title" readOnly={early || Boolean(quiz || lesson || project)} required maxLength={limits.title}
             aria-invalid={Boolean(titleError)} aria-describedby={titleError ? id + '-title-error' : undefined}
             className={control + ' aria-[invalid=true]:border-red-700'} defaultValue={entry?.title ?? draft?.title} onChange={clearTitleError} />
           <p id={id + '-title-error'} role="status" className={titleError ? 'mt-1 text-sm text-red-700' : 'sr-only'}>{titleError}</p>
@@ -122,8 +125,8 @@ export default function RecordEditor({ entry, draft, early, resource, quiz, less
           </div>}
         </div>
         <div>
-          <label htmlFor={id + '-note'} className="mb-1.5 block text-sm font-medium">{quiz ? '我的回答' : '笔记（选填）'}</label>
-          <textarea id={id + '-note'} name="note" required={Boolean(quiz)} rows={quiz ? 9 : 3} className={control} maxLength={quiz ? 3500 : limits.note} defaultValue={entry?.note ?? draft?.note} />
+          <label htmlFor={id + '-note'} className="mb-1.5 block text-sm font-medium">{quiz ? '我的回答' : project ? '实践记录（选填）' : '笔记（选填）'}</label>
+          <textarea id={id + '-note'} name="note" required={Boolean(quiz)} rows={quiz ? 9 : project ? 5 : 3} placeholder={project ? '写下测试输入、实际结果和你对追问的回答' : undefined} className={control} maxLength={quiz ? 3500 : limits.note} defaultValue={entry?.note ?? draft?.note} />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           {!quiz && !lesson && <label className="inline-flex min-h-12 cursor-pointer items-center gap-2 text-sm font-medium">

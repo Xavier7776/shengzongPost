@@ -197,6 +197,7 @@ pub(super) fn feedback(day: &Value, record: &Value) -> Markup {
                 }
             } @else {
                 @let unit = rows(&COURSE["catalog"]).iter().find(|u|u["title"]==record["title"]);
+                @if let Some(task) = unit { (guides::render(field(task,"id"))) }
                 @if let Some(url) = unit.and_then(|u|u["url"].as_str()).filter(|s|s.starts_with("https://")) {
                     a href=(url) target="_blank" rel="noreferrer" class="text-blue-700 underline" {
                         (if record["track"]=="algorithm" {"打开题目"} else {"查看学习资料"})

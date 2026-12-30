@@ -162,7 +162,10 @@ impl Day {
     fn task(&self, i: usize, t: &Task) -> Node {
         let quiz = t.id.ends_with("-recall");
         let lesson = t.id.starts_with("java-") && t.id.ends_with("-read");
-        let action = if quiz {
+        let project = t.id.starts_with("project-");
+        let action = if project {
+            "开始实践"
+        } else if quiz {
             "开始自测"
         } else if lesson {
             "开始学习"
@@ -219,7 +222,7 @@ impl Day {
             json!({"className":"whitespace-nowrap text-xs font-medium tabular-nums text-slate-600 sm:text-sm"}),
             vec![text(&format!("{} 分钟", t.minutes))],
         )];
-        if !quiz && !lesson {
+        if !quiz && !lesson && !project {
             buttons.push(element(
                 "button",
                 json!({"className":"px-2 py-1.5 text-sm font-medium text-sky-700 hover:underline","action":format!("practice/{i}")}),
@@ -554,6 +557,9 @@ impl Day {
                                     ])
                                 ])];
                             } else if early {
+                                if task.id.as_deref().is_some_and(|id|id.starts_with("project-")) {
+                                    children.insert(1,element("small",json!({}),vec![text("查看实践")]));
+                                }
                                 let active = d.active == Some(index);
                                 children = vec![element(
                                     "button",

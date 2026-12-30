@@ -8,6 +8,7 @@ use chrono::{Datelike, Duration as Span, NaiveDate, Utc};
 use maud::{Markup, html};
 use std::sync::LazyLock;
 mod forms;
+mod guides;
 mod quiz;
 pub(crate) use quiz::grade;
 
@@ -180,6 +181,7 @@ fn tasks(owner: i32, day: &Value, saved: &Value, records: &Value) -> Result<Mark
     Ok(html! {
         p id="study-status" role="status" class="sr-only"{}
         (content)
+        (guides::library(field(day,"selectedGuide")))
         div id="study-support" hidden data-state=(state.to_string()){
             (forms::edit(&saved["snapshot"]["days"][date]))
             @for (i,t) in rows(&day["tasks"]).iter().enumerate(){
@@ -218,12 +220,15 @@ pub async fn page(
     let confirmed = headers
         .get("x-study-confirmed")
         .and_then(|v| v.to_str().ok());
-    let day = project(
+    let mut day = project(
         (Utc::now() + Span::hours(8)).date_naive(),
         &mut saved,
         &records,
         confirmed,
     )?;
+    if let Some(id) = params.get("project").filter(|id| guides::has(id)) {
+        day["selectedGuide"] = json!(id);
+    }
     let content = tasks(owner, &day, &saved, &records)?;
     let current = match params.get("view").map(String::as_str) {
         Some(v @ ("bank" | "practice" | "mistakes")) => v.to_owned(),

@@ -101,3 +101,20 @@ it('requires an answer before showing the Agent Loop solution and saves the grad
     vi.unstubAllGlobals()
   }
 })
+
+it('opens the project case in place and lists the timeout demo outside its scheduled day', () => {
+  const today = '2026-12-30'
+  const snapshot = defaultPlan(today)
+  snapshot.days[today] = { ...defaultDay, focus: 'project' }
+  render(<StudyWorkspace owner={7} bank={[]} today={today} start="plan" initialPlan={{ snapshot, revision: 1 }}
+    initialRecords={[]} loadFailed={false} />)
+  fireEvent.click(screen.getByRole('button', { name: '开始实践 请求入口与依赖' }))
+  const editor = within(screen.getByRole('form', { name: '请求入口与依赖' }))
+  expect(editor.getByText(/订单 A17 到哪了/)).toHaveFocus()
+  expect(editor.getByText('面试追问')).toBeVisible()
+  expect(editor.getByLabelText('实践记录（选填）')).toBeVisible()
+  fireEvent.click(screen.getByText('项目实践 · 全部案例'))
+  fireEvent.click(screen.getByText('超时与依赖故障', { selector: 'summary' }))
+  fireEvent.click(screen.getByText(/查看 Java 17 示例/, { selector: 'summary' }))
+  expect(screen.getByText(/class TimeoutDemo/)).toBeVisible()
+})

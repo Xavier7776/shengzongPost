@@ -33,6 +33,7 @@ cargo run --release --locked -p mindstack-site
 - 账号登录支持密码、管理员 GitHub 授权和退出。GitHub 需配置 `GITHUB_ID`、`GITHUB_SECRET`、`ADMIN_GITHUB_USERNAME`，回调路径为 `/api/auth/callback/github`。授权会检查登录名和已验证的主邮箱，并要求该邮箱对应当前数据库管理员。
 - 注册、激活和密码邮件沿用 `RESEND_API_KEY`、`EMAIL_FROM`。未配置时不发送邮件。隔离验证无需配置真实凭据。
 - `/study` 使用上海日期，服务端一次排出今天及未来三天，浏览器用 Rust Wasm 管理草稿、调整日期预算、暂停、恢复与记录保存。课程目录在 `assets/curriculum.json` 中，课程内容变更时需要同步这份快照。专用样式来自 `../features/desk/desk.module.css`。
+- 项目实践案例在 `assets/project-guides.json` 中按课程 ID 关联。今日、未来和已完成任务共用同一份讲解。学习页底部的「项目实践 · 全部案例」可随时阅读，不会写入学习记录。登录后可用 `/study?project=project-6#project-6` 直达超时示例。
 - Java 与 Agent 课程在 `assets/curriculum.json` 中使用成对的 `-read` 和 `-recall` 任务。`assets/article-quizzes.json` 按自测 ID 保存首日讲解、可选代码和轮换题目。选择「调整当天」里的「AI 系统工程」可优先学习 Agent。完成学习后的下一个学习日开始自测，未来三天按日期显示在今日任务下方，普通任务可点击提前完成，未来自测可点开预览题目，到复习日才能提交。点击今日已完成任务可展开用时、笔记、批改和参考解法。
 - 自测走 `POST /api/admin/study-records` 的 `answer` 操作，按账号、上海日期和排课核对题目。先保存题干与原始回答，再由服务端复用 OPENCODE_GO_API_KEY，将本题、参考解法和回答发给模型。分数、反馈与练习建议随原答保存。模型不可用时可在当天重试或自评，未评分先按需再练安排。写入前会核对版本，防止覆盖已修改的记录。
 - 自测分数低于 60 时次日到期，60–84 分间隔 2 天，连续达到 85 分及以上依次间隔 3、7、21、30 天。低于 85 分重置连续掌握次数。休息日和时间不足时顺延。

@@ -25,6 +25,7 @@ fn cancel() -> Markup {
 }
 pub fn record(i: usize, t: &Value, date: &str, early: bool) -> Markup {
     let unit = field(t, "id");
+    let project = guides::has(unit);
     let lesson = unit
         .strip_suffix("-read")
         .map(|base| &quiz::LESSONS[format!("{base}-recall")]);
@@ -38,6 +39,8 @@ pub fn record(i: usize, t: &Value, date: &str, early: bool) -> Markup {
         "闭卷自测"
     } else if lesson.is_some() {
         "学习新知识"
+    } else if project {
+        field(t, "title")
     } else if early {
         "提前完成任务"
     } else {
@@ -57,6 +60,7 @@ pub fn record(i: usize, t: &Value, date: &str, early: bool) -> Markup {
                     }
                 }
             }
+            @if project { (guides::render(unit)) }
             @if question.is_some() || lesson.is_some() {
                 fieldset class="min-w-0 space-y-4" {
                     input type="hidden" name="title" value=(field(t,"title"));
@@ -87,14 +91,14 @@ pub fn record(i: usize, t: &Value, date: &str, early: bool) -> Markup {
                 }
             } @else {
                 fieldset class="min-w-0 space-y-4"{
-                    label class=(LABEL){"学习内容（必填）" input name="title" readonly[early] required maxlength="160" value=(field(t,"title")) class=(control());}
+                    label class=(LABEL){"学习内容（必填）" input name="title" readonly[early || project] required maxlength="160" value=(field(t,"title")) class=(control());}
                     div class="grid min-w-0 gap-4 min-[390px]:grid-cols-2 md:grid-cols-4"{
                         label class=(LABEL){"日期" input name="date" type="date" readonly[early] required min="1000-01-01" max="9999-12-31" class=(control()) value=(date);}
                         label class=(LABEL){"方向" select name="track" class=(control()){(options(&TRACKS,if track=="balanced"{"other"}else{track}))}}
                         label class=(LABEL){"用时（分钟）" input name="minutes" type="number" required min="1" max="600" value=(t["minutes"].as_i64().unwrap_or(30).min(600)) class=(control());}
                         label class=(LABEL){"学习结果" select name="outcome" required class=(control()){option value="" disabled selected{"选择结果"} (options(&OUTCOMES,""))}}
                     }
-                    label class=(LABEL){"笔记（选填）" textarea name="note" rows="3" maxlength="4000" class=(control()){}}
+                    label class=(LABEL){(if project {"实践记录（选填）"} else {"笔记（选填）"}) textarea name="note" rows=(if project {5} else {3}) maxlength="4000" placeholder=[project.then_some("写下测试输入、实际结果和你对追问的回答")] class=(control()){}}
                     div class="flex flex-wrap items-center justify-between gap-3"{
                         label class="inline-flex min-h-12 cursor-pointer items-center gap-2 text-sm font-medium"{
                             input name="review" type="checkbox" class="h-4 w-4 accent-blue-700" checked[t["review"]==true||t["practice"]==true]; "这次是复习"
