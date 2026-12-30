@@ -1,3 +1,4 @@
+import { RecordedProject } from './ProjectGuide'
 import quizzes from '@/native/assets/article-quizzes.json'
 import { ArrowUpRight, Check, Pause, PencilLine, Play, Braces, Cpu, Layers, Network, Sparkles, ListTodo, CalendarDays, CircleCheck, Trophy, Sunrise } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -48,7 +49,7 @@ export default function PlanDay({ schedule, justSaved, practice, date, today, da
     return { ...task, subject: focusLabels[task.track], href }
   })
   day.completed.forEach((entry, index) => {
-    slots['completed-' + index] = <div data-feedback><p>{entry.note || '这次没有填写笔记。'}</p></div>
+    slots['completed-' + index] = <div data-feedback><RecordedProject title={entry.title} /><p>{entry.note || '这次没有填写笔记。'}</p></div>
   })
   return <View view="ui.day" slots={slots} state={{
     stage: day.stage?.title, justSaved,

@@ -12,6 +12,7 @@ import { chinaDate } from '@/lib/learn/document'
 import { addDays, defaultDay, defaultPlan, type SavedPlan, type StudyPlan } from './model'
 import { deferDay, planSchedule, type PlannedTask } from './planner'
 import { DayEditor } from './PlanForms'
+import { ProjectLibrary } from './ProjectGuide'
 import PlanDay from './PlanDay'
 import quizzes from '@/native/assets/article-quizzes.json'
 
@@ -275,12 +276,13 @@ export default function StudyWorkspace({ owner, bank, start, initialPlan, initia
               if (!day) { setError('请检查当天的计划设置。'); return }
               if (await commit({ ...snapshot, days: { ...snapshot.days, [date]: day } }, '已保存当天的安排，后续计划已更新。')) setEditDay(false)
             }} /> : preparing ? <RecordEditor key={recordDraft.key} entry={null} draft={recordDraft.entry} today={today} early={early}
-              resource={resource} quiz={quiz} lesson={lesson}
+              resource={resource} quiz={quiz} lesson={lesson} project={recordDraft.id.startsWith('project-') ? recordDraft.id : undefined}
               onDraftChange={entry => taskDrafts.current.set(recordDraft.key, entry)} busy={disabled} onSave={saveTask}
               onCancel={() => {
                 taskDrafts.current.delete(recordDraft.key)
                 setRecordDraft(null)
                 recordTrigger.current?.focus()
               }} /> : undefined} />
+    <ProjectLibrary />
   </>} />
 }
