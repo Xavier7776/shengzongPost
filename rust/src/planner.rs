@@ -304,6 +304,20 @@ pub fn schedule(input: &Value) -> Reply {
                 day.fill(settings, custom_done, weekend, java);
             }
         }
+        // A suggestion is optional. Only an actual record may change the forecast.
+        let mut suggestion = None;
+        if date == today && phase > 0 && budget > 0 && !completed.is_empty() && day.tasks.is_empty()
+        {
+            let mut counts = Map::new();
+            for &i in &completed {
+                let r = &records[i];
+                let track = by_title
+                    .get(&r.title)
+                    .map_or(r.track.as_str(), |u| u.label());
+                *counts.entry(track).or_insert(0) += 1;
+            }
+            suggestion = day.suggest(&settings.focus, &counts);
+        }
         let due = day.due;
         let tasks = day.tasks;
         if date >= today {
@@ -316,7 +330,7 @@ pub fn schedule(input: &Value) -> Reply {
         if date >= first {
             days.push(
                 json!([date,{"stage":phase,"sundayRest":sunday,"budget":budget,"paused":paused,
-                "customDone":custom_done,"spent":spent,"dueCount":due,"tasks":tasks,"completed":completed,"quizDue":quiz_due}]),
+                "customDone":custom_done,"spent":spent,"dueCount":due,"tasks":tasks,"completed":completed,"quizDue":quiz_due,"suggestion":suggestion}]),
             );
         }
     }
@@ -449,6 +463,30 @@ impl<'a> Day<'a> {
         units
             .iter()
             .any(|u| needs.contains(&u.id) && self.add(u, duration(u), false, false))
+    }
+    fn suggest(&self, focus: &str, counts: &Map<&str, usize>) -> Option<Value> {
+        // Never pull a future test or spaced review forward. Prefer the day's
+        // focus, then less practiced subjects, keeping curriculum order for ties.
+        let unit = self
+            .catalog
+            .iter()
+            .filter(|u| {
+                u.article().is_none()
+                    && !self.unavailable(&u.id)
+                    && !self.held(&u.id)
+                    && !self.blocked(u)
+                    && !self.progress.contains_key(u.id.as_str())
+            })
+            .min_by_key(|u| {
+                (
+                    u.phase.saturating_sub(self.phase),
+                    u.label() != focus,
+                    counts.get(u.label()).copied().unwrap_or(0),
+                    !u.ai,
+                    u.phase != self.phase,
+                )
+            })?;
+        Some(json!({"id":unit.id,"title":unit.title,"minutes":unit.minutes,"track":unit.label()}))
     }
     fn repeat(&mut self, minutes: i32) -> bool {
         let candidate = self

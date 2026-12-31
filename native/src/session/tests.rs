@@ -161,8 +161,17 @@ async fn study_quiz_round_trip() {
     }
     let over = a.request("GET", "/study", Value::Null, 200).await;
     assert!(
-        over.contains("已学 150 分钟") && over.contains("继续学习") && over.contains("自由记录")
+        over.contains("已学 150 分钟") && over.contains("推荐下一项") && over.contains("自由记录")
     );
+    let href = over
+        .split_once("data-suggestion href=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0;
+    let suggested = a.request("GET", href, Value::Null, 200).await;
+    assert!(suggested.contains("data-record") && !suggested.contains("data-questions"));
     let optional = a
         .request("GET", "/study?more=project-1", Value::Null, 200)
         .await;
