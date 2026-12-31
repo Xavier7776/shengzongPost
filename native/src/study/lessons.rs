@@ -172,6 +172,65 @@ fn directory(exams: bool, agent_only: bool) -> Markup {
     }
 }
 
+fn selectable() -> impl Iterator<Item = &'static Value> {
+    rows(&COURSE["catalog"])
+        .iter()
+        .filter(|u| !field(u, "id").ends_with("-recall"))
+}
+
+pub(super) fn more(owner: i32, day: &Value, records: &Value, id: &str) -> Result<Markup> {
+    let date = field(day, "date");
+    let studied: std::collections::HashSet<_> = rows(records)
+        .iter()
+        .filter(|r| field(r, "date") <= date)
+        .map(|r| field(r, "title"))
+        .collect();
+    let body = if id == "all" {
+        html! {
+            h1 {"继续学习"}
+            p {"每天想学多少都可以。选一项开始，完成后计入今天并更新后续计划。"}
+            @for (track,name) in &TRACKS[..5] {
+                @let units:Vec<_>=selectable().filter(|u| if u["ai"]==true {*track=="ai"} else {u["track"]==*track}).collect();
+                details {
+                    summary {(*name) small {(units.len())" 项"}}
+                    div data-questions {
+                        @for u in units {
+                            @let key=field(u,"id");
+                            @let href=if let Some(base)=key.strip_suffix("-read") {format!("/study?lesson={base}")} else {format!("/study?more={key}")};
+                            a href=(href) {
+                                small {(if studied.contains(field(u,"title")) {"再练习"} else {"开始"})}
+                                span {(field(u,"title").trim_end_matches(" · 理解"))}
+                            }
+                        }
+                    }
+                }
+            }
+            a href="/study?exam=all" {"考试题库" small {"选题作答 →"}}
+            a href="/study?more=free" {"自由记录" small {"记录其他学习 →"}}
+        }
+    } else {
+        let mut unit = if id == "free" {
+            json!({"id":"free","title":"","minutes":30,"track":"other"})
+        } else {
+            selectable()
+                .find(|u| u["id"] == id && !id.ends_with("-read"))
+                .ok_or_else(missing)?
+                .clone()
+        };
+        unit["standalone"] = true.into();
+        unit["review"] = studied.contains(field(&unit, "title")).into();
+        if unit["ai"] == true {
+            unit["track"] = "ai".into();
+        }
+        html! {
+            h1 {(if id=="free" {"自由记录"} else {field(&unit,"title")})}
+            p {"保存后计入今天的学习时长，后续安排会自动更新。"}
+            (forms::record(0,&unit,date,None))
+        }
+    };
+    Ok(reader(owner, date, records, body))
+}
+
 pub(super) fn page(
     owner: i32,
     day: &Value,
@@ -181,7 +240,6 @@ pub(super) fn page(
     number: &str,
 ) -> Result<Markup> {
     let date = field(day, "date");
-    let state = json!({"date":date,"owner":owner,"tasks":[],"completed":[],"upcoming":[]});
     let body = if base == "all" || (is_exam && base == "agent") {
         directory(is_exam, base == "agent")
     } else {
@@ -223,12 +281,17 @@ pub(super) fn page(
             }
         }
     };
-    Ok(html! {
+    Ok(reader(owner, date, records, body))
+}
+
+fn reader(owner: i32, date: &str, records: &Value, body: Markup) -> Markup {
+    let state = json!({"date":date,"owner":owner,"tasks":[],"completed":[],"upcoming":[]});
+    html! {
         p id="study-status" role="status" class="sr-only"{}
         div data-course-page {
             nav {a href="/study" {"← 今日任务"} a href="/study?lesson=all" {"课程目录"} a href="/study?exam=all" {"考试题库"}}
             (body)
         }
         div id="study-support" hidden data-state=(state.to_string()){(forms::history(records,date))}
-    })
+    }
 }

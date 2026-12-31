@@ -56,8 +56,8 @@ pub fn record(i: usize, t: &Value, date: &str, forecast: Option<&str>) -> Markup
                 input type="hidden" name="planned" value=(planned);
                 p data-early-info{"原计划 "(planned)"。完成后计入今天，后续任务和复习会重新安排。"}
             }
-            @if early && lesson.is_none() {
-                @if let Some(url)=t["href"].as_str().filter(|url|url.starts_with("https://")){
+            @if (early || standalone) && lesson.is_none() {
+                @if let Some(url)=t["href"].as_str().or_else(||t["url"].as_str()).filter(|url|url.starts_with("https://")){
                     a href=(url) target="_blank" rel="noreferrer" {
                         (if track=="algorithm" {"打开题目"} else {"查看学习资料"})(icon("arrow-up-right","size-4"))
                     }
@@ -95,9 +95,9 @@ pub fn record(i: usize, t: &Value, date: &str, forecast: Option<&str>) -> Markup
                 }
             } @else {
                 fieldset class="min-w-0 space-y-4"{
-                    label class=(LABEL){"学习内容（必填）" input name="title" readonly[early || project] required maxlength="160" value=(field(t,"title")) class=(control());}
+                    label class=(LABEL){"学习内容（必填）" input name="title" readonly[early || project || (standalone && unit!="free")] required maxlength="160" value=(field(t,"title")) class=(control());}
                     div class="grid min-w-0 gap-4 min-[390px]:grid-cols-2 md:grid-cols-4"{
-                        label class=(LABEL){"日期" input name="date" type="date" readonly[early] required min="1000-01-01" max="9999-12-31" class=(control()) value=(date);}
+                        label class=(LABEL){"日期" input name="date" type="date" readonly[early || standalone] required min="1000-01-01" max="9999-12-31" class=(control()) value=(date);}
                         label class=(LABEL){"方向" select name="track" class=(control()){(options(&TRACKS,if track=="balanced"{"other"}else{track}))}}
                         label class=(LABEL){"用时（分钟）" input name="minutes" type="number" required min="1" max="600" value=(t["minutes"].as_i64().unwrap_or(30).min(600)) class=(control());}
                         label class=(LABEL){"学习结果" select name="outcome" required class=(control()){option value="" disabled selected{"选择结果"} (options(&OUTCOMES,""))}}
@@ -107,7 +107,7 @@ pub fn record(i: usize, t: &Value, date: &str, forecast: Option<&str>) -> Markup
                         label class="inline-flex min-h-12 cursor-pointer items-center gap-2 text-sm font-medium"{
                             input name="review" type="checkbox" class="h-4 w-4 accent-blue-700" checked[t["review"]==true||t["practice"]==true]; "这次是复习"
                         }
-                        div class="flex flex-wrap gap-2"{(cancel()) button type="submit" class=(button(true)){(if early {"确认提前完成"}else{"保存记录"})}}
+                        div class="flex flex-wrap gap-2"{@if standalone {a href="/study?more=all" {"继续选课"}} @else {(cancel())} button type="submit" class=(button(true)){(if early {"确认提前完成"}else{"保存记录"})}}
                     }
                 }
             }
@@ -119,8 +119,8 @@ pub fn edit(day: &Value) -> Markup {
         form aria-label="调整当日计划" method="post" class="px-4 py-5 sm:px-6"{
             fieldset class="min-w-0"{
                 div class="grid gap-3 sm:grid-cols-3"{
-                    label class=(LABEL){"可用时间（分钟）" input name="minutes" type="number" min="0" max="1440" placeholder="使用日常预算" class=(control()) value=[day["minutes"].as_i64()];}
-                    label class=(LABEL){"学习模式" select name="mode" class=(control()){(options(&[("normal","标准"),("busy","忙碌（最多 30 分钟）"),("rest","休息")],field(day,"mode")))}}
+                    label class=(LABEL){"学习目标（分钟）" input name="minutes" type="number" min="0" max="1440" placeholder="使用日常目标" class=(control()) value=[day["minutes"].as_i64()];}
+                    label class=(LABEL){"学习模式" select name="mode" class=(control()){(options(&[("normal","标准"),("busy","忙碌（目标 30 分钟）"),("rest","休息")],field(day,"mode")))}}
                     label class=(LABEL){"优先方向" select name="focus" class=(control()){
                         option value="balanced"{"按原计划"} (options(&TRACKS[..5],field(day,"focus")))
                     }}

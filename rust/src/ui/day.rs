@@ -76,7 +76,6 @@ struct PreviewTask {
 #[derive(Deserialize)]
 struct Extra {
     title: String,
-    minutes: i32,
 }
 
 fn paragraph(class: &str, s: &str) -> Node {
@@ -104,7 +103,14 @@ impl Day {
             "休息日".into()
         } else {
             let sum: i32 = self.tasks.iter().map(|task| task.minutes).sum();
-            format!("待学 {sum} 分钟 · 预算 {} 分钟{learned}", self.budget)
+            if self.due_count > 0
+                && self.tasks.len() == self.due_count
+                && self.spent + sum > self.budget
+            {
+                format!("到期复习 {} 项 · 预计 {sum} 分钟{learned}", self.due_count)
+            } else {
+                format!("待学 {sum} 分钟 · 目标 {} 分钟{learned}", self.budget)
+            }
         }
     }
     fn header(&self) -> Node {
@@ -265,21 +271,12 @@ impl Day {
     fn content(&self) -> Vec<Node> {
         let mut items = vec![self.header()];
         let past = self.date < self.today;
-        let pending = self
-            .due_count
-            .saturating_sub(self.tasks.iter().filter(|t| t.review).count());
         if self.editing {
             items.push(block("border-t border-slate-200", vec![slot("editor")]))
         }
         if !past && !self.tasks.is_empty() {
             items.push(element("ol",json!({"className":"divide-y divide-slate-200 border-t border-slate-200 px-4 sm:px-6"}),
                 self.tasks.iter().enumerate().map(|(i,t)|self.task(i,t)).collect()));
-            if pending > 0 {
-                items.push(paragraph(
-                    "border-t border-slate-200 px-4 py-3 text-sm text-slate-600 sm:px-6",
-                    &format!("还有 {pending} 项到期复习将顺延。"),
-                ))
-            }
         } else if !past || self.completed.is_empty() {
             let message = if past {
                 "这一天没有学习记录。"
@@ -288,15 +285,13 @@ impl Day {
             } else if !self.started {
                 "今日暂无安排。"
             } else if self.budget == 0 {
-                "未完成的复习会留到下一个学习日。"
+                "今天是休息日。"
             } else if self.finished() {
                 "今日任务全部完成"
             } else if self.spent >= self.budget {
-                "当天的学习时间已用完。"
-            } else if pending > 0 {
-                "剩余时间不足 15 分钟，复习会顺延。"
+                "已达到今天的学习目标。"
             } else {
-                "目前没有适合这段时间的任务。可以增加预算或添加自定义任务。"
+                "暂无其他安排，可以自选学习内容。"
             };
             if self.finished() {
                 items.push(element(
@@ -311,20 +306,8 @@ impl Day {
                 ));
             }
         }
-        if let Some(e) = &self.extra
-            && self.started
-            && self.budget > 0
-            && !past
-            && !self.tasks.iter().any(|t| t.id == "custom")
-            && !self.completed.iter().any(|r| r.title == e.title)
-        {
-            items.push(paragraph(
-                "border-t border-slate-200 px-4 py-3 text-sm leading-6 text-slate-600 sm:px-6",
-                &format!(
-                    "自定义任务「{}」需要 {} 分钟。增加当天预算后才能排入。",
-                    e.title, e.minutes
-                ),
-            ));
+        if self.date == self.today && self.can_record {
+            items.push(slot("continue"));
         }
         if !self.completed.is_empty() {
             let rows = self.completed.iter().enumerate().rev().map(|(i,r)| {

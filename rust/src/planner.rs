@@ -299,7 +299,10 @@ pub fn schedule(input: &Value) -> Reply {
                 .extra
                 .as_ref()
                 .is_some_and(|e| prepaid.contains(&(date, e.title.as_str())));
-            day.fill(settings, custom_done, weekend, java)
+            day.reviews(budget > 0);
+            if budget > 0 {
+                day.fill(settings, custom_done, weekend, java);
+            }
         }
         let due = day.due;
         let tasks = day.tasks;
@@ -378,9 +381,8 @@ impl<'a> Day<'a> {
     fn add(&mut self, u: &Unit, minutes: i32, review: bool, practice: bool) -> bool {
         if self.used.contains(&u.id)
             || (!practice && self.allocated.contains_key(&u.id))
-            || (!review && self.held(&u.id))
+            || (!review && (self.held(&u.id) || minutes > self.remaining))
             || minutes <= 0
-            || minutes > self.remaining
         {
             return false;
         }
@@ -498,7 +500,9 @@ impl<'a> Day<'a> {
             .min_by_key(|(_, last)| *last);
         candidate.is_some_and(|(u, _)| self.add(u, limit.min(u.minutes), false, true))
     }
-    fn fill(&mut self, options: &Settings, custom_done: bool, weekend: bool, java: i32) {
+    // An intentionally empty day stays empty. On a study day, even after
+    // the budget is spent, every due item stays available until recorded.
+    fn reviews(&mut self, active: bool) {
         let mut due: Vec<_> = self
             .catalog
             .iter()
@@ -511,35 +515,30 @@ impl<'a> Day<'a> {
                 // when a short day or another focus would crowd out new units.
                 let base = u.article()?;
                 let read = self.progress.get(format!("{base}-read").as_str())?;
-                (read.rank > 0 && read.last < self.date && !self.held(&u.id)).then_some((
-                    u,
-                    read.last + Days::new(1),
-                    0,
-                ))
+                (read.rank > 0 && read.last < self.date).then_some((u, read.last + Days::new(1), 0))
             })
             .collect();
         due.sort_by_key(|&(_, date, stage)| (date, stage));
         self.due = due.len();
+        if !active {
+            return;
+        }
         for (u, _, _) in due {
             let minutes = if u.article().is_some() && self.remaining >= 10 {
                 self.remaining.min(15)
             } else {
                 15
             };
-            if !self.add(u, minutes, true, false) {
-                return;
-            }
+            self.add(u, minutes, true, false);
+        }
+    }
+    fn fill(&mut self, options: &Settings, custom_done: bool, weekend: bool, java: i32) {
+        if let Some(extra) = options.extra.as_ref().filter(|_| !custom_done) {
+            self.tasks.push(json!({"id":"custom","track":"balanced","minutes":extra.minutes,"title":extra.title,"review":false}));
+            self.remaining -= extra.minutes;
         }
         if self.remaining <= 0 {
             return;
-        }
-        if let Some(extra) = options
-            .extra
-            .as_ref()
-            .filter(|e| !custom_done && e.minutes <= self.remaining)
-        {
-            self.tasks.push(json!({"id":"custom","track":"balanced","minutes":extra.minutes,"title":extra.title,"review":false}));
-            self.remaining -= extra.minutes;
         }
         for item in self.deferred {
             if item.minutes > self.remaining

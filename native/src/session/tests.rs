@@ -126,6 +126,13 @@ async fn study_quiz_round_trip() {
         .await;
     assert_eq!(agent.matches("href=\"/study?exam=java-").count(), 37);
     assert!(agent.contains("检查点") && agent.contains("MCP") && !agent.contains("集合选型"));
+    let choices = a.request("GET", "/study?more=all", Value::Null, 200).await;
+    assert_eq!(choices.matches("href=\"/study?more=lc-").count(), 100);
+    for href in ["more=project-1", "more=hw-1", "more=free", "lesson=java-28"] {
+        assert!(choices.contains(href));
+    }
+    a.request("GET", "/study?more=java-28-recall", Value::Null, 404)
+        .await;
     let tomorrow = today.succ_opt().unwrap().to_string();
     let mut early = json!({"type":"create","entry":{"id":format!("web:early_{tomorrow}_first"),"date":tomorrow,"title":"线程安全与竞态条件 · 理解","track":"backend","minutes":30,"note":"","review":false,"outcome":"independent","recordedAt":1}});
     a.post(RECORDS, early.clone(), 409).await;
@@ -146,6 +153,26 @@ async fn study_quiz_round_trip() {
     assert!(rows(&credited).iter().any(|r| r["plannedDate"] == tomorrow));
     let home = a.request("GET", "/study", Value::Null, 200).await;
     assert!(home.contains("已学 60 分钟") && home.contains("Agent 每日一题"));
+    // Going beyond the goal should not lock the next selection or create work by browsing.
+    for i in 0..3 {
+        let item = a.request("GET", "/study?more=lc-1", Value::Null, 200).await;
+        assert!(item.contains("打开题目") && item.contains("保存记录"));
+        a.post(RECORDS,json!({"type":"create","entry":{"id":format!("web:more{i}"),"date":today.to_string(),"title":"1. 两数之和","track":"algorithm","minutes":30,"note":"","review":i>0,"outcome":"independent","recordedAt":Utc::now().timestamp_millis()}}),200).await;
+    }
+    let over = a.request("GET", "/study", Value::Null, 200).await;
+    assert!(
+        over.contains("已学 150 分钟") && over.contains("继续学习") && over.contains("自由记录")
+    );
+    let optional = a
+        .request("GET", "/study?more=project-1", Value::Null, 200)
+        .await;
+    assert!(optional.contains("验收标准") && optional.contains("保存记录"));
+    let free = a.request("GET", "/study?more=free", Value::Null, 200).await;
+    assert!(free.contains("学习内容（必填）") && free.contains("保存记录"));
+    assert_eq!(
+        rows(&workspace::records(&db, 1).await.ok().unwrap()).len(),
+        5
+    );
     sqlx::query("DELETE FROM study_records WHERE user_id=1")
         .execute(&db)
         .await

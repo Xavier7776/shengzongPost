@@ -59,7 +59,7 @@ fn toggle(button: &Element, record: Option<&str>) -> Option<()> {
     editor.set_attribute("data-open", "").ok()?;
     button.set_attribute("aria-expanded", "true").ok()?;
     if let Some(el) = editor
-        .query_selector("[data-early] h2, [data-question], select[name=outcome],input[placeholder='使用日常预算']")
+        .query_selector("[data-early] h2, [data-question], select[name=outcome],input[placeholder='使用日常目标']")
         .ok()?
     {
         let _ = el.unchecked_into::<web_sys::HtmlElement>().focus();
