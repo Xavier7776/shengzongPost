@@ -9,7 +9,7 @@ export const focusLabels = {
   project: '项目实践',
   hardware: '嵌入式与硬件',
 } as const
-export const modeLabels = { normal: '标准', busy: '忙碌（最多 30 分钟）', rest: '休息' } as const
+export const modeLabels = { normal: '标准', busy: '忙碌（30 分钟，复习不限）', rest: '休息' } as const
 export type Focus = keyof typeof focusLabels
 export type Mode = keyof typeof modeLabels
 export type ExtraTask = { title: string; minutes: number }

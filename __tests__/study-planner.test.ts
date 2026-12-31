@@ -67,22 +67,40 @@ describe('StudyPilot web plan', () => {
     expect(nextWeek.get('2026-11-23')!.tasks).toEqual(schedule.get('2026-11-23')!.tasks)
     expect(schedule.get('2026-11-22')!.tasks.map(task => task.id)).not.toEqual(tomorrowIds)
   })
-  it('carries review overflow across a rest day and reflows from actual learning outcomes', () => {
+  it('offers every due review even after spending the budget and only requeues genuine retries', () => {
     const plan = defaultPlan('2026-11-19')
     plan.days[day] = { ...defaultDay, minutes: 15 }
     plan.days['2026-11-21'] = { ...defaultDay, mode: 'rest' }
     const other = { ...prior, id: 'android:other', title: '206. 反转链表' }
     const records = [prior, other]
     const estimate = planSchedule(plan, day, '2026-11-22', day, records)
-    expect(estimate.get(day)!.tasks.map(task => task.id)).toEqual(['lc-1'])
+    expect(estimate.get(day)!.tasks.map(task => task.id)).toEqual(['lc-1', 'lc-206'])
     expect(estimate.get(day)!.dueCount).toBe(2)
     expect(estimate.get('2026-11-21')!.tasks).toEqual([])
-    expect(estimate.get('2026-11-22')!.tasks[0]).toMatchObject({ id: 'lc-206', review: true })
-    const recorded = { ...prior, id: 'web:later', date: day, minutes: 15, outcome: 'again' as const, review: true }
+    expect(estimate.get('2026-11-22')!.tasks.some(task => task.review)).toBe(false)
+    const recorded = { ...prior, id: 'web:later', date: day, minutes: 20, outcome: 'again' as const, review: true }
     const adjusted = planSchedule(plan, day, '2026-11-22', day, [...records, recorded])
     expect(adjusted.get(day)!.completed).toEqual([recorded])
-    expect(adjusted.get(day)!.tasks).toEqual([])
-    expect(adjusted.get('2026-11-22')!.tasks.slice(0, 2).map(task => task.id)).toEqual(['lc-206', 'lc-1'])
+    expect(adjusted.get(day)!.tasks.map(t => t.id)).toEqual(['lc-206'])
+    expect(adjusted.get('2026-11-22')!.tasks.filter(t => t.review).map(t => t.id)).toEqual(['lc-1'])
+    const done = planDay(plan, day, [...records, recorded, { ...other, id: 'web:other', date: day, review: true }])
+    expect(done).toMatchObject({ spent: 50, dueCount: 0, tasks: [] })
+  })
+  it('lists overdue algorithms and first Java and Agent exams together on a busy day', () => {
+    const plan = defaultPlan('2026-11-17')
+    plan.days[day] = { ...defaultDay, mode: 'busy', extra: { title: '新任务', minutes: 5 } }
+    const records: SavedEntry[] = [
+      { ...prior, date: '2026-11-17' },
+      { ...prior, id: 'web:java', track: 'backend', title: '线程安全与竞态条件 · 理解' },
+      { ...prior, id: 'web:agent', track: 'ai', title: '手写 Agent Loop：模型与工具调用 · 理解' },
+      { ...prior, id: 'web:extra', date: day, minutes: 30, title: '已做的任务' },
+    ]
+    const today = planDay(plan, day, records)
+    expect(today).toMatchObject({ budget: 30, spent: 30, dueCount: 3 })
+    expect(today.tasks.map(t => t.id)).toEqual(['lc-1', 'java-7-recall', 'java-28-recall'])
+    expect(today.tasks.every(t => t.review && t.minutes === 15)).toBe(true)
+    const next = planSchedule(plan, '2026-11-19', day, '2026-11-19', records.slice(1, 3))
+    expect(next.get(day)!.tasks.filter(t => t.review)).toHaveLength(2)
   })
   it('leaves every fixed Sunday free, even with a day override, and carries due reviews to Monday', () => {
     const saturday = '2026-11-21'

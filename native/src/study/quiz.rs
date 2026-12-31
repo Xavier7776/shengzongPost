@@ -194,7 +194,7 @@ pub(super) fn feedback(day: &Value, record: &Value) -> Markup {
                     p {"已按自评安排复习。"}
                 }
                 @if let Some(date) = day["quizDue"][a.unit].as_str() {
-                    p {"下次复习到期日 "(date)"，休息日或时间不足时顺延。"}
+                    p {"下次复习到期日 "(date)"。"}
                 }
                 p {(a.pair[0].as_str().unwrap_or_default())}
                 strong {"我的回答"}

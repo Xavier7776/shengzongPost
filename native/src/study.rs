@@ -535,6 +535,41 @@ mod tests {
     }
 
     #[test]
+    fn every_due_exam_can_be_submitted_after_the_daily_budget_is_spent() {
+        let mut plan = json!({"snapshot":{"startDate":"2026-12-29","weekdayMinutes":15,"weekendMinutes":15,"sundayRest":false,"days":{}}});
+        let mut records = json!([
+            {"id":"web:agent","recordedAt":1,"date":"2026-12-29","title":"手写 Agent Loop：模型与工具调用 · 理解","track":"ai","outcome":"independent","minutes":30},
+            {"id":"web:java","recordedAt":2,"date":"2026-12-30","title":"线程安全与竞态条件 · 理解","track":"backend","outcome":"independent","minutes":30},
+            {"id":"web:extra","recordedAt":3,"date":"2026-12-31","title":"已做的练习","track":"other","outcome":"independent","minutes":25}
+        ]);
+        let date = "2026-12-31";
+        for (i, id) in ["java-28-recall", "java-7-recall"].iter().enumerate() {
+            let day = project_on(date, &mut plan, &records);
+            assert_eq!(day["dueCount"], 2 - i);
+            assert_eq!(day["tasks"][0]["id"], *id);
+            let html = tasks(1, &day, &plan, &records)
+                .unwrap_or_else(|e| panic!("{}", e.1))
+                .into_string();
+            let today = html.split_once("data-upcoming").unwrap().0;
+            assert_eq!(today.matches("开始自测 ").count(), 2 - i);
+            assert!(today.contains(&format!("到期复习 {} 项", 2 - i)));
+            assert!(!today.contains("今日任务全部完成"));
+            let body = json!({"unit":id,"variant":0,"entry":{"id":format!("web:answer{i}"),"date":date,"minutes":15,"note":"独立回答"}});
+            let answer = quiz::answer(&day, &body).unwrap_or_else(|e| panic!("{}", e.1));
+            records
+                .as_array_mut()
+                .unwrap()
+                .push(answer["entry"].clone());
+        }
+        let done = project_on(date, &mut plan, &records);
+        assert_eq!(done["spent"], 55);
+        assert_eq!(done["dueCount"], 0);
+        assert!(rows(&done["tasks"]).is_empty());
+        // Both ungraded attempts are due for another try tomorrow.
+        assert_eq!(rows(&done["upcoming"][0]["tasks"]).len(), 2);
+    }
+
+    #[test]
     fn same_day_exam_uses_weakest_result_once() {
         let mut plan = json!({"snapshot":{"startDate":"2026-12-01","weekdayMinutes":60,"weekendMinutes":60,"sundayRest":false,"days":{}}});
         for (a, b, expected) in [

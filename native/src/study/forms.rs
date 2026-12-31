@@ -120,7 +120,7 @@ pub fn edit(day: &Value) -> Markup {
             fieldset class="min-w-0"{
                 div class="grid gap-3 sm:grid-cols-3"{
                     label class=(LABEL){"可用时间（分钟）" input name="minutes" type="number" min="0" max="1440" placeholder="使用日常预算" class=(control()) value=[day["minutes"].as_i64()];}
-                    label class=(LABEL){"学习模式" select name="mode" class=(control()){(options(&[("normal","标准"),("busy","忙碌（最多 30 分钟）"),("rest","休息")],field(day,"mode")))}}
+                    label class=(LABEL){"学习模式" select name="mode" class=(control()){(options(&[("normal","标准"),("busy","忙碌（30 分钟，复习不限）"),("rest","休息")],field(day,"mode")))}}
                     label class=(LABEL){"优先方向" select name="focus" class=(control()){
                         option value="balanced"{"按原计划"} (options(&TRACKS[..5],field(day,"focus")))
                     }}
