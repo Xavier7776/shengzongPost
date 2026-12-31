@@ -331,6 +331,16 @@ body:has(.dialog[open]) {overflow:hidden}
 }
 
 /* Lesson reader and on-demand chapter exams */
+.tasks [data-agent-daily] {
+  padding:18px clamp(16px,3vw,26px);background:white;border:1px solid var(--line);
+  border-radius:16px;color:#183952
+}
+.tasks [data-agent-daily] header {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.tasks [data-agent-daily] strong {font-size:17px;font-weight:650}
+.tasks [data-agent-daily] p {font-size:16px;line-height:1.85;margin:8px 0;overflow-wrap:anywhere;max-width:78ch}
+.tasks [data-agent-daily] a {color:#0967a6;font-size:15px;font-weight:600;padding:5px 0;display:inline-block}
+.tasks [data-agent-daily] a:hover {text-decoration:underline}
+.tasks [data-agent-daily] small {color:#067860;font-size:14px}
 .tasks [data-courses] {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .tasks [data-courses] a {
   display:flex;align-items:center;justify-content:center;gap:9px;flex:1;

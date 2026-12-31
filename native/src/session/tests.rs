@@ -120,7 +120,36 @@ async fn study_quiz_round_trip() {
     let yesterday = today.pred_opt().unwrap().to_string();
     let unit = "java-28-recall";
     let directory = a.request("GET", "/study?exam=all", Value::Null, 200).await;
-    assert_eq!(directory.matches("href=\"/study?exam=java-").count(), 73);
+    assert_eq!(directory.matches("href=\"/study?exam=java-").count(), 91);
+    let agent = a
+        .request("GET", "/study?exam=agent", Value::Null, 200)
+        .await;
+    assert_eq!(agent.matches("href=\"/study?exam=java-").count(), 37);
+    assert!(agent.contains("检查点") && agent.contains("MCP") && !agent.contains("集合选型"));
+    let tomorrow = today.succ_opt().unwrap().to_string();
+    let mut early = json!({"type":"create","entry":{"id":format!("web:early_{tomorrow}_first"),"date":tomorrow,"title":"线程安全与竞态条件 · 理解","track":"backend","minutes":30,"note":"","review":false,"outcome":"independent","recordedAt":1}});
+    a.post(RECORDS, early.clone(), 409).await;
+    early["entry"]["date"] = today.to_string().into();
+    a.post(RECORDS, early.clone(), 200).await;
+    early["entry"]["id"] = "web:00000000-0000-4000-8000-000000000001".into();
+    early["entry"]["date"] = tomorrow.clone().into();
+    early["entry"]["recordedAt"] = Utc::now().timestamp_millis().into();
+    early["entry"]["title"] = "手写 Agent Loop：模型与工具调用 · 理解".into();
+    a.post(RECORDS, early, 200).await;
+    let credited = workspace::records(&db, 1).await.ok().unwrap();
+    assert_eq!(rows(&credited).len(), 2);
+    assert!(
+        rows(&credited)
+            .iter()
+            .all(|r| r["date"] == today.to_string() && r["recordedAt"] != 1)
+    );
+    assert!(rows(&credited).iter().any(|r| r["plannedDate"] == tomorrow));
+    let home = a.request("GET", "/study", Value::Null, 200).await;
+    assert!(home.contains("已学 60 分钟") && home.contains("Agent 每日一题"));
+    sqlx::query("DELETE FROM study_records WHERE user_id=1")
+        .execute(&db)
+        .await
+        .unwrap();
     let lesson = a
         .request("GET", "/study?lesson=java-28", Value::Null, 200)
         .await;

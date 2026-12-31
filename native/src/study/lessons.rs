@@ -10,15 +10,47 @@ fn title(task: &Value) -> &str {
     field(task, "title").trim_end_matches(" · 自测")
 }
 
-pub(super) fn nav() -> Markup {
+pub(super) fn nav(date: &str, records: &Value) -> Markup {
     let count = chapters().count();
     let total: usize = chapters()
         .map(|u| quiz::questions(field(u, "id")).len())
         .sum();
+    // Interleave chapters, starting with the newest questions in each one.
+    let mut agent: Vec<_> = chapters()
+        .filter(|u| u["ai"] == true)
+        .flat_map(|u| {
+            let id = field(u, "id");
+            quiz::questions(id)
+                .iter()
+                .enumerate()
+                .rev()
+                .enumerate()
+                .map(move |(round, (i, pair))| (round, id, i + 1, pair))
+        })
+        .collect();
+    agent.sort_by_key(|item| item.0);
+    let today = date.parse::<NaiveDate>().expect("projected calendar day");
+    let daily = agent.get((today.num_days_from_ce() as usize) % agent.len().max(1));
     html! {
         nav data-courses aria-label="Java 与 Agent" {
             a href="/study?lesson=all" {(icon("notebook-text","size-5"))"课程目录" small {(count)" 课"}}
             a href="/study?exam=all" {(icon("pencil-line","size-5"))"考试题库" small {(total)" 题"}}
+        }
+        @if let Some(&(_,id,number,pair))=daily {
+            @let base=id.trim_end_matches("-recall");
+            @let done=rows(records).iter().any(|r| r["date"]==date && quiz::answered(r,pair));
+            section data-agent-daily {
+                header {
+                    strong {"Agent 每日一题"}
+                    a href="/study?exam=agent" {"全部 "(agent.len())" 题 →"}
+                }
+                p {(pair[0].as_str().unwrap_or_default())}
+                @if done {
+                    small {"今天已作答 · 在今日完成记录中查看批改"}
+                } @else {
+                    a href=(format!("/study?exam={base}&n={number}")) {"开始作答 →"}
+                }
+            }
         }
     }
 }
@@ -118,11 +150,11 @@ pub(super) fn exam(id: &str, variant: usize) -> Result<Value> {
     Ok(unit)
 }
 
-fn directory(exams: bool) -> Markup {
+fn directory(exams: bool, agent_only: bool) -> Markup {
     html! {
-        h1 {(if exams {"考试题库"} else {"课程目录"})}
+        h1 {(if agent_only {"Agent 专项练习"} else if exams {"考试题库"} else {"课程目录"})}
         p {(if exams {"选择题目开始考试。独立作答后提交，AI 会根据你的回答安排复习。"}else{"按章节学习。每课都有过程图解、可下载的 Java 示例和配套考试。"})}
-        @for ai in [true,false]{
+        @for ai in [true,false].into_iter().filter(|ai| *ai || !agent_only){
             h2 {(if ai {"Agent 与 AI 工程"}else{"Java 与后端工程"})}
             @for u in chapters().filter(|u|u["ai"]==ai){
                 @let id=field(u,"id");
@@ -150,8 +182,8 @@ pub(super) fn page(
 ) -> Result<Markup> {
     let date = field(day, "date");
     let state = json!({"date":date,"owner":owner,"tasks":[],"completed":[],"upcoming":[]});
-    let body = if base == "all" {
-        directory(is_exam)
+    let body = if base == "all" || (is_exam && base == "agent") {
+        directory(is_exam, base == "agent")
     } else {
         let id = format!("{base}-recall");
         let chapter = chapters().find(|t| t["id"] == id).ok_or_else(missing)?;
@@ -165,7 +197,7 @@ pub(super) fn page(
             html! {
                 h1 {(title(chapter))}
                 p {"第 "(index+1)" 题 / 共 "(quiz::questions(&id).len())" 题 · 交卷后计入今日用时和复习计划。同章当天多题按最低掌握程度安排。"}
-                (forms::record(0,&task,date,false))
+                (forms::record(0,&task,date,None))
             }
         } else {
             let mut read = rows(&COURSE["catalog"])
@@ -186,7 +218,7 @@ pub(super) fn page(
                     p {"已完成学习 · 可随时重读并参加章节考试"}
                     (render(base))
                 } @else {
-                    (forms::record(0,&read,date,false))
+                    (forms::record(0,&read,date,None))
                 }
             }
         }

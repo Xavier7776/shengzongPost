@@ -85,7 +85,7 @@ export default function RecordEditor({ entry, draft, early, resource, quiz, less
       if (draft && onDraftChange) onDraftChange({ ...recordFields(event.currentTarget), recordId: draft.recordId })
     }} method="post" aria-labelledby={id + '-heading'} className="mt-7 rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
       <h2 id={id + '-heading'} className="mb-5 text-xl font-bold tracking-tight">{entry ? '编辑记录' : project ? draft?.title : early ? '提前完成任务' : quiz ? '闭卷自测' : lesson ? '学习新知识' : '新增记录'}</h2>
-      {early && <p data-early-info>计入 {draft?.date} 的计划，不占用今天的学习时间。</p>}
+      {early && <p data-early-info>完成后计入今天，后续任务和复习会重新安排。</p>}
       {resource?.startsWith('https://') && <a href={resource} target="_blank" rel="noreferrer">{draft?.track === 'algorithm' ? '打开题目' : '查看学习资料'}</a>}
       {project && <ProjectGuide id={project} focus={questionRef} />}
       {lesson && <div data-quiz><p ref={questionRef} tabIndex={-1}>{lesson.lesson}</p>{lesson.code && <pre>{lesson.code}</pre>}</div>}

@@ -50,6 +50,9 @@ struct Plan {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Record {
+    #[serde(default)]
+    id: String,
+    planned_date: Option<Date>,
     date: Date,
     recorded_at: u64,
     title: String,
@@ -113,6 +116,9 @@ pub fn schedule(input: &Value) -> Reply {
             by_title.insert(format!("{base} · 复述"), u);
         }
     }
+    // A forecast completion spends time on the actual day. Only its original
+    // custom slot is consumed, even if other dates carry the same title.
+    let mut prepaid = Set::new();
     let mut history: Vec<_> = records.iter().enumerate().collect();
     history.sort_by_key(|(_, r)| (r.date, r.recorded_at));
     let mut events = history.into_iter().peekable();
@@ -170,6 +176,19 @@ pub fn schedule(input: &Value) -> Reply {
                 break;
             };
             let unit = by_title.get(r.title.as_str()).copied();
+            let planned = r
+                .planned_date
+                .or_else(|| {
+                    r.id.strip_prefix("web:early_")?
+                        .split_once('_')?
+                        .0
+                        .parse::<Date>()
+                        .ok()
+                })
+                .filter(|&day| day > r.date && day.signed_duration_since(r.date).num_days() <= 3);
+            if let Some(day) = planned {
+                prepaid.insert((day, r.title.as_str()));
+            }
             if date == r.date {
                 completed.push(index);
                 spent += r.minutes;
@@ -179,10 +198,11 @@ pub fn schedule(input: &Value) -> Reply {
                 if let Some(u) = unit {
                     used.insert(u.id.clone());
                 }
-                custom_done |= settings
-                    .extra
-                    .as_ref()
-                    .is_some_and(|extra| extra.title == r.title);
+                custom_done |= planned.is_none()
+                    && settings
+                        .extra
+                        .as_ref()
+                        .is_some_and(|extra| extra.title == r.title);
             }
             if let Some(i) = deferred
                 .iter()
@@ -275,6 +295,10 @@ pub fn schedule(input: &Value) -> Reply {
             due: 0,
         };
         if phase > 0 {
+            custom_done |= settings
+                .extra
+                .as_ref()
+                .is_some_and(|e| prepaid.contains(&(date, e.title.as_str())));
             day.fill(settings, custom_done, weekend, java)
         }
         let due = day.due;
@@ -289,7 +313,7 @@ pub fn schedule(input: &Value) -> Reply {
         if date >= first {
             days.push(
                 json!([date,{"stage":phase,"sundayRest":sunday,"budget":budget,"paused":paused,
-                "spent":spent,"dueCount":due,"tasks":tasks,"completed":completed,"quizDue":quiz_due}]),
+                "customDone":custom_done,"spent":spent,"dueCount":due,"tasks":tasks,"completed":completed,"quizDue":quiz_due}]),
             );
         }
     }
