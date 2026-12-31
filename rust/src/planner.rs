@@ -300,7 +300,7 @@ pub fn schedule(input: &Value) -> Reply {
                 .as_ref()
                 .is_some_and(|e| prepaid.contains(&(date, e.title.as_str())));
             day.reviews(budget > 0);
-            if day.remaining > 0 {
+            if budget > 0 {
                 day.fill(settings, custom_done, weekend, java);
             }
         }
@@ -533,13 +533,12 @@ impl<'a> Day<'a> {
         }
     }
     fn fill(&mut self, options: &Settings, custom_done: bool, weekend: bool, java: i32) {
-        if let Some(extra) = options
-            .extra
-            .as_ref()
-            .filter(|e| !custom_done && e.minutes <= self.remaining)
-        {
+        if let Some(extra) = options.extra.as_ref().filter(|_| !custom_done) {
             self.tasks.push(json!({"id":"custom","track":"balanced","minutes":extra.minutes,"title":extra.title,"review":false}));
             self.remaining -= extra.minutes;
+        }
+        if self.remaining <= 0 {
+            return;
         }
         for item in self.deferred {
             if item.minutes > self.remaining

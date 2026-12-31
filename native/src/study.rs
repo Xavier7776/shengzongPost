@@ -170,6 +170,15 @@ fn day_icon(day: &Value, key: &str) -> Markup {
 fn tasks(owner: i32, day: &Value, saved: &Value, records: &Value) -> Result<Markup> {
     let date = field(day, "date");
     let content = view("ui.day", day.clone(), |key| {
+        if key == "continue" {
+            return html! {
+                div data-continue {
+                    a href="/study?more=all" {"继续学习 →"}
+                    small {"自选课程和练习，不限时长和数量"}
+                    a href="/study?more=free" {"自由记录"}
+                }
+            };
+        }
         if let Some(i) = key
             .strip_prefix("completed-")
             .and_then(|i| i.parse::<usize>().ok())
@@ -235,7 +244,9 @@ pub async fn page(
     if let Some(id) = params.get("project").filter(|id| guides::has(id)) {
         day["selectedGuide"] = json!(id);
     }
-    let content = if let Some(base) = params.get("exam").or_else(|| params.get("lesson")) {
+    let content = if let Some(id) = params.get("more") {
+        lessons::more(owner, &day, &records, id)?
+    } else if let Some(base) = params.get("exam").or_else(|| params.get("lesson")) {
         lessons::page(
             owner,
             &day,

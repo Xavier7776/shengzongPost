@@ -88,7 +88,7 @@ describe('StudyPilot web plan', () => {
   })
   it('lists overdue algorithms and first Java and Agent exams together on a busy day', () => {
     const plan = defaultPlan('2026-11-17')
-    plan.days[day] = { ...defaultDay, mode: 'busy', extra: { title: '新任务', minutes: 5 } }
+    plan.days[day] = { ...defaultDay, mode: 'busy' }
     const records: SavedEntry[] = [
       { ...prior, date: '2026-11-17' },
       { ...prior, id: 'web:java', track: 'backend', title: '线程安全与竞态条件 · 理解' },
@@ -101,6 +101,14 @@ describe('StudyPilot web plan', () => {
     expect(today.tasks.every(t => t.review && t.minutes === 15)).toBe(true)
     const next = planSchedule(plan, '2026-11-19', day, '2026-11-19', records.slice(1, 3))
     expect(next.get(day)!.tasks.filter(t => t.review)).toHaveLength(2)
+  })
+  it('keeps explicitly chosen work available after meeting the daily goal', () => {
+    const plan = defaultPlan(day)
+    plan.days[day] = { ...defaultDay, minutes: 15, extra: { title: '加练', minutes: 60 } }
+    const finished = { ...prior, date: day, minutes: 90 }
+    const extra = { ...prior, id: 'web:chosen', date: day, title: '加练', minutes: 60 }
+    expect(planDay(plan, day, [finished]).tasks).toMatchObject([{ id: 'custom', minutes: 60 }])
+    expect(planDay(plan, day, [finished, extra])).toMatchObject({ spent: 150, tasks: [] })
   })
   it('leaves every fixed Sunday free, even with a day override, and carries due reviews to Monday', () => {
     const saturday = '2026-11-21'

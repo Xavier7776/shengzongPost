@@ -24,7 +24,7 @@ export function DayEditor({ value, disabled, onSave, onCancel, onReset }: {
   return <form aria-label="调整当日计划" onSubmit={submit} method="post" className="px-4 py-5 sm:px-6">
     <fieldset disabled={disabled} className="min-w-0">
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className={label}>可用时间（分钟）<input name="minutes" type="number" min={0} max={1440} placeholder="使用日常预算" className={control} defaultValue={value.minutes ?? ''} /></label>
+        <label className={label}>学习目标（分钟）<input name="minutes" type="number" min={0} max={1440} placeholder="使用日常目标" className={control} defaultValue={value.minutes ?? ''} /></label>
         <label className={label}>学习模式<select name="mode" className={control} defaultValue={value.mode}>
           {Object.entries(modeLabels).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
         </select></label>
