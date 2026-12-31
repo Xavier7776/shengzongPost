@@ -64,6 +64,7 @@ struct Preview {
 }
 #[derive(Deserialize)]
 struct PreviewTask {
+    variant: Option<usize>,
     question: Option<String>,
     id: Option<String>,
     title: String,
@@ -482,7 +483,7 @@ impl Day {
             items.push(element(
                 "p",
                 json!({"data-early-hint":true}),
-                vec![text("点击任务可提前完成，自测可预览题目，复习当天提交。")],
+                vec![text("提前完成计入今天，后续计划自动调整。自测可预览题目。")],
             ));
         }
         for (i, d) in self.upcoming.iter().enumerate() {
@@ -553,7 +554,11 @@ impl Day {
                                     element("summary",json!({"data-task-row":true}),children),
                                     element("div",json!({"data-quiz":true}),vec![
                                         paragraph("",task.question.as_deref().unwrap_or("请在复习日打开自测。")),
-                                        paragraph("mt-2 text-sm", &format!("{} 开放提交与批改，题目可能随学习进度调整。",d.label))
+                                        if let (Some(base),Some(n))=(task.id.as_deref().and_then(|s|s.strip_suffix("-recall")),task.variant) {
+                                            element("a",json!({"href":format!("/study?exam={base}&n={}",n+1),"className":"text-blue-700 underline"}),vec![text("提前作答 · 交卷计入今天")])
+                                        } else {
+                                            paragraph("mt-2 text-sm", &format!("{} 开放提交与批改，题目可能随学习进度调整。",d.label))
+                                        }
                                     ])
                                 ])];
                             } else if early {

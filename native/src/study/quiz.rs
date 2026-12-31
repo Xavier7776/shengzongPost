@@ -175,6 +175,10 @@ pub(super) fn is_answer(record: &Value) -> bool {
     record["review"] == true && attempt(record).is_some()
 }
 
+pub(super) fn answered(record: &Value, pair: &Value) -> bool {
+    record["review"] == true && attempt(record).is_some_and(|a| a.pair == pair)
+}
+
 pub(super) fn feedback(day: &Value, record: &Value) -> Markup {
     html! {
         div data-feedback {

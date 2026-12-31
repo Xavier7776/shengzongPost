@@ -76,7 +76,7 @@ pub(super) async fn generate(file: Option<&String>) -> Job<Value> {
     if exists(&db, id, &d).await? {
         return Ok(json!({"date":d,"status":"already_generated"}));
     }
-    let mut records:Vec<Value>=sqlx::query_scalar("SELECT to_jsonb(r) FROM (SELECT title,track,minutes,outcome,review,count(*) OVER () AS total,sum(minutes) OVER () AS duration FROM study_records WHERE user_id=$1 AND study_date=$2::date AND NOT sync_removed ORDER BY (outcome='again') DESC,(outcome='hinted') DESC,recorded_at,id LIMIT 60) r").bind(id).bind(&d).fetch_all(&db).await?;
+    let mut records:Vec<Value>=sqlx::query_scalar(concat!(include_str!("../../sql/actual-study-days.sql"),"SELECT to_jsonb(r) FROM (SELECT title,track,minutes,outcome,review,count(*) OVER () AS total,sum(minutes) OVER () AS duration FROM dated WHERE actual_date=$3::date ORDER BY (outcome='again') DESC,(outcome='hinted') DESC,recorded_at,id LIMIT 60) r")).bind(id).bind(crate::workspace::forecast_titles()).bind(&d).fetch_all(&db).await?;
     let count = records
         .first()
         .and_then(|r| r["total"].as_i64())

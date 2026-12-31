@@ -192,7 +192,8 @@ export default function StudyWorkspace({ owner, bank, start, initialPlan, initia
     }
     const key = planDate + '/' + task.id
     const entry = taskDrafts.current.get(key) ?? {
-      recordId: 'web:' + crypto.randomUUID(), title: task.title, date: planDate,
+      recordId: (planDate > today ? 'web:early_' + planDate + '_' : 'web:') + crypto.randomUUID(),
+      title: task.title, date: planDate > today ? today : planDate,
       track: task.track === 'balanced' ? 'other' : task.track,
       minutes: String(Math.min(task.minutes, limits.minutes)), review: task.review || Boolean(task.practice),
       outcome: '', note: '',
@@ -232,7 +233,7 @@ export default function StudyWorkspace({ owner, bank, start, initialPlan, initia
       setRecordList(previous => [...(previous ?? noRecords).filter(record => record.id !== id), { ...recorded, revision: 1 }]
         .sort((a, b) => b.date.localeCompare(a.date) || b.recordedAt - a.recordedAt))
       setRecordDraft(null)
-      setNotice(recordDraft && recordDraft.planDate > today ? `已提前完成，计入 ${recorded.date} 的计划。` : '学习已记录，后续安排已更新。')
+      setNotice(recordDraft && recordDraft.planDate > today ? '已计入今天的学习记录，后续计划已更新。' : '学习已记录，后续安排已更新。')
       window.requestAnimationFrame(() => document.getElementById(recorded.date > today ? `forecast-${recorded.date}` : 'day-plan-heading')?.focus())
       await refreshRecords().catch(() => undefined)
     })

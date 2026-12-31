@@ -167,10 +167,12 @@ fn submit(e: Event) -> Option<()> {
         }
         let parent = f.parent_element()?;
         let id = parent.get_attribute("data-id").unwrap_or_else(|| {
-            let uid = format!(
-                "web:{}",
-                win().crypto().expect("secure context").random_uuid()
-            );
+            let uuid = win().crypto().expect("secure context").random_uuid();
+            let uid = if early {
+                format!("web:early_{}_{uuid}", val("planned"))
+            } else {
+                format!("web:{uuid}")
+            };
             let _ = parent.set_attribute("data-id", &uid);
             uid
         });
@@ -198,7 +200,7 @@ fn submit(e: Event) -> Option<()> {
             && s["tasks"].as_array()?.len() == 1)
             .then_some(id);
         let message = if early {
-            format!("已提前完成，计入 {} 的计划。", val("date"))
+            "已计入今天的学习记录，后续计划已更新。".to_owned()
         } else {
             "学习已记录，后续安排已更新。".into()
         };

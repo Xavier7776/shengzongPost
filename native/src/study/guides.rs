@@ -84,7 +84,8 @@ mod tests {
             }
             assert_eq!(rows(&guide["steps"]).len(), 3);
             for early in [false, true] {
-                let editor = forms::record(0, task, "2026-12-31", early).into_string();
+                let editor = forms::record(0, task, "2026-12-31", early.then_some("2027-01-01"))
+                    .into_string();
                 assert!(editor.contains(field(guide, "scenario")));
                 assert!(
                     editor.contains("实践记录")

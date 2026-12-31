@@ -23,7 +23,7 @@ pub(super) fn options(items: &[(&str, &str)], current: &str) -> Markup {
 fn cancel() -> Markup {
     html! {button type="button" class=(button(false)) data-action="cancel"{"取消"}}
 }
-pub fn record(i: usize, t: &Value, date: &str, early: bool) -> Markup {
+pub fn record(i: usize, t: &Value, date: &str, forecast: Option<&str>) -> Markup {
     let unit = field(t, "id");
     let project = guides::has(unit);
     let lesson = unit
@@ -31,8 +31,9 @@ pub fn record(i: usize, t: &Value, date: &str, early: bool) -> Markup {
         .filter(|base| quiz::LESSONS[format!("{base}-recall")].is_object());
     let standalone = t["standalone"] == true;
     let question = t["question"].as_str();
-    let id = if early {
-        format!("early-{i}-{date}")
+    let early = forecast.is_some();
+    let id = if let Some(planned) = forecast {
+        format!("early-{i}-{planned}")
     } else {
         format!("record-{i}")
     };
@@ -51,8 +52,9 @@ pub fn record(i: usize, t: &Value, date: &str, early: bool) -> Markup {
     html! {div id=(id) class="col-span-full [&>form]:mt-1" data-editor{
         form method="post" data-record=(i) data-early[early] class="mt-7 rounded-xl border border-slate-200 bg-white p-4 sm:p-6" aria-label=(heading){
             h2 tabindex="-1" class="mb-5 text-xl font-bold tracking-tight"{(heading)}
-            @if early {
-                p data-early-info{"计入 "(date)" 的计划，不占用今天的学习时间。"}
+            @if let Some(planned) = forecast {
+                input type="hidden" name="planned" value=(planned);
+                p data-early-info{"原计划 "(planned)"。完成后计入今天，后续任务和复习会重新安排。"}
             }
             @if early && lesson.is_none() {
                 @if let Some(url)=t["href"].as_str().filter(|url|url.starts_with("https://")){

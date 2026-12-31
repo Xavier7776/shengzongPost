@@ -91,7 +91,20 @@ async fn handle(
     };
     let mut answer = false;
     if write {
-        let payload = body(raw, limit).await?;
+        let mut payload = body(raw, limit).await?;
+        if op == "study.records.write"
+            && payload["type"] == "create"
+            && field(&payload["entry"], "id").starts_with("web:early_")
+        {
+            let now = chrono::Utc::now();
+            let day = (now + chrono::Duration::hours(8)).date_naive();
+            if field(&payload["entry"], "date") != day.to_string() {
+                return reply(
+                    json!({"status":409,"body":{"error":"日期已变化，请刷新后再记录。"}}),
+                );
+            }
+            payload["entry"]["recordedAt"] = now.timestamp_millis().into();
+        }
         if op == "study.records.write" && payload["type"] == "regrade" {
             return grade(field(&payload, "id").to_owned()).await;
         }
@@ -163,10 +176,17 @@ async fn handle(
         &json!({"op":op,"context":plan["context"],"values":[result]}),
     )?)
 }
+pub(crate) fn forecast_titles() -> Vec<&'static str> {
+    rows(&study::COURSE["catalog"])
+        .iter()
+        .filter(|u| !field(u, "id").ends_with("-recall"))
+        .map(|u| field(u, "title"))
+        .collect()
+}
 pub async fn records(db: &PgPool, id: i32) -> Result<Value> {
-    Ok(Value::Array(sqlx::query_scalar("SELECT jsonb_build_object('id',id,'date',study_date,'title',title,'track',track,'minutes',minutes,'outcome',outcome,'note',note,'review',review,'recordedAt',recorded_at,'revision',revision)
-        FROM study_records WHERE user_id=$1 AND NOT sync_removed ORDER BY study_date DESC,recorded_at DESC,id DESC")
-        .bind(id).fetch_all(db).await?))
+    Ok(Value::Array(sqlx::query_scalar(concat!(include_str!("../sql/actual-study-days.sql"),"SELECT jsonb_build_object('id',id,'date',actual_date,'plannedDate',NULLIF(study_date,actual_date),'title',title,'track',track,'minutes',minutes,'outcome',outcome,'note',note,'review',review,'recordedAt',recorded_at,'revision',revision)
+        FROM dated ORDER BY actual_date DESC,recorded_at DESC,id DESC"))
+        .bind(id).bind(forecast_titles()).fetch_all(db).await?))
 }
 pub async fn load(db: &PgPool, id: i32) -> Result<Value> {
     let Some((v, rev)) = sqlx::query_as::<_, (Value, i32)>(
