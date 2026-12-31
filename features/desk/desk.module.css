@@ -346,6 +346,14 @@ body:has(.dialog[open]) {overflow:hidden}
 .tasks [data-continue] a:first-child {padding:0 16px;background:#0968b2;border-radius:9px;color:#fff}
 .tasks [data-continue] a:last-child {margin-left:auto}
 .tasks [data-continue] small {font-size:14px;color:#4e6580}
+.tasks [data-suggestion] {display:flex;align-items:center;justify-content:space-between;gap:14px;padding:20px clamp(16px,3vw,24px);background:#f5faff;color:#102e4c}
+.tasks [data-suggestion]:hover {background:#eaf5ff}
+.tasks [data-suggestion] small {font-size:14px;font-weight:550;color:#36648b}
+.tasks [data-suggestion] strong {display:block;margin-top:5px;font-size:18px;line-height:1.5;overflow-wrap:anywhere}
+.tasks [data-suggestion] b {flex:none;border-radius:9px;padding:11px 16px;background:#0968b2;color:white;font-size:15px;font-weight:600}
+.tasks [data-suggestion]+[data-continue] {padding-block:5px}
+.tasks [data-suggestion]+[data-continue] a:first-child {padding:0;background:none;color:#085b9a}
+@media(max-width:480px){.tasks [data-suggestion] {align-items:flex-start;flex-direction:column}.tasks [data-suggestion] b {width:100%;text-align:center}}
 @media(max-width:560px){.tasks [data-continue] small {order:3;width:100%}}
 .tasks [data-courses] {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .tasks [data-courses] a {

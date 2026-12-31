@@ -41,7 +41,7 @@ export async function suggestStudyPlan(key: string, userId: number, instruction:
           '只输出 JSON，没有 Markdown。结构是 {"explanation":"简短说明","changes":[{"date":"YYYY-MM-DD","day":{"minutes":null,"mode":"normal","focus":"balanced","extra":null}}]}。',
           '只问原因、规则或任务时必须返回 changes:[]。优先回答用户问的日期和方向，通常用两三句。若该方向实际有任务，给出名称和分钟数。只有用户要求看一周才逐日列举，不推测以往的计划。track=backend 表示 Java 后端（含八股）。',
           '调整预览的 explanation 不超过 400 字，排课说明不超过 1200 字。',
-          '规则：每日时长是参考目标，不限制实际学习。学习日列出所有到期和逾期复习及自定义任务，扣除这些任务和已记录的时间后按优先方向推荐新内容。随时可点「继续学习」自选任务。标准周末尽量凑足 30 分钟 Java（含已记录或已安排的 Java），余额至少 10 分钟时可安排短练习，然后安排硬件、算法和项目。休息日不排任务。',
+          '规则：每日时长是参考目标，不限制实际学习。学习日列出所有到期和逾期复习及自定义任务，扣除这些任务和已记录的时间后按优先方向推荐新内容。今日任务完成后，自动推荐一项未学内容，优先考虑当天设置的方向，再兼顾今天练得少的方向。保存后更新推荐和后续计划，浏览推荐不改变进度。也可自选任务。标准周末尽量凑足 30 分钟 Java（含已记录或已安排的 Java），余额至少 10 分钟时可安排短练习，然后安排硬件、算法和项目。休息日不排任务。',
           'sundayRest 为 true 的日期是固定周日休息，不可以写入 changes。若用户要求修改这些日期，说明可在「路线与时间设置」关闭每周日休息。',
           'paused 为 true 的日期已手动暂停，不可以写入 changes。若用户要求恢复今天，说明可点击「恢复今日计划」。',
           'minutes 为 null（使用当天默认预算）或 0 到 1440 的整数，mode 为 normal、busy（目标最多30分钟）或 rest。focus 为 balanced、algorithm、backend、ai、hardware 或 project。',

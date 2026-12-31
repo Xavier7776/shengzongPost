@@ -172,9 +172,11 @@ fn tasks(owner: i32, day: &Value, saved: &Value, records: &Value) -> Result<Mark
     let content = view("ui.day", day.clone(), |key| {
         if key == "continue" {
             return html! {
+                @let recommended = day["suggestion"].is_object();
+                @if recommended { (lessons::suggestion(&day["suggestion"])) }
                 div data-continue {
-                    a href="/study?more=all" {"继续学习 →"}
-                    small {"自选课程和练习，不限时长和数量"}
+                    a href="/study?more=all" {(if recommended {"自选其他内容"} else {"继续学习 →"})}
+                    @if !recommended {small {"自选课程和练习，不限时长和数量"}}
                     a href="/study?more=free" {"自由记录"}
                 }
             };
@@ -360,6 +362,57 @@ mod tests {
             today.contains("反转后半段") && today.contains("leetcode.cn/problems/rotate-image/")
         );
         assert!(future.contains("data-task-row") && future.contains("early/"));
+    }
+
+    #[test]
+    fn suggestions_rotate_only_after_saving_and_leave_completion_intact() {
+        let date = "2026-12-30";
+        let mut plan = json!({"snapshot":{"startDate":date,"weekdayMinutes":30,
+            "weekendMinutes":30,"sundayRest":false,"days":{}}});
+        let mut records = json!([]);
+        let initial = project_on(date, &mut plan, &records);
+        assert!(initial["suggestion"].is_null());
+        let mut next = initial["tasks"][0].clone();
+        assert_eq!(next["id"], "lc-1");
+        for (i, id) in ["java-28-read", "java-1-read", "project-1"]
+            .iter()
+            .enumerate()
+        {
+            records
+                .as_array_mut()
+                .unwrap()
+                .push(json!({"date":date,"recordedAt":i+1,
+                "id":format!("web:{i}"),"title":next["title"],"track":next["track"],
+                "outcome":"independent","minutes":next["minutes"]}));
+            let day = project_on(date, &mut plan, &records);
+            assert_eq!(day, project_on(date, &mut plan, &records));
+            assert_eq!(day["suggestion"]["id"], *id);
+            assert!(rows(&day["tasks"]).is_empty());
+            assert_eq!(rows(&day["completed"]).len(), i + 1);
+            let tomorrow = rows(&day["upcoming"][0]["tasks"]);
+            assert_eq!(
+                tomorrow.iter().filter(|t| t["review"] == true).count(),
+                i + 1
+            );
+            assert!(
+                !tomorrow
+                    .iter()
+                    .any(|t| t["id"] == next["id"] && t["review"] != true)
+            );
+            if i > 0 {
+                assert!(tomorrow.iter().any(|t| t["id"] == "java-28-recall"));
+            }
+            next = day["suggestion"].clone();
+        }
+        plan["snapshot"]["days"][date] = json!({"mode":"normal","focus":"algorithm"});
+        let focused = project_on(date, &mut plan, &records);
+        assert_eq!(focused["suggestion"]["track"], "algorithm");
+        assert_ne!(focused["suggestion"]["id"], "lc-1");
+        plan["snapshot"]["days"][date]["mode"] = json!("rest");
+        assert!(project_on(date, &mut plan, &records)["suggestion"].is_null());
+        plan["snapshot"]["days"][date]["mode"] = json!("normal");
+        plan["snapshot"]["pauses"][date] = json!([]);
+        assert!(project_on(date, &mut plan, &records)["suggestion"].is_null());
     }
 
     #[test]
@@ -557,6 +610,7 @@ mod tests {
         for (i, id) in ["java-28-recall", "java-7-recall"].iter().enumerate() {
             let day = project_on(date, &mut plan, &records);
             assert_eq!(day["dueCount"], 2 - i);
+            assert!(day["suggestion"].is_null());
             assert_eq!(day["tasks"][0]["id"], *id);
             let html = tasks(1, &day, &plan, &records)
                 .unwrap_or_else(|e| panic!("{}", e.1))
@@ -575,6 +629,7 @@ mod tests {
         let done = project_on(date, &mut plan, &records);
         assert_eq!(done["spent"], 55);
         assert_eq!(done["dueCount"], 0);
+        assert!(done["suggestion"].is_object());
         assert!(rows(&done["tasks"]).is_empty());
         // Both ungraded attempts are due for another try tomorrow.
         assert_eq!(rows(&done["upcoming"][0]["tasks"]).len(), 2);

@@ -178,6 +178,27 @@ fn selectable() -> impl Iterator<Item = &'static Value> {
         .filter(|u| !field(u, "id").ends_with("-recall"))
 }
 
+fn study_link(key: &str) -> String {
+    if let Some(base) = key.strip_suffix("-read") {
+        format!("/study?lesson={base}")
+    } else {
+        format!("/study?more={key}")
+    }
+}
+
+pub(super) fn suggestion(unit: &Value) -> Markup {
+    let track = field(unit, "track");
+    html! {
+        a data-suggestion href=(study_link(field(unit, "id"))) {
+            span {
+                small {"推荐下一项 · "(label(&TRACKS,track))" · 约 "(unit["minutes"])" 分钟"}
+                strong {(field(unit, "title").trim_end_matches(" · 理解"))}
+            }
+            b {(if track == "algorithm" {"开始练习"} else {"开始学习"})" →"}
+        }
+    }
+}
+
 pub(super) fn more(owner: i32, day: &Value, records: &Value, id: &str) -> Result<Markup> {
     let date = field(day, "date");
     let studied: std::collections::HashSet<_> = rows(records)
@@ -195,9 +216,7 @@ pub(super) fn more(owner: i32, day: &Value, records: &Value, id: &str) -> Result
                     summary {(*name) small {(units.len())" 项"}}
                     div data-questions {
                         @for u in units {
-                            @let key=field(u,"id");
-                            @let href=if let Some(base)=key.strip_suffix("-read") {format!("/study?lesson={base}")} else {format!("/study?more={key}")};
-                            a href=(href) {
+                            a href=(study_link(field(u,"id"))) {
                                 small {(if studied.contains(field(u,"title")) {"再练习"} else {"开始"})}
                                 span {(field(u,"title").trim_end_matches(" · 理解"))}
                             }
