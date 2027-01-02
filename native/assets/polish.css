@@ -691,6 +691,8 @@ html[data-home] #signature {
 
 .ms-hero.is-earth-live {
   cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .ms-hero.is-earth-dragging {

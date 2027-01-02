@@ -250,19 +250,17 @@ fn changed() {
     GENERATION.set(GENERATION.get().wrapping_add(1));
     cancel_timer(&COUNT_TIMER);
     COUNT_CB.with(|cb| {
-        if let Ok(id) = win().set_timeout_with_callback_and_timeout_and_arguments_0(
-            cb.as_ref().unchecked_ref(),
-            250,
-        ) {
+        if let Ok(id) = win()
+            .set_timeout_with_callback_and_timeout_and_arguments_0(cb.as_ref().unchecked_ref(), 250)
+        {
             COUNT_TIMER.set(Some(id));
         }
     });
     cancel_timer(&SAVE_TIMER);
     SAVE_CB.with(|cb| {
-        if let Ok(id) = win().set_timeout_with_callback_and_timeout_and_arguments_0(
-            cb.as_ref().unchecked_ref(),
-            750,
-        ) {
+        if let Ok(id) = win()
+            .set_timeout_with_callback_and_timeout_and_arguments_0(cb.as_ref().unchecked_ref(), 750)
+        {
             SAVE_TIMER.set(Some(id));
         }
     });
@@ -639,10 +637,9 @@ fn search(query: String) {
     }
     SEARCH_QUERY.with_borrow_mut(|s| *s = query);
     SEARCH_CB.with(|cb| {
-        if let Ok(id) = win().set_timeout_with_callback_and_timeout_and_arguments_0(
-            cb.as_ref().unchecked_ref(),
-            260,
-        ) {
+        if let Ok(id) = win()
+            .set_timeout_with_callback_and_timeout_and_arguments_0(cb.as_ref().unchecked_ref(), 260)
+        {
             SEARCH_TIMER.set(Some(id));
         }
     });

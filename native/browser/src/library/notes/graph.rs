@@ -125,7 +125,11 @@ fn highlight_in_place(g: &Graph) {
     }
 }
 fn position_node(el: &Element, x: f64, y: f64) {
-    set(el, "style", format!("transform:translate3d({x:.1}px,{y:.1}px,0)"));
+    set(
+        el,
+        "style",
+        format!("transform:translate3d({x:.1}px,{y:.1}px,0)"),
+    );
 }
 fn update_edge(path: &Element, g: &Graph, a: &str, b: &str, strong: bool) {
     let (x, y) = g.map.shifted(a, &g.offset);

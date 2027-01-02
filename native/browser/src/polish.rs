@@ -1126,9 +1126,8 @@ fn init_hero_earth() -> Result<(), JsValue> {
             let p0 = sample(t0);
             let p1 = sample(t1);
             let fi = idx as f32;
-            arc_verts.extend_from_slice(&[
-                p0[0], p0[1], p0[2], t0, fi, p1[0], p1[1], p1[2], t1, fi,
-            ]);
+            arc_verts
+                .extend_from_slice(&[p0[0], p0[1], p0[2], t0, fi, p1[0], p1[1], p1[2], t1, fi]);
         }
     }
     let mut pt_verts = Vec::with_capacity(hubs.len() * 5);
@@ -1195,7 +1194,7 @@ fn init_hero_earth() -> Result<(), JsValue> {
         accent: earth_accent_rgb(&key),
         tex_mix: 0.0,
         smooth_mix: 0.0,
-        rot_x: -1.75,
+        rot_x: 1.92,
         rot_y: -0.22,
         drag_vel: 0.0,
         tilt_x: 0.0,
