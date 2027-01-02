@@ -300,11 +300,21 @@ fn home_sources() {
 }
 pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
     let options = json!({"pageSize":4,"sort":"stars"});
-    let (posts, skills, slides) = tokio::join!(
+    let (posts, skills, slides, tags, counts) = tokio::join!(
         data::posts(&pool, None, Some(4), 0, false),
         data::skills(&pool, &options),
-        data::list(&pool, "getEnabledHeroSlides")
+        data::list(&pool, "getEnabledHeroSlides"),
+        data::tags(&pool),
+        sqlx::query_scalar::<_, Value>(
+            "SELECT jsonb_build_array(\
+             (SELECT COUNT(*) FROM posts WHERE published),\
+             (SELECT COUNT(*) FROM skills),\
+             (SELECT COUNT(*) FROM projects WHERE enabled),\
+             (SELECT COUNT(*) FROM gallery_images))",
+        )
+        .fetch_one(&pool)
     );
+    let counts = counts.unwrap_or_else(|_| json!([0, 0, 0, 0]));
     let blogs = section(
         "最近洞察",
         "blog",
@@ -331,22 +341,181 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
         slides = serde_json::from_str(include_str!("../assets/slides.json")).expect("slides")
     }
     slides.iter_mut().for_each(responsive_slide);
-    let hero = view("ui.hero", json!({"slides":slides}), |slot| match slot {
-        "arrow" => icon(
-            "arrow-right",
-            "w-4 h-4 group-hover:translate-x-1 transition-transform",
-        ),
-        "pen" => icon("notebook-pen", "size-4"),
-        "left" => icon("chevron-left", "w-5 h-5 text-gray-700"),
-        _ => icon("chevron-right", "w-5 h-5 text-gray-700"),
-    })?;
-    let page_body = view("ui.home", Value::Null, |slot| match slot {
-        "hero" => {
-            html! {div id="slides" data-items=(serde_json::to_string(&slides).unwrap()){(hero)}}
+    let mut ribbon: Vec<String> = [
+        "RUST AXUM",
+        "WEBASSEMBLY",
+        "AI AGENT",
+        "MULTI-AGENT",
+        "LONG-TERM MEMORY",
+        "BAYER 4×4 DITHER",
+        "3D PARALLAX",
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .collect();
+    for t in tags.unwrap_or_default().iter().take(6) {
+        let name = field(t, "tag").trim();
+        if !name.is_empty() && !ribbon.iter().any(|x| x.eq_ignore_ascii_case(name)) {
+            ribbon.push(name.to_uppercase());
         }
-        "blog" => blogs.clone(),
-        "skills" => skills.clone(),
-        _ => icon("chevron-right", "shrink-0"),
-    })?;
+    }
+    let page_body = html! {
+        div {
+            section class="ms-hero" aria-label="MindStack 首页主视觉"{
+                div class="ms-hero-inner"{
+                    div class="ms-hero-copy"{
+                        span class="ms-hero-eyebrow"{ i{} "RUST AXUM + WEBASSEMBLY" }
+                        h1 class="ms-hero-title"{
+                            "MindStack" span class="ms-hero-dot" aria-hidden="true"{}
+                        }
+                        p class="ms-hero-sub"{
+                            "关于 AI Agent 工程、原生 Rust 架构、深度学习与数字美学的个人实验场。"
+                        }
+                        div class="ms-hero-stats"{
+                            span{ strong{(counts[0].as_u64().unwrap_or_default())} "篇随笔" }
+                            span{ strong{(counts[1].as_u64().unwrap_or_default())} "个 Skills" }
+                            span{ strong{(counts[2].as_u64().unwrap_or_default())} "项作品" }
+                            span{ strong{(counts[3].as_u64().unwrap_or_default())} "张存档" }
+                        }
+                        div class="ms-hero-actions"{
+                            a href="/work" class="ms-hero-primary"{
+                                "查看作品" (icon("arrow-right","w-4 h-4"))
+                            }
+                            a href="/blog" class="ms-hero-secondary"{"技术随笔"}
+                            a href="/notes" class="ms-hero-secondary"{
+                                (icon("notebook-pen","w-3.5 h-3.5")) "知屿笔记"
+                            }
+                            a href="/skills/research" class="ms-hero-secondary"{"Research"}
+                        }
+                    }
+                    figure class="ms-hero-stage"{
+                        canvas data-hero-sculpt="" class="ms-hero-sculpt" role="img" aria-label="可拖动的三维线框雕塑"{}
+                        figcaption class="ms-hero-caption"{
+                            span data-sculpt-label=""{ b{"FIG. 01"} "  TREFOIL KNOT" }
+                            button type="button" data-sculpt-prev="" class="ms-sculpt-btn" aria-label="上一个形态"{"←"}
+                            button type="button" data-sculpt-next="" class="ms-sculpt-btn" aria-label="下一个形态"{"→"}
+                        }
+                    }
+                    div class="ms-hero-dock"{
+                        div class="ms-accent-group"{
+                            span{"主题色"}
+                            @for (key, label, hex, active) in [
+                                ("lime", "电光酸橙", "#b6ff3b", true),
+                                ("cobalt", "极客冰蓝", "#38bdf8", false),
+                                ("crimson", "编辑朱红", "#ff4d2e", false),
+                                ("gold", "奢牌鎏金", "#c9a25e", false),
+                            ] {
+                                button type="button" class="ms-accent-chip" data-home-accent=(key) data-label=(label) style=(format!("--chip:{hex}")) aria-label=(label) aria-pressed=(active) title=(label){}
+                            }
+                            span data-accent-name="" class="ms-accent-name"{"电光酸橙"}
+                        }
+                        div class="ms-dock-links"{
+                            a href="#showcase"{"画册手风琴"}
+                            a href="#lab-bento"{"互动实验"}
+                            a href="/gallery"{"视觉存档"}
+                            a href="/exams"{"考证练习室"}
+                        }
+                    }
+                }
+            }
+            div class="ms-home-ribbon" aria-label="技术关键词"{
+                div class="ms-marquee ms-edge-fade"{
+                    div class="ms-marquee-track"{
+                        div class="ms-marquee-group"{
+                            @for term in &ribbon {
+                                span class="ms-ribbon-pill"{ i{} (term) }
+                            }
+                        }
+                        div class="ms-marquee-group" aria-hidden="true"{
+                            @for term in &ribbon {
+                                span class="ms-ribbon-pill"{ i{} (term) }
+                            }
+                        }
+                    }
+                }
+            }
+            section id="showcase" class="ms-home-showcase"{
+                div class="max-w-6xl mx-auto px-6"{
+                    div class="mb-8 flex items-end justify-between gap-4"{
+                        div{
+                            p class="font-mono text-[10px] font-bold uppercase tracking-[0.35em] text-blue-600 mb-2"{"VISUAL CURATION"}
+                            h2 class="text-3xl md:text-4xl font-black tracking-tight text-gray-900"{"摄影与灵感画册"}
+                        }
+                        a href="/gallery" class="group inline-flex min-h-11 shrink-0 items-center font-bold text-blue-600 hover:text-blue-700"{
+                            "进入画廊" (icon("chevron-right","ml-1 size-5 transition-transform group-hover:translate-x-1"))
+                        }
+                    }
+                    div class="ms-home-accordion" aria-label="精选视觉手风琴"{
+                        @for (i, slide) in slides.iter().take(5).enumerate() {
+                            @let src = field(slide, "src");
+                            @let title = field(slide, "title");
+                            @let sub = field(slide, "subtitle");
+                            a href="/gallery" class=(if i == 0 { "ms-home-slice is-active" } else { "ms-home-slice" }){
+                                img src=(src) srcset=[slide["srcSet"].as_str()] sizes=[slide["sizes"].as_str()] alt=(title) loading=(if i == 0 { "eager" } else { "lazy" }) decoding="async";
+                                div class="ms-home-slice-text"{
+                                    span class="ms-home-slice-index"{(format!("{:02}", i + 1))}
+                                    strong{(title)}
+                                    @if !sub.is_empty(){ p{(sub)} }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            section id="lab-bento" class="ms-bento-section"{
+                div class="max-w-6xl mx-auto px-6"{
+                    div class="ms-bento"{
+                        div class="ms-bento-ascii"{
+                            div class="flex items-start justify-between gap-3"{
+                                div{
+                                    p class="font-mono text-[10px] font-bold uppercase tracking-[0.3em] text-sky-400 mb-1.5"{"ASCII ENGINE"}
+                                    h3 class="text-xl font-black tracking-tight text-white"{"AI Skills & Trending"}
+                                    p class="text-xs text-slate-400 mt-1"{"点击右侧/下方字符画切换 3D 圆环与波浪"}
+                                }
+                                a href="/skills" class="shrink-0 text-xs font-bold text-sky-400 hover:text-sky-300"{"进入 →"}
+                            }
+                            canvas data-ascii-canvas="" class="ms-ascii-canvas" role="img" aria-label="实时 ASCII 字符动画"{"ASCII"}
+                            div class="flex items-center gap-3 text-xs font-semibold text-slate-300"{
+                                a href="/skills" class="hover:text-white"{"每日榜单"}
+                                span class="opacity-30"{"/"}
+                                a href="/skills?view=skills" class="hover:text-white"{"技能库"}
+                                span class="opacity-30"{"/"}
+                                a href="/skills/research" class="hover:text-white"{"Research 工作台"}
+                            }
+                        }
+                        a href="/exams" class="ms-bento-poster" data-parallax-poster=""{
+                            div class="ms-poster-inner"{
+                                div class="ms-poster-ring" aria-hidden="true"{}
+                                div class="ms-poster-ring ms-poster-ring-sm" aria-hidden="true"{}
+                                div class="ms-poster-copy"{
+                                    p class="font-mono text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-300 mb-3"{"3D PARALLAX LAB"}
+                                    h3 class="text-2xl font-black tracking-tight text-white mb-2"{"考证练习室"}
+                                    p class="text-sm text-emerald-100/80 leading-relaxed"{"8 科免费试做 · AI 论文诊断 · 自定义题库生成"}
+                                }
+                                div class="ms-poster-copy flex items-center justify-between text-xs font-bold text-emerald-200"{
+                                    span{"移动指针感受多层景深"}
+                                    span{"进入 →"}
+                                }
+                                div class="ms-poster-glare" aria-hidden="true"{}
+                            }
+                        }
+                        div class="ms-bento-dither"{
+                            div{
+                                p class="font-mono text-[10px] font-bold uppercase tracking-[0.26em] text-gray-500 mb-1"{"BAYER 4×4"}
+                                h3 class="text-lg font-black tracking-tight text-gray-900"{"实验与关于"}
+                            }
+                            canvas data-dither-canvas="" class="ms-dither-canvas" role="img" aria-label="暖纸印刷点阵交互画布"{"BAYER"}
+                            div class="flex items-center justify-between text-xs font-bold text-gray-600"{
+                                a href="/projects" class="hover:text-blue-600"{"关于我 →"}
+                                a href="/labs/drone.html" class="hover:text-blue-600"{"无人机实验 →"}
+                            }
+                        }
+                    }
+                }
+            }
+            (blogs)
+            (skills)
+        }
+    };
     page("/", "MindStack", page_body)
 }
