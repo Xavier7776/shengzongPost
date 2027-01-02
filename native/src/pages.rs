@@ -381,23 +381,6 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                     img src=(hero_src) srcset=(hero_set) sizes="100vw" alt="深空视角下的地球夜间神经网络光轨" fetchpriority="high" decoding="async";
                 }
                 canvas data-hero-earth="" class="ms-hero-earth" aria-hidden="true"{}
-                div class="ms-earth-pins" data-earth-pins="" aria-hidden="true"{
-                    @for (label, lat, lon) in [
-                        ("北京", "39.90", "116.41"),
-                        ("上海", "31.23", "121.47"),
-                        ("青藏高原", "32.50", "88.00"),
-                        ("东京", "35.68", "139.69"),
-                        ("新加坡", "1.35", "103.82"),
-                        ("伦敦", "51.51", "-0.13"),
-                        ("旧金山", "37.77", "-122.42"),
-                        ("纽约", "40.71", "-74.01"),
-                        ("悉尼", "-33.87", "151.21"),
-                    ] {
-                        span class="ms-earth-pin" data-pin="" data-lat=(lat) data-lon=(lon){
-                            i{} (label)
-                        }
-                    }
-                }
                 div class="ms-hero-inner"{
                     div class="ms-hero-content"{
                         button type="button" data-scramble-eyebrow="" class="ms-scramble-btn" aria-label="切换并解码技术标语"{
@@ -420,18 +403,18 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                             a href="/gallery" class="ms-hero-secondary"{"视觉存档"}
                         }
                         div class="ms-hero-region-bar"{
-                            div class="ms-region-group" role="group" aria-label="地球观测地区"{
+                            div class="ms-region-group" role="group" aria-label="轨道视角切换"{
                                 @for (key, label, active) in [
-                                    ("east-asia", "东亚", true),
-                                    ("europe", "欧洲", false),
-                                    ("americas", "北美", false),
+                                    ("eurasia", "欧亚金带", true),
+                                    ("east-asia", "亚太夜轨", false),
+                                    ("americas", "美洲海岸", false),
                                 ] {
                                     button type="button" class="ms-region-btn" data-earth-region=(key) aria-pressed=(active){
                                         (label)
                                     }
                                 }
                             }
-                            span class="ms-hero-hint"{ i{} "拖拽旋转地球 · 4K NASA 真实地形与地区标注" }
+                            span class="ms-hero-hint"{ i{} "拖拽滑行低地球轨道 · 4K ISS 实时日出地平线" }
                         }
                     }
                     div class="ms-hero-dock"{
@@ -473,7 +456,7 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
             }
             section id="showcase" class="ms-home-showcase"{
                 div class="max-w-7xl mx-auto px-6"{
-                    div class="mb-8 flex items-end justify-between gap-4"{
+                    div class="mb-8 flex items-end justify-between gap-4" data-scroll-reveal="head"{
                         div{
                             p class="ms-home-eyebrow-dark"{"SYSTEMS & CURATION"}
                             h2 class="ms-home-heading"{"核心研究与工程矩阵"}
@@ -482,11 +465,11 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                             "查看全部作品" (icon("chevron-right","ml-1 size-5 transition-transform group-hover:translate-x-1"))
                         }
                     }
-                    div class="ms-home-accordion" aria-label="核心主题 4K 视觉画册"{
+                    div class="ms-home-accordion" data-scroll-unfold="" aria-label="核心主题 4K 视觉画册"{
                         @for (i, (id, tag, title, sub, target, alt)) in showcase.iter().enumerate() {
                             @let (src, srcset) = unsplash_4k(id);
                             a href=(target) class=(if i == 0 { "ms-home-slice is-active" } else { "ms-home-slice" }){
-                                img src=(src) srcset=(srcset) sizes="(max-width: 767px) 80vw, 60vw" alt=(alt) loading=(if i == 0 { "eager" } else { "lazy" }) decoding="async";
+                                img data-scroll-parallax="26" src=(src) srcset=(srcset) sizes="(max-width: 767px) 80vw, 60vw" alt=(alt) loading=(if i == 0 { "eager" } else { "lazy" }) decoding="async";
                                 div class="ms-home-slice-text"{
                                     div class="ms-home-slice-meta"{
                                         span class="ms-home-slice-index"{(format!("{:02}", i + 1))}
@@ -502,7 +485,7 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
             }
             section id="systems" class="ms-systems-section" data-home-spot=""{
                 div class="max-w-7xl mx-auto px-6"{
-                    div class="mb-8 flex items-end justify-between gap-4"{
+                    div class="mb-8 flex items-end justify-between gap-4" data-scroll-reveal="head"{
                         div{
                             p class="ms-home-eyebrow-dark"{"FLAGSHIP ARCHITECTURE"}
                             h2 class="ms-home-heading"{"核心系统架构剖析"}
@@ -512,7 +495,7 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                         }
                     }
                     div class="ms-systems-grid"{
-                        a href="/work" class="ms-spot-card ms-sys-card"{
+                        a href="/work" class="ms-spot-card ms-sys-card" data-scroll-reveal=""{
                             div class="ms-spot-inner"{
                                 div{
                                     div class="ms-sys-head"{ span class="ms-sys-idx"{"01"} span class="ms-sys-tag"{"AGENTIC RAG"} }
@@ -534,7 +517,7 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                                 span class="ms-sys-cta"{ "查看架构详情" span{"↗"} }
                             }
                         }
-                        a href="/work" class="ms-spot-card ms-sys-card"{
+                        a href="/work" class="ms-spot-card ms-sys-card" data-scroll-reveal=""{
                             div class="ms-spot-inner"{
                                 div{
                                     div class="ms-sys-head"{ span class="ms-sys-idx"{"02"} span class="ms-sys-tag"{"NATIVE ENGINE"} }
@@ -556,7 +539,7 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                                 span class="ms-sys-cta"{ "探索技术栈" span{"↗"} }
                             }
                         }
-                        a href="/notes" class="ms-spot-card ms-sys-card"{
+                        a href="/notes" class="ms-spot-card ms-sys-card" data-scroll-reveal=""{
                             div class="ms-spot-inner"{
                                 div{
                                     div class="ms-sys-head"{ span class="ms-sys-idx"{"03"} span class="ms-sys-tag"{"ZHIYU NOTES"} }
@@ -584,7 +567,7 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
             @if !latest_posts.is_empty() {
                 section id="deep-reads" class="ms-reads-section"{
                     div class="max-w-7xl mx-auto px-6"{
-                        div class="mb-8 flex items-end justify-between gap-4"{
+                        div class="mb-8 flex items-end justify-between gap-4" data-scroll-reveal="head"{
                             div{
                                 p class="ms-home-eyebrow-dark"{"LATEST DEEP-READS"}
                                 h2 class="ms-home-heading"{"精选技术精读"}
@@ -597,7 +580,7 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                             @for (i, p) in latest_posts.iter().enumerate() {
                                 @let first_tag = p["tags"][0].as_str().unwrap_or("技术随笔");
                                 @let minutes = p["readingMinutes"].as_u64().unwrap_or(8);
-                                a href=(href(p)) class="ms-read-row"{
+                                a href=(href(p)) class="ms-read-row" data-scroll-reveal="slide"{
                                     span class="ms-read-num"{(format!("{:02}", i + 1))}
                                     div class="ms-read-main"{
                                         h3{(field(p, "title"))}
@@ -618,7 +601,7 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
             }
             section id="lab-bento" class="ms-bento-section" data-home-spot=""{
                 div class="max-w-7xl mx-auto px-6"{
-                    div class="mb-8 flex items-end justify-between gap-4"{
+                    div class="mb-8 flex items-end justify-between gap-4" data-scroll-reveal="head"{
                         div{
                             p class="ms-home-eyebrow-dark"{"WORKSPACE & SYSTEMS"}
                             h2 class="ms-home-heading"{"深入 MindStack 生态"}
@@ -626,9 +609,9 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                         span class="font-mono text-[11px] tracking-[0.14em] text-slate-500 hidden sm:inline"{"4K ULTRA-HD · OBSIDIAN"}
                     }
                     div class="ms-bento"{
-                        div class="ms-spot-card ms-bento-photo ms-bento-span-5"{
+                        div class="ms-spot-card ms-bento-photo ms-bento-span-5" data-scroll-reveal=""{
                             div class="ms-spot-inner"{
-                                img class="ms-bento-bg" src=(b1_src) srcset=(b1_set) sizes="(max-width: 1023px) 100vw, 42vw" alt="暗黑数据中心机柜与光纤矩阵" loading="lazy" decoding="async";
+                                img class="ms-bento-bg" data-scroll-parallax="28" src=(b1_src) srcset=(b1_set) sizes="(max-width: 1023px) 100vw, 42vw" alt="暗黑数据中心机柜与光纤矩阵" loading="lazy" decoding="async";
                                 div class="ms-bento-scrim" aria-hidden="true"{}
                                 div class="ms-bento-fg"{
                                     p class="font-mono text-[10px] font-bold uppercase tracking-[0.3em] mb-2.5" style="color:var(--ms-home-accent)"{"SYSTEMS & ARTICLES"}
@@ -644,9 +627,9 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                                 }
                             }
                         }
-                        a href="/exams" class="ms-bento-poster" data-parallax-poster=""{
+                        a href="/exams" class="ms-bento-poster" data-parallax-poster="" data-scroll-reveal=""{
                             div class="ms-poster-inner"{
-                                img src=(b2_src) srcset=(b2_set) sizes="(max-width: 1023px) 100vw, 33vw" alt="冷光斜射的暗黑竖向建筑百叶" loading="lazy" decoding="async";
+                                img data-scroll-parallax="24" src=(b2_src) srcset=(b2_set) sizes="(max-width: 1023px) 100vw, 33vw" alt="冷光斜射的暗黑竖向建筑百叶" loading="lazy" decoding="async";
                                 div class="ms-bento-scrim" aria-hidden="true"{}
                                 div class="ms-poster-copy"{
                                     p class="font-mono text-[10px] font-bold uppercase tracking-[0.3em] text-sky-300 mb-2.5"{"3D PARALLAX // PRACTICE"}
@@ -660,9 +643,9 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                                 div class="ms-poster-glare" aria-hidden="true"{}
                             }
                         }
-                        div class="ms-spot-card ms-bento-photo ms-bento-span-3"{
+                        div class="ms-spot-card ms-bento-photo ms-bento-span-3" data-scroll-reveal=""{
                             div class="ms-spot-inner"{
-                                img class="ms-bento-bg" src=(b3_src) srcset=(b3_set) sizes="(max-width: 1023px) 100vw, 25vw" alt="暗夜对称玻璃双塔建筑仰拍" loading="lazy" decoding="async";
+                                img class="ms-bento-bg" data-scroll-parallax="28" src=(b3_src) srcset=(b3_set) sizes="(max-width: 1023px) 100vw, 25vw" alt="暗夜对称玻璃双塔建筑仰拍" loading="lazy" decoding="async";
                                 div class="ms-bento-scrim" aria-hidden="true"{}
                                 div class="ms-bento-fg"{
                                     p class="font-mono text-[10px] font-bold uppercase tracking-[0.26em] text-slate-300/80 mb-2.5"{"WORKSPACE & LABS"}
@@ -677,7 +660,7 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                         }
                     }
                     div class="ms-portal-grid" aria-label="站点模块入口"{
-                        a href="/blog" class="ms-spot-card ms-portal-card"{
+                        a href="/blog" class="ms-spot-card ms-portal-card" data-scroll-reveal="rise"{
                             div class="ms-spot-inner"{
                                 div class="ms-portal-top"{ b{"01"} span{(post_count)" 篇"} }
                                 div class="ms-portal-body"{
@@ -688,7 +671,7 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                                 }
                             }
                         }
-                        a href="/work" class="ms-spot-card ms-portal-card"{
+                        a href="/work" class="ms-spot-card ms-portal-card" data-scroll-reveal="rise"{
                             div class="ms-spot-inner"{
                                 div class="ms-portal-top"{ b{"02"} span{(work_count)" 个"} }
                                 div class="ms-portal-body"{
@@ -699,7 +682,7 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                                 }
                             }
                         }
-                        a href="/notes" class="ms-spot-card ms-portal-card"{
+                        a href="/notes" class="ms-spot-card ms-portal-card" data-scroll-reveal="rise"{
                             div class="ms-spot-inner"{
                                 div class="ms-portal-top"{ b{"03"} span{"ZHIYU"} }
                                 div class="ms-portal-body"{
@@ -710,7 +693,7 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                                 }
                             }
                         }
-                        a href="/gallery" class="ms-spot-card ms-portal-card"{
+                        a href="/gallery" class="ms-spot-card ms-portal-card" data-scroll-reveal="rise"{
                             div class="ms-spot-inner"{
                                 div class="ms-portal-top"{ b{"04"} span{(shot_count)" 张"} }
                                 div class="ms-portal-body"{

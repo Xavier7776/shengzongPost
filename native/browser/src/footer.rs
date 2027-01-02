@@ -403,6 +403,22 @@ impl Field {
         }
         active
     }
+    fn pulse(&mut self) {
+        let denom = (N - 1) as f64;
+        for row in 0..N {
+            let v = row as f64 / denom;
+            let band = (1.0 - ((v - 0.5) / 0.48).powi(2)).max(0.0);
+            for col in 0..N {
+                let u = col as f64 / denom;
+                let i = row * N + col;
+                let wave = (u * std::f64::consts::PI).sin()
+                    * (0.95 + 0.55 * (u * std::f64::consts::PI * 3.0).cos());
+                self.offset[i][0] += (band * wave * 1.15) as f32;
+                self.offset[i][1] += (band * (u * std::f64::consts::TAU).sin() * 0.36) as f32;
+            }
+        }
+        self.speed = [0.; 2];
+    }
 }
 struct Surface {
     canvas: Canvas,
@@ -443,7 +459,31 @@ thread_local! {
     static WATCH: RefCell<Option<web_sys::IntersectionObserver>>=const{RefCell::new(None)};
     static FOOT: RefCell<Option<Surface>> = const { RefCell::new(None) };
     static BUSY: Cell<bool> = const { Cell::new(false) };
+    static PULSED: Cell<bool> = const { Cell::new(false) };
     static FRAME: Closure<dyn FnMut()> = Closure::new(animate);
+}
+pub(super) fn pulse() {
+    if PULSED.get()
+        || win()
+            .match_media("(prefers-reduced-motion: reduce)")
+            .ok()
+            .flatten()
+            .is_some_and(|m| m.matches())
+    {
+        return;
+    }
+    let fired = FOOT.with_borrow_mut(|s| {
+        let Some(s) = s else { return false };
+        if s.renderer.is_none() {
+            return false;
+        }
+        s.field.pulse();
+        true
+    });
+    if fired {
+        PULSED.set(true);
+        frame();
+    }
 }
 fn animate() {
     BUSY.set(false);
@@ -526,7 +566,27 @@ fn setup(canvas: Canvas) -> Outcome {
             }
         });
         frame()
-    })
+    })?;
+    let pcb = Closure::<dyn FnMut(js_sys::Array, web_sys::IntersectionObserver)>::new(
+        |entries: js_sys::Array, observer: web_sys::IntersectionObserver| {
+            if entries.iter().any(|e| {
+                e.unchecked_into::<web_sys::IntersectionObserverEntry>()
+                    .is_intersecting()
+            }) {
+                observer.disconnect();
+                pulse();
+            }
+        },
+    );
+    let popts = web_sys::IntersectionObserverInit::new();
+    popts.set_threshold(&JsValue::from_f64(0.14));
+    if let Ok(observer) =
+        web_sys::IntersectionObserver::new_with_options(pcb.as_ref().unchecked_ref(), &popts)
+    {
+        observer.observe(&canvas);
+        pcb.forget();
+    }
+    Ok(())
 }
 // A new result list may move a previously visible footer below the lazy-load threshold.
 pub(super) fn reset_visibility() -> Outcome {

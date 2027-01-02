@@ -622,6 +622,129 @@ html[data-home] #signature {
   border-radius: 20px;
 }
 
+/* 7-Act GPU Scroll-Driven Motion System (SSR-safe under html.ms-scroll-ready) */
+html[data-home] #signature {
+  will-change: transform, opacity;
+}
+
+.ms-hero-content,
+.ms-hero-dock {
+  will-change: transform, opacity;
+}
+
+.ms-home-ribbon .ms-marquee {
+  will-change: transform;
+  transform-origin: center;
+}
+
+.ms-home-accordion[data-scroll-unfold] {
+  transform-origin: center 65%;
+  will-change: transform, opacity;
+}
+
+.ms-home-slice img[data-scroll-parallax] {
+  transform: translate3d(0, var(--px-y, 0px), 0) scale(1.13);
+  will-change: transform;
+}
+
+.ms-home-slice:hover img[data-scroll-parallax],
+.ms-home-slice:focus-visible img[data-scroll-parallax] {
+  transform: translate3d(0, var(--px-y, 0px), 0) scale(1.18);
+}
+
+.ms-bento-bg[data-scroll-parallax],
+.ms-poster-inner img[data-scroll-parallax] {
+  transform: translate3d(0, var(--px-y, 0px), 0) scale(1.15);
+  will-change: transform;
+}
+
+.ms-bento-photo:hover .ms-bento-bg[data-scroll-parallax] {
+  transform: translate3d(0, var(--px-y, 0px), 0) scale(1.21);
+}
+
+html.ms-scroll-ready [data-scroll-reveal] {
+  opacity: 0;
+  transform: translate3d(0, 52px, 0) scale(0.96);
+  filter: blur(4px);
+  transition:
+    opacity 0.78s var(--ms-ease),
+    transform 0.78s var(--ms-ease),
+    filter 0.78s var(--ms-ease);
+}
+
+html.ms-scroll-ready [data-scroll-reveal="slide"] {
+  transform: translate3d(-28px, 22px, 0);
+  filter: none;
+}
+
+html.ms-scroll-ready [data-scroll-reveal="rise"] {
+  transform: translate3d(0, 36px, 0) scale(0.98);
+  filter: none;
+}
+
+html.ms-scroll-ready [data-scroll-reveal="head"] {
+  transform: translate3d(0, 26px, 0);
+  filter: blur(2px);
+}
+
+html.ms-scroll-ready [data-scroll-reveal].is-in {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  filter: blur(0);
+}
+
+html.ms-scroll-ready .ms-portal-card[data-scroll-reveal].is-in:hover {
+  transform: translate3d(0, -3px, 0);
+  transition-delay: 0ms;
+}
+
+html.ms-scroll-ready .ms-systems-grid > [data-scroll-reveal]:nth-child(2),
+html.ms-scroll-ready .ms-bento > [data-scroll-reveal]:nth-child(2) {
+  transition-delay: 110ms;
+}
+
+html.ms-scroll-ready .ms-systems-grid > [data-scroll-reveal]:nth-child(3),
+html.ms-scroll-ready .ms-bento > [data-scroll-reveal]:nth-child(3) {
+  transition-delay: 220ms;
+}
+
+html.ms-scroll-ready .ms-reads-list > [data-scroll-reveal]:nth-child(2) {
+  transition-delay: 65ms;
+}
+
+html.ms-scroll-ready .ms-reads-list > [data-scroll-reveal]:nth-child(3) {
+  transition-delay: 130ms;
+}
+
+html.ms-scroll-ready .ms-reads-list > [data-scroll-reveal]:nth-child(4) {
+  transition-delay: 195ms;
+}
+
+html.ms-scroll-ready .ms-reads-list > [data-scroll-reveal]:nth-child(5) {
+  transition-delay: 260ms;
+}
+
+html.ms-scroll-ready .ms-portal-grid > [data-scroll-reveal]:nth-child(2) {
+  transition-delay: 80ms;
+}
+
+html.ms-scroll-ready .ms-portal-grid > [data-scroll-reveal]:nth-child(3) {
+  transition-delay: 160ms;
+}
+
+html.ms-scroll-ready .ms-portal-grid > [data-scroll-reveal]:nth-child(4) {
+  transition-delay: 240ms;
+}
+
+html.ms-scroll-ready .ms-read-row[data-scroll-reveal].is-in {
+  transition:
+    opacity 0.68s var(--ms-ease),
+    transform 0.68s var(--ms-ease),
+    background 0.25s var(--ms-ease),
+    padding-inline 0.25s var(--ms-ease),
+    border-color 0.25s var(--ms-ease);
+}
+
 /* Act 1: Full-bleed luminous 4K orbital hero */
 .ms-hero {
   position: relative;
@@ -699,48 +822,6 @@ html[data-home] #signature {
   cursor: grabbing;
 }
 
-.ms-earth-pins {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-}
-
-.ms-earth-pin {
-  position: absolute;
-  left: 0;
-  top: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin: -9px 0 0 -4px;
-  padding: 3px 8px 3px 5px;
-  border-radius: 9999px;
-  background: rgb(6 10 18 / 0.62);
-  border: 1px solid rgb(255 255 255 / 0.18);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  font: 600 11px/1 ui-sans-serif, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-  letter-spacing: 0.04em;
-  color: rgb(248 250 252 / 0.94);
-  white-space: nowrap;
-  opacity: 0;
-  will-change: transform, opacity;
-  text-shadow: 0 1px 4px rgb(0 0 0 / 0.8);
-}
-
-.ms-earth-pin i {
-  width: 5px;
-  height: 5px;
-  border-radius: 9999px;
-  flex: none;
-  background: #f8fafc;
-  box-shadow:
-    0 0 0 3px rgb(56 189 248 / 0.35),
-    0 0 8px #ffffff;
-}
-
 .ms-hero-region-bar {
   display: flex;
   flex-wrap: wrap;
@@ -755,17 +836,17 @@ html[data-home] #signature {
   padding: 3px;
   border-radius: 9999px;
   border: 1px solid rgb(255 255 255 / 0.14);
-  background: rgb(6 10 18 / 0.56);
+  background: rgb(6 10 18 / 0.52);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
 
 .ms-region-btn {
-  padding: 5px 11px;
+  padding: 5px 12px;
   border-radius: 9999px;
   border: 0;
   background: transparent;
-  color: rgb(248 250 252 / 0.66);
+  color: rgb(248 250 252 / 0.68);
   font: 600 11px/1 ui-sans-serif, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   cursor: pointer;
   transition:
@@ -788,7 +869,8 @@ html[data-home] #signature {
   gap: 8px;
   font: 600 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
   letter-spacing: 0.14em;
-  color: rgb(248 250 252 / 0.56);
+  color: rgb(248 250 252 / 0.82);
+  text-shadow: 0 2px 10px rgb(0 0 0 / 0.92);
 }
 
 .ms-hero-hint i {
@@ -821,14 +903,14 @@ html[data-home] #signature {
   background:
     linear-gradient(
       96deg,
-      rgb(3 4 7 / 0.72) 0%,
-      rgb(3 4 7 / 0.42) 36%,
-      transparent 62%
+      rgb(3 4 7 / 0.64) 0%,
+      rgb(3 4 7 / 0.28) 34%,
+      transparent 56%
     ),
     linear-gradient(
       to bottom,
-      rgb(3 4 7 / 0.34) 0%,
-      transparent 18%,
+      rgb(3 4 7 / 0.26) 0%,
+      transparent 16%,
       transparent 78%,
       #030407 100%
     );
@@ -1787,6 +1869,13 @@ html[data-home] #signature {
   .ms-poster-inner,
   .ms-hero-primary,
   .ms-portal-card {
+    transition: none !important;
+  }
+
+  html.ms-scroll-ready [data-scroll-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
     transition: none !important;
   }
 }

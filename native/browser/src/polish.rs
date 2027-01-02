@@ -612,8 +612,10 @@ precision highp float;
 uniform vec2 uRes;
 uniform float uTime;
 uniform vec2 uRot;
+uniform vec2 uMouse;
 uniform vec3 uAccent;
 uniform float uTexMix;
+uniform float uScroll;
 uniform sampler2D uNight;
 uniform sampler2D uDay;
 uniform sampler2D uBump;
@@ -627,111 +629,129 @@ float hash21(vec2 p){
     p += dot(p, p + 45.32);
     return fract(p.x * p.y);
 }
-float starLayer(vec2 uv, float scale){
+float starLayer(vec2 uv, float scale, float t){
     vec2 g = uv * scale;
     vec2 id = floor(g);
     vec2 f = fract(g) - 0.5;
     float n = hash21(id);
-    if (n < 0.955) return 0.0;
-    vec2 off = (vec2(hash21(id + 3.1), hash21(id + 7.4)) - 0.5) * 0.7;
+    if (n < 0.94) return 0.0;
+    vec2 off = (vec2(hash21(id + 3.1), hash21(id + 7.4)) - 0.5) * 0.72;
     float d = length(f - off);
-    return smoothstep(0.065, 0.0, d) * (0.35 + 0.65 * n);
+    float tw = 0.72 + 0.28 * sin(t * (0.9 + n * 2.2) + n * 52.0);
+    return smoothstep(0.068, 0.0, d) * tw * (0.35 + 0.65 * n);
 }
 mat2 rot2(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+vec3 lensGhost(vec2 p, vec2 sunP, float t, float rad, vec3 col){
+    vec2 c = mix(sunP, -sunP, t);
+    float d = length(p - c);
+    return col * (smoothstep(rad, rad * 0.15, d) * 0.35 + exp(-pow((d - rad * 0.72) * 32.0, 2.0)) * 0.18);
+}
 void main(){
     float aspect = uRes.x / max(1.0, uRes.y);
     float portrait = 1.0 - smoothstep(0.85, 1.25, aspect);
     vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
-    vec3 ro = vec3(0.0, 0.0, 3.05);
-    vec3 rd = normalize(vec3(p, -1.75));
-    vec3 center = mix(vec3(0.54, -0.02, -0.15), vec3(0.08, -0.32, -0.15), portrait);
-    float R = mix(0.86, 0.72, portrait);
+    vec3 ro = vec3(0.0, 0.0, 2.35 - uScroll * 0.34);
+    vec3 rd = normalize(vec3(p, -1.65));
+    vec3 center = mix(vec3(0.42, -2.35, -0.75), vec3(0.18, -2.18, -0.85), portrait);
+    float R = mix(2.48, 2.28, portrait);
+    float sunAng = mix(0.24, 0.12, portrait) + uMouse.x * 0.015 + uScroll * 0.045;
+    vec3 sunW = center + vec3(sin(sunAng), cos(sunAng), 0.0) * (R + 0.012);
+    vec3 sunRel = sunW - ro;
+    vec2 sunP = sunRel.xy * (1.65 / max(0.2, -sunRel.z));
+    vec3 L = normalize(vec3(0.48, 0.14, -0.86));
     vec3 oc = ro - center;
     float b = dot(oc, rd);
     float c = dot(oc, oc) - R * R;
     float h = b * b - c;
-    vec3 spaceCol = vec3(0.010, 0.014, 0.024);
-    float st = starLayer(p, 48.0) + 0.6 * starLayer(p + 1.37, 96.0);
-    spaceCol += vec3(0.88, 0.92, 1.0) * st * 0.9;
+    vec3 col = vec3(0.005, 0.008, 0.016);
+    float st = starLayer(p, 46.0, uTime) + 0.65 * starLayer(p + 2.13, 94.0, uTime);
+    col += mix(vec3(0.84, 0.91, 1.0), vec3(1.0, 0.96, 0.90), hash21(floor(p * 46.0))) * st * 0.95;
     float closest = sqrt(max(0.0, dot(oc, oc) - b * b));
-    vec3 atmoSky = mix(vec3(0.28, 0.62, 1.0), uAccent, 0.14);
-    float outerHalo = exp(-max(0.0, closest - R) * 18.0);
-    float wideHalo = exp(-max(0.0, closest - R) * 6.5);
-    vec3 L = normalize(vec3(0.72, 0.34, 0.60));
+    float distLimb = max(0.0, closest - R);
+    float sunProx = exp(-length(p - sunP) * 2.4);
+    vec3 baseAtmo = mix(vec3(0.18, 0.58, 1.0), uAccent, 0.28);
+    vec3 rimAtmo = mix(baseAtmo, vec3(1.0, 0.72, 0.34), clamp(sunProx * 0.95, 0.0, 1.0));
+    float tightRim = exp(-distLimb * 34.0);
+    float midRim = exp(-distLimb * 10.5);
+    float wideRim = exp(-distLimb * 3.8);
+    float sunAz = smoothstep(1.35, 0.0, length(p - sunP));
     if (h < 0.0) {
-        vec3 rimDir = normalize(ro + rd * (-b) - center);
-        float sunSide = smoothstep(-0.35, 0.55, dot(rimDir, L));
-        vec3 glow = atmoSky * (outerHalo * 0.62 + wideHalo * 0.16) * (0.28 + 0.85 * sunSide);
-        fragColor = vec4(spaceCol + glow, 1.0);
-        return;
+        col += rimAtmo * (tightRim * 1.45 + midRim * 0.68) * (0.45 + 0.95 * sunAz);
+        col += baseAtmo * wideRim * 0.19;
+    } else {
+        vec3 hp = ro + rd * (-b - sqrt(h));
+        vec3 N = normalize(hp - center);
+        float ax = uRot.x + uTime * 0.018 + uScroll * 0.32;
+        float ay = uRot.y;
+        vec3 sn = N;
+        sn.yz = rot2(ay) * sn.yz;
+        sn.xz = rot2(ax) * sn.xz;
+        float lon = atan(sn.x, sn.z);
+        float lat = asin(clamp(sn.y, -1.0, 1.0));
+        vec2 uv = vec2(lon / TAU + 0.5, clamp(0.5 - lat / PI, 0.0, 1.0));
+        float eN = 1.0 / 3200.0;
+        vec3 nC = texture(uNight, uv).rgb;
+        vec3 nBlur = 0.25 * (
+            texture(uNight, uv + vec2(eN, 0.0)).rgb +
+            texture(uNight, uv - vec2(eN, 0.0)).rgb +
+            texture(uNight, uv + vec2(0.0, eN)).rgb +
+            texture(uNight, uv - vec2(0.0, eN)).rgb
+        );
+        vec3 nSharp = clamp(nC + (nC - nBlur) * 1.45, vec3(0.0), vec3(1.6));
+        vec3 dayTex = texture(uDay, uv).rgb;
+        float water = texture(uWater, uv).r;
+        float cloud = texture(uClouds, vec2(uv.x + uTime * 0.0020, uv.y)).a;
+        float eB = 1.0 / 2048.0;
+        float hL = texture(uBump, uv - vec2(eB, 0.0)).r;
+        float hR = texture(uBump, uv + vec2(eB, 0.0)).r;
+        float hD = texture(uBump, vec2(uv.x, clamp(uv.y + eB, 0.0, 1.0))).r;
+        float hU = texture(uBump, vec2(uv.x, clamp(uv.y - eB, 0.0, 1.0))).r;
+        vec3 tw = normalize(vec3(cos(lon), 0.0, -sin(lon)));
+        vec3 bw = normalize(vec3(-sin(lat) * sin(lon), cos(lat), -sin(lat) * cos(lon)));
+        tw.xz = rot2(-ax) * tw.xz; tw.yz = rot2(-ay) * tw.yz;
+        bw.xz = rot2(-ax) * bw.xz; bw.yz = rot2(-ay) * bw.yz;
+        vec3 Np = normalize(N + (tw * (hL - hR) + bw * (hD - hU)) * (3.2 * (1.0 - water) * uTexMix));
+        float ndotl = dot(N, L);
+        float ndotlB = dot(Np, L);
+        float ndotv = max(dot(N, -rd), 0.0);
+        float dawnMask = smoothstep(-0.08, 0.42, ndotl) * smoothstep(0.45, 0.0, ndotv);
+        float nightVis = 1.0 - smoothstep(0.18, 0.55, ndotl);
+        vec3 oceanBase = mix(vec3(0.008, 0.014, 0.026), vec3(0.003, 0.009, 0.022), water * uTexMix);
+        vec3 landTint = dayTex * vec3(0.032, 0.038, 0.052) * (1.0 - water) * uTexMix;
+        vec3 dawnCol = mix(dayTex * 1.15, vec3(1.0, 0.68, 0.38), 0.42) * max(ndotlB + 0.08, 0.0) * uTexMix;
+        vec3 cloudDawn = vec3(1.0, 0.84, 0.62) * (0.28 + 1.15 * max(ndotl, 0.0)) * cloud * uTexMix;
+        float cityVal = smoothstep(0.11, 0.52, nSharp.r);
+        vec3 goldWeb = vec3(3.65, 2.18, 0.82) * pow(cityVal, 0.88);
+        vec3 hotCore = vec3(2.90, 2.40, 1.75) * pow(cityVal, 2.15);
+        vec3 cityLights = (goldWeb + hotCore) * (1.0 - cloud * 0.42) * uTexMix * nightVis;
+        vec3 nightClouds = vec3(0.06, 0.12, 0.22) * cloud * uTexMix * (0.18 + 0.82 * sunProx);
+        col = oceanBase + landTint + cityLights + nightClouds;
+        col = mix(col, dawnCol + cloudDawn * 0.65, clamp(dawnMask * 0.92, 0.0, 1.0));
+        float innerAir = pow(1.0 - ndotv, 4.6);
+        float thinArc = pow(1.0 - ndotv, 11.0);
+        col += rimAtmo * (innerAir * (0.72 + 1.15 * sunAz) + thinArc * (1.25 + 1.65 * sunProx));
+        col += vec3(0.28, 0.95, 0.68) * pow(1.0 - ndotv, 9.5) * 0.10 * (1.0 - sunProx * 0.7);
     }
-    vec3 hp = ro + rd * (-b - sqrt(h));
-    vec3 N = normalize(hp - center);
-    float ay = 0.41 + uRot.y;
-    float ax = uRot.x + uTime * 0.024;
-    vec3 sn = N;
-    sn.yz = rot2(ay) * sn.yz;
-    sn.xz = rot2(ax) * sn.xz;
-    float lon = atan(sn.x, sn.z);
-    float lat = asin(clamp(sn.y, -1.0, 1.0));
-    vec2 uv = vec2(lon / TAU + 0.5, clamp(0.5 - lat / PI, 0.0, 1.0));
-    vec3 dayTex = texture(uDay, uv).rgb;
-    vec3 nightTex = texture(uNight, uv).rgb;
-    float water = texture(uWater, uv).r;
-    vec2 cuv = vec2(uv.x + uTime * 0.0022, uv.y);
-    float cloud = texture(uClouds, cuv).a;
-    float eps = 1.0 / 2048.0;
-    float hL = texture(uBump, uv - vec2(eps, 0.0)).r;
-    float hR = texture(uBump, uv + vec2(eps, 0.0)).r;
-    float hD = texture(uBump, vec2(uv.x, clamp(uv.y + eps, 0.0, 1.0))).r;
-    float hU = texture(uBump, vec2(uv.x, clamp(uv.y - eps, 0.0, 1.0))).r;
-    vec3 tLocal = normalize(vec3(cos(lon), 0.0, -sin(lon)));
-    vec3 bLocal = normalize(vec3(-sin(lat) * sin(lon), cos(lat), -sin(lat) * cos(lon)));
-    vec3 tw = tLocal;
-    tw.xz = rot2(-ax) * tw.xz;
-    tw.yz = rot2(-ay) * tw.yz;
-    vec3 bw = bLocal;
-    bw.xz = rot2(-ax) * bw.xz;
-    bw.yz = rot2(-ay) * bw.yz;
-    float relief = (1.0 - water) * 3.8 * uTexMix;
-    vec3 Np = normalize(N + (tw * (hL - hR) + bw * (hD - hU)) * relief);
-    float sU = dot(L, tw) * 0.008;
-    float sV = -dot(L, bw) * 0.008;
-    float cloudShadow = texture(uClouds, vec2(cuv.x + sU, clamp(cuv.y + sV, 0.0, 1.0))).a;
-    float ndotl = dot(N, L);
-    float ndotlBump = dot(Np, L);
-    float dayMask = smoothstep(-0.14, 0.22, ndotl);
-    float nightMask = smoothstep(0.14, -0.22, ndotl);
-    float twilight = exp(-pow((ndotl + 0.01) * 9.0, 2.0));
-    vec3 H = normalize(L - rd);
-    float spec = pow(max(dot(N, H), 0.0), 42.0) * water * max(ndotl, 0.0) * (1.0 - cloud * 0.8) * 0.58 * uTexMix;
-    vec3 fallbackDay = vec3(0.03, 0.14, 0.28);
-    vec3 albedo = mix(fallbackDay, dayTex, uTexMix);
-    albedo = mix(albedo, pow(max(albedo, vec3(0.0)), vec3(0.95)) * 1.12, 0.55 * uTexMix);
-    float shade = 0.06 + 1.18 * max(ndotlBump, 0.0);
-    vec3 dayCol = albedo * shade * (1.0 - cloudShadow * 0.34 * uTexMix) + vec3(0.86, 0.94, 1.0) * spec;
-    vec3 cloudCol = vec3(0.94, 0.96, 1.0) * (0.14 + 1.08 * max(ndotl, 0.0));
-    dayCol = mix(dayCol, cloudCol, cloud * 0.72 * uTexMix);
-    vec3 nightBase = albedo * 0.045 + vec3(0.008, 0.014, 0.028);
-    vec3 cityLights = pow(nightTex, vec3(0.88)) * vec3(2.8, 1.95, 1.05) * (1.0 - cloud * 0.42) * uTexMix;
-    vec3 nightCol = nightBase + cityLights * (0.95 * nightMask);
-    nightCol = mix(nightCol, vec3(0.018, 0.024, 0.038), cloud * 0.18 * uTexMix * nightMask);
-    vec3 col = mix(nightCol, dayCol, dayMask);
-    col += vec3(0.95, 0.44, 0.16) * twilight * 0.24 * (1.0 - water * 0.25);
-    float ndotv = max(dot(N, -rd), 0.0);
-    float fresnel = pow(1.0 - ndotv, 4.4);
-    float scatter = pow(1.0 - ndotv, 1.8) * 0.11;
-    col += atmoSky * (fresnel * (0.95 + 0.65 * max(ndotl, 0.0)) + scatter * max(ndotl, 0.05));
-    col = pow(max(col / (col + vec3(0.96)), vec3(0.0)), vec3(0.94));
+    float dSun = length(p - sunP);
+    float core = (exp(-dSun * 28.0) * 3.8 + exp(-dSun * 8.5) * 1.15 + exp(-dSun * 2.8) * 0.28)
+        * (1.0 + uScroll * 0.42);
+    vec3 sunTint = mix(vec3(1.0, 0.88, 0.68), vec3(0.95, 0.98, 1.0), smoothstep(0.18, 0.0, dSun));
+    vec3 streakTint = mix(vec3(0.32, 0.74, 1.0), uAccent, 0.28);
+    float dy = abs(p.y - sunP.y);
+    float dx = abs(p.x - sunP.x);
+    float sharpStreak = exp(-dy * 95.0) * exp(-dx * 2.1) * (1.25 + uScroll * 0.68);
+    float wideStreak = exp(-dy * 20.0) * exp(-dx * 1.35) * (0.44 + uScroll * 0.28);
+    float flareFade = smoothstep(-0.35, 0.28, p.x);
+    col += sunTint * core;
+    col += mix(streakTint, vec3(1.0, 0.95, 0.86), 0.35) * (sharpStreak + wideStreak) * flareFade;
+    col += lensGhost(p, sunP, 0.42, 0.06, mix(vec3(0.26, 0.66, 1.0), uAccent, 0.30)) * 0.26;
+    col += lensGhost(p, sunP, 0.78, 0.036, vec3(1.0, 0.68, 0.34)) * 0.22;
+    col += lensGhost(p, sunP, 1.25, 0.085, mix(vec3(0.18, 0.48, 0.95), uAccent, 0.25)) * 0.14;
+    float vig = smoothstep(1.48, 0.42, length(p * vec2(0.76, 1.0)));
+    col *= mix(0.72, 1.0, vig);
+    col = pow(max(col / (col + vec3(0.95)), vec3(0.0)), vec3(0.93));
     fragColor = vec4(col, 1.0);
 }"#;
-
-struct EarthPin {
-    el: Element,
-    x: f64,
-    y: f64,
-    z: f64,
-}
 
 fn earth_accent_rgb(key: &str) -> [f32; 3] {
     match key {
@@ -742,16 +762,11 @@ fn earth_accent_rgb(key: &str) -> [f32; 3] {
     }
 }
 
-fn earth_smoothstep(e0: f64, e1: f64, v: f64) -> f64 {
-    let t = ((v - e0) / (e1 - e0)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
-
 fn earth_region_target(key: &str) -> Option<(f64, f64)> {
     match key {
-        "east-asia" => Some((1.88, 0.06)),
-        "europe" => Some((0.17, 0.25)),
-        "americas" => Some((-1.71, 0.18)),
+        "eurasia" => Some((0.45, -0.48)),
+        "east-asia" => Some((2.02, -0.46)),
+        "americas" => Some((-1.61, -0.46)),
         _ => None,
     }
 }
@@ -763,12 +778,14 @@ struct EarthState {
     u_res: WebGlUniformLocation,
     u_time: WebGlUniformLocation,
     u_rot: WebGlUniformLocation,
+    u_mouse: WebGlUniformLocation,
     u_accent: WebGlUniformLocation,
     u_tex_mix: WebGlUniformLocation,
-    pins: Vec<EarthPin>,
+    u_scroll: WebGlUniformLocation,
     accent: [f32; 3],
     tex_mix: f32,
     smooth_mix: f32,
+    scroll_p: f32,
     rot_x: f64,
     rot_y: f64,
     target_rot: Option<(f64, f64)>,
@@ -777,6 +794,10 @@ struct EarthState {
     tilt_y: f64,
     cur_tilt_x: f64,
     cur_tilt_y: f64,
+    mouse_x: f64,
+    mouse_y: f64,
+    cur_mouse_x: f64,
+    cur_mouse_y: f64,
     dragging: bool,
     last_x: f64,
     last_y: f64,
@@ -819,39 +840,15 @@ fn earth_draw(e: &EarthState) {
     gl.uniform2f(Some(&e.u_res), pw as f32, ph as f32);
     gl.uniform1f(Some(&e.u_time), e.time_s as f32);
     gl.uniform2f(Some(&e.u_rot), rx as f32, ry as f32);
+    gl.uniform2f(
+        Some(&e.u_mouse),
+        e.cur_mouse_x as f32,
+        e.cur_mouse_y as f32,
+    );
     gl.uniform3f(Some(&e.u_accent), e.accent[0], e.accent[1], e.accent[2]);
     gl.uniform1f(Some(&e.u_tex_mix), e.smooth_mix);
+    gl.uniform1f(Some(&e.u_scroll), e.scroll_p);
     gl.draw_arrays(Gl::TRIANGLES, 0, 6);
-
-    let aspect = w / h.max(1.0);
-    let portrait = 1.0 - earth_smoothstep(0.85, 1.25, aspect);
-    let cx = 0.54 + (0.08 - 0.54) * portrait;
-    let cy = -0.02 + (-0.32 - (-0.02)) * portrait;
-    let cz = -0.15;
-    let radius = 0.86 + (0.72 - 0.86) * portrait;
-    let (sax, cax) = (-(rx + e.time_s * 0.024)).sin_cos();
-    let (say, cay) = (-(0.41 + ry)).sin_cos();
-    for pin in &e.pins {
-        let x1 = cax * pin.x + sax * pin.z;
-        let z1 = -sax * pin.x + cax * pin.z;
-        let y2 = cay * pin.y + say * z1;
-        let z2 = -say * pin.y + cay * z1;
-        let wx = cx + x1 * radius;
-        let wy = cy + y2 * radius;
-        let wz = cz + z2 * radius;
-        let rz = wz - 3.05;
-        let dist = (wx * wx + wy * wy + rz * rz).sqrt().max(1e-4);
-        let ndotv = (x1 * (-wx) + y2 * (-wy) + z2 * (-rz)) / dist;
-        let inv_z = 1.75 / (-rz).max(0.25);
-        let sx = w * 0.5 + wx * inv_z * h;
-        let sy = h * 0.5 - wy * inv_z * h;
-        let mut op = earth_smoothstep(0.24, 0.50, ndotv);
-        if w >= 900.0 {
-            op *= earth_smoothstep(w * 0.34, w * 0.47, sx);
-        }
-        let style = format!("transform:translate3d({sx:.1}px,{sy:.1}px,0);opacity:{op:.3}");
-        let _ = pin.el.set_attribute("style", &style);
-    }
 }
 
 fn earth_schedule() {
@@ -881,8 +878,8 @@ fn earth_tick() {
                 e.time_s += ((now - e.last_ms) / 1000.0).min(0.05);
             }
             if let Some((tx, ty)) = e.target_rot {
-                e.rot_x += (tx - e.rot_x) * 0.09;
-                e.rot_y += (ty - e.rot_y) * 0.09;
+                e.rot_x += (tx - e.rot_x) * 0.085;
+                e.rot_y += (ty - e.rot_y) * 0.085;
                 if (tx - e.rot_x).abs() < 0.002 && (ty - e.rot_y).abs() < 0.002 {
                     e.rot_x = tx;
                     e.rot_y = ty;
@@ -892,8 +889,10 @@ fn earth_tick() {
                 e.rot_x += e.drag_vel;
                 e.drag_vel *= 0.94;
             }
-            e.cur_tilt_x += (e.tilt_x - e.cur_tilt_x) * 0.08;
-            e.cur_tilt_y += (e.tilt_y - e.cur_tilt_y) * 0.08;
+            e.cur_tilt_x += (e.tilt_x - e.cur_tilt_x) * 0.07;
+            e.cur_tilt_y += (e.tilt_y - e.cur_tilt_y) * 0.07;
+            e.cur_mouse_x += (e.mouse_x - e.cur_mouse_x) * 0.07;
+            e.cur_mouse_y += (e.mouse_y - e.cur_mouse_y) * 0.07;
             e.smooth_mix += (e.tex_mix - e.smooth_mix) * 0.1;
             earth_draw(e);
         }
@@ -1012,30 +1011,25 @@ fn init_hero_earth() -> Result<(), JsValue> {
     gl.enable_vertex_attrib_array(0);
     gl.vertex_attrib_pointer_with_i32(0, 2, Gl::FLOAT, false, 0, 0);
 
-    let (Some(u_res), Some(u_time), Some(u_rot), Some(u_accent), Some(u_tex_mix)) = (
+    let (
+        Some(u_res),
+        Some(u_time),
+        Some(u_rot),
+        Some(u_mouse),
+        Some(u_accent),
+        Some(u_tex_mix),
+        Some(u_scroll),
+    ) = (
         gl.get_uniform_location(&prog, "uRes"),
         gl.get_uniform_location(&prog, "uTime"),
         gl.get_uniform_location(&prog, "uRot"),
+        gl.get_uniform_location(&prog, "uMouse"),
         gl.get_uniform_location(&prog, "uAccent"),
         gl.get_uniform_location(&prog, "uTexMix"),
+        gl.get_uniform_location(&prog, "uScroll"),
     ) else {
         return Ok(());
     };
-    let pins = elements("[data-earth-pins] [data-pin]")
-        .into_iter()
-        .filter_map(|pin_el| {
-            let la = pin_el.get_attribute("data-lat")?.parse::<f64>().ok()?;
-            let lo = pin_el.get_attribute("data-lon")?.parse::<f64>().ok()?;
-            let la = la.to_radians();
-            let lo = lo.to_radians();
-            Some(EarthPin {
-                el: pin_el,
-                x: la.cos() * lo.sin(),
-                y: la.sin(),
-                z: la.cos() * lo.cos(),
-            })
-        })
-        .collect::<Vec<_>>();
     let key = doc()
         .document_element()
         .and_then(|r| r.get_attribute("data-home-accent"))
@@ -1049,20 +1043,26 @@ fn init_hero_earth() -> Result<(), JsValue> {
         u_res,
         u_time,
         u_rot,
+        u_mouse,
         u_accent,
         u_tex_mix,
-        pins,
+        u_scroll,
         accent: earth_accent_rgb(&key),
         tex_mix: 0.0,
         smooth_mix: 0.0,
-        rot_x: 1.88,
-        rot_y: 0.06,
+        scroll_p: 0.0,
+        rot_x: 0.45,
+        rot_y: -0.48,
         target_rot: None,
         drag_vel: 0.0,
         tilt_x: 0.0,
         tilt_y: 0.0,
         cur_tilt_x: 0.0,
         cur_tilt_y: 0.0,
+        mouse_x: 0.0,
+        mouse_y: 0.0,
+        cur_mouse_x: 0.0,
+        cur_mouse_y: 0.0,
         dragging: false,
         last_x: 0.0,
         last_y: 0.0,
@@ -1101,7 +1101,7 @@ fn init_hero_earth() -> Result<(), JsValue> {
                 if let Some(st) = slot {
                     let tau = std::f64::consts::TAU;
                     let pi = std::f64::consts::PI;
-                    let desired = tx - st.time_s * 0.024;
+                    let desired = tx - st.time_s * 0.018;
                     let mut diff = (desired - st.rot_x + pi) % tau - pi;
                     if diff < -pi {
                         diff += tau;
@@ -1154,8 +1154,10 @@ fn init_hero_earth() -> Result<(), JsValue> {
         EARTH.with_borrow_mut(|slot| {
             if let Some(st) = slot {
                 if r.height() > 0.0 && cy >= r.top() && cy <= r.bottom() {
-                    st.tilt_x = ((cx - r.left()) / r.width().max(1.0) - 0.5) * 0.08;
-                    st.tilt_y = ((cy - r.top()) / r.height().max(1.0) - 0.5) * 0.05;
+                    st.mouse_x = ((cx - r.left()) / r.width().max(1.0) - 0.5) * 2.0;
+                    st.mouse_y = ((cy - r.top()) / r.height().max(1.0) - 0.5) * 2.0;
+                    st.tilt_x = st.mouse_x * 0.035;
+                    st.tilt_y = st.mouse_y * 0.018;
                 }
                 if !st.dragging {
                     return;
@@ -1164,9 +1166,9 @@ fn init_hero_earth() -> Result<(), JsValue> {
                 let dy = cy - st.last_y;
                 st.last_x = cx;
                 st.last_y = cy;
-                st.drag_vel = -dx * 0.0042;
+                st.drag_vel = -dx * 0.0036;
                 st.rot_x += st.drag_vel;
-                st.rot_y = (st.rot_y + dy * 0.0024).clamp(-0.48, 0.55);
+                st.rot_y = (st.rot_y + dy * 0.0018).clamp(-0.78, -0.18);
                 if reduced_motion() {
                     earth_draw(st);
                 }
@@ -1185,6 +1187,8 @@ fn init_hero_earth() -> Result<(), JsValue> {
     listen(&hero, "pointerleave", |_| {
         EARTH.with_borrow_mut(|slot| {
             if let Some(st) = slot {
+                st.mouse_x = 0.0;
+                st.mouse_y = 0.0;
                 st.tilt_x = 0.0;
                 st.tilt_y = 0.0;
             }
@@ -1472,6 +1476,204 @@ fn init_reveal() -> Result<(), JsValue> {
     Ok(())
 }
 
+struct HomeScroll {
+    hero: Element,
+    hero_content: Option<Element>,
+    hero_dock: Option<Element>,
+    ribbon: Option<Element>,
+    accordion: Option<Element>,
+    footer_wrap: Option<Element>,
+    parallax: Vec<(Element, f64)>,
+    reveals: Vec<Element>,
+    last_y: f64,
+    smooth_vel: f64,
+    busy: bool,
+}
+
+thread_local! {
+    static SCROLL: RefCell<Option<HomeScroll>> = const { RefCell::new(None) };
+    static SCROLL_FRAME: Closure<dyn FnMut()> = Closure::new(home_scroll_tick);
+}
+
+fn home_scroll_schedule() {
+    SCROLL.with_borrow_mut(|slot| {
+        if let Some(s) = slot {
+            if s.busy {
+                return;
+            }
+            s.busy = true;
+            SCROLL_FRAME.with(|f| {
+                let _ = win().request_animation_frame(f.as_ref().unchecked_ref());
+            });
+        }
+    });
+}
+
+fn home_scroll_tick() {
+    let keep = SCROLL.with_borrow_mut(|slot| {
+        let Some(s) = slot else { return false };
+        s.busy = false;
+        let y = win().scroll_y().unwrap_or(0.0);
+        let vh = win()
+            .inner_height()
+            .ok()
+            .and_then(|v| v.as_f64())
+            .unwrap_or(800.0)
+            .max(1.0);
+        let raw_vel = (y - s.last_y).clamp(-45.0, 45.0);
+        s.last_y = y;
+        s.smooth_vel = s.smooth_vel * 0.72 + raw_vel * 0.28;
+        if s.smooth_vel.abs() < 0.08 {
+            s.smooth_vel = 0.0;
+        }
+
+        let hero_h = (s.hero.client_height() as f64).max(vh);
+        let p = (y / hero_h).clamp(0.0, 1.0);
+        EARTH.with_borrow_mut(|eslot| {
+            if let Some(e) = eslot {
+                e.scroll_p = p as f32;
+                if e.visible && !reduced_motion() {
+                    earth_draw(e);
+                }
+            }
+        });
+        if let Some(el) = &s.hero_content {
+            let ty = -p * 78.0;
+            let sc = 1.0 - p * 0.055;
+            let op = (1.0 - p * 1.38).clamp(0.0, 1.0);
+            let style =
+                format!("transform:translate3d(0,{ty:.1}px,0) scale({sc:.4});opacity:{op:.3}");
+            let _ = el.set_attribute("style", &style);
+        }
+        if let Some(el) = &s.hero_dock {
+            let ty = p * 34.0;
+            let op = (1.0 - p * 1.75).clamp(0.0, 1.0);
+            let style = format!("transform:translate3d(0,{ty:.1}px,0);opacity:{op:.3}");
+            let _ = el.set_attribute("style", &style);
+        }
+        if let Some(el) = &s.ribbon {
+            let skew = (s.smooth_vel * -0.14).clamp(-5.0, 5.0);
+            let shift = (s.smooth_vel * -0.42).clamp(-18.0, 18.0);
+            let style = format!("transform:skewX({skew:.2}deg) translate3d({shift:.1}px,0,0)");
+            let _ = el.set_attribute("style", &style);
+        }
+        if let Some(el) = &s.accordion {
+            let r = el.get_bounding_client_rect();
+            let u = ((vh - r.top()) / (vh * 0.62)).clamp(0.0, 1.0);
+            let e = 1.0 - (1.0 - u).powi(3);
+            let ty = (1.0 - e) * 58.0;
+            let rx = (1.0 - e) * 6.5;
+            let sc = 0.91 + e * 0.09;
+            let op = 0.45 + e * 0.55;
+            let style = format!(
+                "transform:perspective(1200px) translate3d(0,{ty:.1}px,0) \
+                 rotateX({rx:.2}deg) scale({sc:.4});opacity:{op:.3}"
+            );
+            let _ = el.set_attribute("style", &style);
+        }
+        for (el, amp) in &s.parallax {
+            let host = el.parent_element().unwrap_or_else(|| el.clone());
+            let r = host.get_bounding_client_rect();
+            if r.bottom() < -120.0 || r.top() > vh + 120.0 {
+                continue;
+            }
+            let norm = ((r.top() + r.height() * 0.5) / vh - 0.5) * 2.0;
+            let py = (norm * -amp).clamp(-amp, *amp);
+            let _ = el.set_attribute("style", &format!("--px-y:{py:.1}px"));
+        }
+        for el in &s.reveals {
+            if el.class_list().contains("is-in") {
+                continue;
+            }
+            if el.get_bounding_client_rect().top() < vh * 0.96 {
+                let _ = el.class_list().add_1("is-in");
+            }
+        }
+        if let Some(el) = &s.footer_wrap {
+            let r = el.get_bounding_client_rect();
+            let u = ((vh - r.top()) / (r.height() * 0.85).max(120.0)).clamp(0.0, 1.0);
+            let e = 1.0 - (1.0 - u).powi(3);
+            let ty = (1.0 - e) * 34.0;
+            let sc = 0.94 + e * 0.06;
+            let op = 0.42 + e * 0.58;
+            let style =
+                format!("transform:translate3d(0,{ty:.1}px,0) scale({sc:.4});opacity:{op:.3}");
+            let _ = el.set_attribute("style", &style);
+            if u > 0.16 {
+                footer::pulse();
+            }
+        }
+        s.smooth_vel.abs() > 0.08
+    });
+    if keep {
+        home_scroll_schedule();
+    }
+}
+
+fn init_home_scroll() -> Result<(), JsValue> {
+    if reduced_motion() {
+        return Ok(());
+    }
+    let Some(hero) = find(".ms-hero") else {
+        return Ok(());
+    };
+    if let Some(root) = doc().document_element() {
+        let _ = root.class_list().add_1("ms-scroll-ready");
+    }
+    let reveals = elements("[data-scroll-reveal]");
+    if !reveals.is_empty() {
+        let cb = Closure::<dyn FnMut(js_sys::Array, web_sys::IntersectionObserver)>::new(
+            |entries: js_sys::Array, observer: web_sys::IntersectionObserver| {
+                for entry in entries.iter() {
+                    let e = entry.unchecked_into::<web_sys::IntersectionObserverEntry>();
+                    if e.is_intersecting() {
+                        let _ = e.target().class_list().add_1("is-in");
+                        observer.unobserve(&e.target());
+                    }
+                }
+            },
+        );
+        let opts = web_sys::IntersectionObserverInit::new();
+        opts.set_threshold(&JsValue::from_f64(0.08));
+        if let Ok(observer) =
+            web_sys::IntersectionObserver::new_with_options(cb.as_ref().unchecked_ref(), &opts)
+        {
+            for el in &reveals {
+                observer.observe(el);
+            }
+            cb.forget();
+        }
+    }
+    let parallax = elements("[data-scroll-parallax]")
+        .into_iter()
+        .map(|el| {
+            let amp = el
+                .get_attribute("data-scroll-parallax")
+                .and_then(|v| v.parse::<f64>().ok())
+                .unwrap_or(24.0);
+            (el, amp)
+        })
+        .collect();
+    let footer_wrap = find("#signature").and_then(|c| c.parent_element());
+    SCROLL.replace(Some(HomeScroll {
+        hero,
+        hero_content: find(".ms-hero-content"),
+        hero_dock: find(".ms-hero-dock"),
+        ribbon: find(".ms-home-ribbon .ms-marquee"),
+        accordion: find(".ms-home-accordion[data-scroll-unfold]"),
+        footer_wrap,
+        parallax,
+        reveals,
+        last_y: win().scroll_y().unwrap_or(0.0),
+        smooth_vel: 0.0,
+        busy: false,
+    }));
+    listen(&win(), "scroll", |_| home_scroll_schedule())?;
+    listen(&win(), "resize", |_| home_scroll_schedule())?;
+    home_scroll_tick();
+    Ok(())
+}
+
 pub fn init() -> Result<(), JsValue> {
     init_home_accent()?;
     init_hero_earth()?;
@@ -1480,6 +1682,7 @@ pub fn init() -> Result<(), JsValue> {
     init_magnetic()?;
     init_spotlight()?;
     init_parallax_poster()?;
+    init_home_scroll()?;
     init_reveal()?;
     init_cards()?;
     init_compare()?;
