@@ -41,8 +41,7 @@ pub fn spark(el: &Element) {
             dot.remove();
         }
     });
-    let _ =
-        win().set_timeout_with_callback_and_timeout_and_arguments_0(clear.unchecked_ref(), 520);
+    let _ = win().set_timeout_with_callback_and_timeout_and_arguments_0(clear.unchecked_ref(), 520);
 }
 
 pub fn shake(el: &Element) {
@@ -230,10 +229,8 @@ fn ascii_draw(canvas: &Canvas, t: f64, wave: bool) {
                 let z = 0.72 * sv;
                 let yr = y * a.cos() - z * a.sin();
                 let zr = z * a.cos() + y * a.sin();
-                let col =
-                    (COLS as f64 * 0.5 + 9.2 * (x * b.cos() - yr * b.sin())).round() as isize;
-                let row =
-                    (ROWS as f64 * 0.5 + 2.9 * (x * b.sin() + yr * b.cos())).round() as isize;
+                let col = (COLS as f64 * 0.5 + 9.2 * (x * b.cos() - yr * b.sin())).round() as isize;
+                let row = (ROWS as f64 * 0.5 + 2.9 * (x * b.sin() + yr * b.cos())).round() as isize;
                 if col < 0 || row < 0 || col >= COLS as isize || row >= ROWS as isize {
                     continue;
                 }
@@ -387,8 +384,7 @@ fn build_dither_dots() -> Vec<Dot> {
             } else if r < 12.5 {
                 0.96
             } else {
-                ((12.5 - r) / 7.2).exp()
-                    * (0.72 + 0.2 * (14.0 * a).sin() + 0.14 * (25.0 * a).cos())
+                ((12.5 - r) / 7.2).exp() * (0.72 + 0.2 * (14.0 * a).sin() + 0.14 * (25.0 * a).cos())
             };
             let threshold = (BAYER[((y & 3) * 4 + (x & 3)) as usize] + 0.5) / 16.0;
             if ink > threshold {
@@ -469,10 +465,7 @@ fn dither_tick() {
                 d.vy = (d.vy - d.dy * 0.08) * 0.82;
                 d.dx += d.vx;
                 d.dy += d.vy;
-                if d.dx.abs() > 0.08
-                    || d.dy.abs() > 0.08
-                    || d.vx.abs() > 0.08
-                    || d.vy.abs() > 0.08
+                if d.dx.abs() > 0.08 || d.dy.abs() > 0.08 || d.vx.abs() > 0.08 || d.vy.abs() > 0.08
                 {
                     active = true;
                 }

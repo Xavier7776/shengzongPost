@@ -81,7 +81,7 @@ pub(super) async fn about_page(db: &PgPool, v: &Value) -> Result<Response> {
             }}}
             div class="ms-accordion-gallery-overlay"{div class="flex items-center gap-2 mb-3"{(icon("camera","w-5 h-5 text-white"))span class="text-[10px] font-black uppercase tracking-[0.3em] text-white/80"{"Gallery"}}
             h2 class="text-3xl md:text-5xl font-black tracking-tighter text-white mb-2"{"视觉存档"}p class="text-sm md:text-base text-white/70 mb-4 max-w-lg"{"极简主义摄影与视觉创作存档 · 共 "(rows(&gallery).len())" 张作品"}
-            div class="flex items-center gap-2 text-white font-bold text-sm"{span{"进入画廊"}(icon("arrow-up-right","w-4 h-4"))}}}}}
+            div class="flex items-center gap-2 text-white font-bold text-sm"{span{"进入画廊"}(icon("arrow-up-right","w-4 h-4"))}}}}
         }
         div id="contact" class="mt-32 pt-16 border-t border-gray-100" style="scroll-margin-top:100px"{
         div class="max-w-2xl mx-auto"{div class="mb-12 text-center"{p class="text-[10px] font-black uppercase tracking-[0.3em] text-blue-600 mb-3"{"Get In Touch"}h2 class="text-4xl font-black tracking-tighter text-gray-900 mb-4"{"开始一段对话"}p class="text-gray-500 leading-relaxed"{"无论是合作咨询、技术交流，还是只是打个招呼——我都很乐意收到你的消息。"}}
