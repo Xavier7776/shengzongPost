@@ -1,4 +1,5 @@
 use super::*;
+
 pub async fn work(State(pool): State<PgPool>) -> Result<Html<String>> {
     let projects = data::list(&pool, "getEnabledProjects").await?;
     let projects = rows(&projects);
@@ -6,94 +7,163 @@ pub async fn work(State(pool): State<PgPool>) -> Result<Html<String>> {
         "/work",
         "个人项目 - MindStack",
         html! {
-            div class="max-w-6xl mx-auto px-6 py-24 animate-in"{
-
-                section class="mb-24"{ (heading("个人项目",true))
-                    div class="grid grid-cols-1 lg:grid-cols-3 gap-10 items-start"{
-                        div class="lg:col-span-2"{
-                            p class="text-lg text-gray-600 leading-relaxed mb-6"{"我是 "
-                                span class="font-black text-gray-900"{"Xavier"} "，一名专注于"
-                                span class="text-blue-600 font-bold"{" AI Agent 工程"} "的开发者，擅长构建"
-                                span class="text-blue-600 font-bold"{" Agentic RAG 系统"} "、"
-                                span class="text-blue-600 font-bold"{"多智能体协作"} "与"
-                                span class="text-blue-600 font-bold"{"长期记忆架构"} "。以下是我近期的代表项目。"}
-                            div class="flex flex-wrap gap-3"{
-                                a href="https://github.com/Xavier7776" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 bg-gray-900 hover:bg-gray-800 text-white text-sm font-bold px-5 py-2.5 rounded-xl transition-colors"{ (icon("github","w-4 h-4")) "GitHub 主页"}
-                                a href="mailto:leonidasholya@gmail.com" class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold px-5 py-2.5 rounded-xl transition-colors shadow-lg shadow-blue-600/20"{ (icon("mail","w-4 h-4")) "联系我"} } }
-                        div class="space-y-3"{ (abilities()) } } }
-                (marquee(projects))
-                section class="space-y-12"{
-                    div class="flex items-baseline justify-between"{
-                        h2 class="text-xl font-black text-gray-900 tracking-tight"{"代表作品"}
-                        span class="text-xs text-gray-400 font-semibold"{"共 "(projects.len())" 个项目"}
+            section class="ms-work-hero" data-home-spot="" {
+                div class="ms-work-hero-grid" {
+                    div {
+                        p class="ms-work-eyebrow" { "ENGINEERING PORTFOLIO · MINDSTACK" }
+                        h1 class="ms-work-title" {
+                            "工程作品集" span class="ms-work-dot" aria-hidden="true" {}
+                        }
+                        p class="ms-work-lead" {
+                            "我是 " strong { "Xavier" } "，专注于 "
+                            span { "AI Agent 工程" } "。我构建 "
+                            span { "Agentic RAG 系统" } "，探索"
+                            span { "多智能体协作" } "与" span { "长期记忆架构" } "。"
+                        }
+                        div class="ms-work-actions" {
+                            a href="https://github.com/Xavier7776" target="_blank"
+                                rel="noopener noreferrer" data-magnetic="" class="ms-hero-primary" {
+                                (icon("github", "w-4 h-4")) "GitHub 主页"
+                            }
+                            a href="mailto:leonidasholya@gmail.com" class="ms-hero-secondary" {
+                                (icon("mail", "w-4 h-4")) "联系我"
+                            }
+                        }
                     }
-                    (accordion(projects))
-                    @for (i,p) in projects.iter().enumerate(){(card(p,i))}
+                    div class="ms-work-abilities" { (abilities()) }
                 }
-
-                section class="mt-24 pt-16 border-t border-gray-100 text-center"{
-                    h2 class="text-2xl md:text-3xl font-black text-gray-900 mb-4 tracking-tight"{"想了解更多细节？"}
-                    p class="text-gray-500 leading-relaxed mb-8 max-w-xl mx-auto"{"欢迎浏览我的技术博客，或直接邮件联系 —— 我会在 24 小时内回复。"}
-                    div class="flex items-center justify-center gap-3 flex-wrap"{
-                        a href="/blog" class="inline-flex items-center gap-2 bg-gray-900 hover:bg-gray-800 text-white text-sm font-bold px-6 py-3 rounded-xl transition-colors"{"浏览博客" (icon("arrow-right","w-4 h-4")) }
-                        a href="/projects#contact" class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold px-6 py-3 rounded-xl transition-all active:scale-95 shadow-lg shadow-blue-600/20 group"{ (icon("send","w-4 h-4 group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform")) "开始合作"} } }
+            }
+            (marquee(projects))
+            (accordion(projects))
+            section class="ms-work-section" {
+                div class="ms-work-container" {
+                    div class="ms-work-sec-head" {
+                        div {
+                            p class="ms-work-eyebrow" { "SELECTED WORKS" }
+                            h2 class="ms-home-heading" { "代表作品" }
+                        }
+                        span data-work-count="" aria-live="polite" {
+                            "共 " (projects.len()) " 个项目"
+                        }
+                    }
+                    div class="ms-work-filters" data-work-filters="" role="group"
+                        aria-label="按技术栈筛选" {
+                        button type="button" class="ms-work-filter-btn"
+                            data-work-filter="all" aria-pressed="true" { "全部" }
+                        @let filters = technologies(projects)
+                            .filter(|t| !t.eq_ignore_ascii_case("all"));
+                        @for t in filters.take(8) {
+                            button type="button" class="ms-work-filter-btn"
+                                data-work-filter=(t.to_lowercase()) aria-pressed="false" { (t) }
+                        }
+                    }
+                    div class="ms-work-list" data-home-spot="" {
+                        @for (i, p) in projects.iter().enumerate() {
+                            (card(p, i))
+                        }
+                    }
+                }
+            }
+            section class="ms-work-section" {
+                div class="ms-work-container" {
+                    div class="ms-work-cta-box" data-scroll-reveal="rise" {
+                        h2 { "想了解更多细节？" }
+                        p { "欢迎浏览我的技术博客，了解项目背后的设计取舍，或联系我聊聊合作。" }
+                        div class="ms-work-actions" {
+                            a href="/blog" class="ms-hero-secondary" {
+                                "浏览博客" (icon("arrow-right", "w-4 h-4"))
+                            }
+                            a href="/projects#contact" class="ms-hero-primary" {
+                                (icon("send", "w-4 h-4")) "开始合作"
+                            }
+                        }
+                    }
+                }
             }
         },
     )
 }
-fn card(p: &Value, i: usize) -> Markup {
-    let name = field(p, "name");
-    let cover = media(field(p, "cover_image"));
-    let href = format!("/work/{}", segment(field(p, "slug")));
-    let first = format!(
-        "relative aspect-[16/10] rounded-2xl overflow-hidden bg-gray-100 group lg:order-{}",
-        1 + i % 2
-    );
-    let second = format!("flex flex-col lg:order-{}", 2 - i % 2);
-    html! {div class="transition-all duration-1000" data-reveal style=(format!("transition-delay:{}ms",i*120)){
-    article class="group grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center bg-white ms-nested-work ms-surface overflow-hidden border border-gray-100/80 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 p-6 lg:p-8"{
-        a href=(&href) class=(first){ @if !cover.is_empty(){picture{
-            @if let Some(set)=COVERS.get().and_then(|m|m.get(cover)){source type="image/avif" sizes="(max-width: 1024px) 100vw, 50vw" srcset=(set);}
-            img src=(cover) alt=(name) loading="lazy" class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105";
-        }}
-            div class="absolute top-4 right-4 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-lg text-xs font-black text-gray-700 tracking-wider"{ (field(p,"year")) }
-            div class="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-300 flex items-center justify-center"{
-                span class="opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-white/90 backdrop-blur-sm px-4 py-2 rounded-xl text-xs font-black text-gray-900 flex items-center gap-1.5"{ (icon("arrow-right","w-3.5 h-3.5")) "查看详情"} } }
-        div class=(second){
-            a href=(&href) class="group/text"{
-                h3 class="text-2xl lg:text-3xl font-black text-gray-900 mb-2 tracking-tight group-hover/text:text-blue-600 transition-colors"{ (name) }
-                p class="text-blue-600 font-bold text-sm mb-4 tracking-wide"{ (field(p,"tagline")) }
-                p class="text-gray-600 leading-relaxed mb-5 text-sm lg:text-base"{ (field(p,"description")) } }    (tags(p,true))
-            div class="flex items-center gap-3 mt-auto"{
-                a href=(&href) class="inline-flex items-center gap-2 bg-gray-900 hover:bg-gray-800 text-white text-sm font-bold px-5 py-2.5 rounded-xl transition-colors"{ (icon("arrow-right","w-4 h-4")) "查看详情"}  (links(p,true)) } } }}}
-}
 
-fn marquee(projects: &[Value]) -> Markup {
-    let mut stack = Vec::<&str>::new();
-    for p in projects {
-        for item in rows(&p["tech_stack"]) {
-            if let Some(s) = item.as_str().map(str::trim).filter(|s| !s.is_empty())
-                && !stack.contains(&s)
-            {
-                stack.push(s);
-            }
-        }
-    }
+fn abilities() -> Markup {
+    let items = [
+        ("code-xml", "全栈与原生架构", "Rust / Axum / WebAssembly / PostgreSQL"),
+        ("sparkles", "AI Agent 工程", "多智能体编排 / 长期记忆 / 工具调用"),
+        ("rocket", "性能与交互体验", "纯原生 SSR / Wasm 动效 / 零运行时依赖"),
+    ];
     html! {
-        @if stack.len() >= 4 {
-            div class="mb-14 ms-marquee ms-edge-fade" aria-label="常用技术栈"{
-                div class="ms-marquee-track"{
-                    div class="ms-marquee-group"{
-                        @for item in &stack { span class="ms-marquee-pill"{(item)} }
-                    }
-                    div class="ms-marquee-group" aria-hidden="true"{
-                        @for item in &stack { span class="ms-marquee-pill"{(item)} }
+        @for (symbol, title, desc) in items {
+            div class="ms-spot-card ms-work-ability" data-scroll-reveal="" {
+                div class="ms-spot-inner" {
+                    span class="ms-work-icon" { (icon(symbol, "w-5 h-5")) }
+                    div {
+                        strong { (title) }
+                        p { (desc) }
                     }
                 }
             }
         }
     }
 }
+
+fn stack_items(p: &Value) -> impl Iterator<Item = &str> {
+    rows(&p["tech_stack"])
+        .iter()
+        .filter_map(Value::as_str)
+        .map(str::trim)
+        .filter(|item| !item.is_empty())
+}
+
+fn technologies(projects: &[Value]) -> impl Iterator<Item = &str> {
+    let mut seen = std::collections::HashSet::new();
+    projects
+        .iter()
+        .flat_map(stack_items)
+        .filter(move |item| seen.insert(item.to_lowercase()))
+}
+
+fn marquee(projects: &[Value]) -> Markup {
+    let stack: Vec<_> = technologies(projects).collect();
+    html! {
+        @if stack.len() >= 4 {
+            div class="ms-home-ribbon ms-work-ribbon" {
+                div class="ms-marquee ms-edge-fade" aria-label="常用技术栈" {
+                    div class="ms-marquee-track" {
+                        @for copy in 0..2 {
+                            @let hidden = (copy == 1).then_some("true");
+                            div class="ms-marquee-group" aria-hidden=[hidden] {
+                                @for (i, item) in stack.iter().enumerate() {
+                                    @if i % 2 == 0 {
+                                        span class="ms-ribbon-outline" { (item) }
+                                    } @else {
+                                        span class="ms-ribbon-pill" { i {} (item) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn picture(p: &Value, sizes: &str, amplitude: u8) -> Markup {
+    let cover = media(field(p, "cover_image"));
+    html! {
+        @if !cover.is_empty() {
+            picture {
+                @if let Some(set) = COVERS.get().and_then(|m| m.get(cover)) {
+                    source type="image/avif" sizes=(sizes) srcset=(set);
+                }
+                img src=(cover) alt=(field(p, "name")) loading="lazy"
+                    data-scroll-parallax=(amplitude);
+            }
+        } @else {
+            span class="ms-work-cover-name" { (field(p, "name")) }
+        }
+    }
+}
+
 fn accordion(projects: &[Value]) -> Markup {
     let featured: Vec<&Value> = projects
         .iter()
@@ -102,21 +172,29 @@ fn accordion(projects: &[Value]) -> Markup {
         .collect();
     html! {
         @if featured.len() >= 3 {
-            div class="ms-accordion" aria-label="精选项目手风琴"{
-                @for p in featured {
-                    @let name = field(p, "name");
-                    @let cover = media(field(p, "cover_image"));
-                    @let href = format!("/work/{}", segment(field(p, "slug")));
-                    a href=(href) class="ms-accordion-item"{
-                        picture{
-                            @if let Some(set)=COVERS.get().and_then(|m|m.get(cover)){
-                                source type="image/avif" sizes="(max-width: 767px) 74vw, 40vw" srcset=(set);
+            div class="ms-home-showcase ms-work-showcase" {
+                div class="ms-work-container" {
+                    div class="ms-home-accordion" data-scroll-unfold="" aria-label="精选项目手风琴" {
+                        @for (i, p) in featured.iter().enumerate() {
+                            @let href = format!("/work/{}", segment(field(p, "slug")));
+                            @let class = if i == 0 {
+                                "ms-home-slice is-active"
+                            } else {
+                                "ms-home-slice"
+                            };
+                            a href=(href) class=(class) {
+                                (picture(p, "(max-width: 767px) 80vw, 55vw", 24))
+                                div class="ms-home-slice-text" {
+                                    div class="ms-home-slice-meta" {
+                                        span class="ms-home-slice-index" {
+                                            (format!("{:02}", i + 1))
+                                        }
+                                        span class="ms-home-slice-tag" { (field(p, "year")) }
+                                    }
+                                    strong { (field(p, "name")) }
+                                    p { (field(p, "tagline")) }
+                                }
                             }
-                            img src=(cover) alt=(name) loading="lazy";
-                        }
-                        div class="ms-accordion-caption"{
-                            strong{(name)}
-                            span{(field(p, "year"))}
                         }
                     }
                 }
@@ -124,42 +202,88 @@ fn accordion(projects: &[Value]) -> Markup {
         }
     }
 }
-fn abilities() -> Markup {
-    html! {@for (symbol,title,desc) in [
-        ("code-xml","全栈与原生架构","Rust / Axum / WebAssembly / PostgreSQL"),
-        ("sparkles","AI Agent 工程","多智能体编排 / 长期记忆 / 工具调用"),
-        ("rocket","性能与交互体验","纯原生 SSR / Wasm 动效 / 零运行时依赖")]{
-        div class="flex items-start gap-3 bg-white rounded-2xl border border-gray-100 p-4 hover:shadow-md transition-shadow"{
-            div class="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center flex-shrink-0"{(icon(symbol,"w-4.5 h-4.5 text-blue-600"))}
-            div class="min-w-0"{p class="text-sm font-black text-gray-900"{(title)}p class="text-xs text-gray-500 leading-relaxed"{(desc)}}
-        }
-    }}
-}
-fn tags(p: &Value, card: bool) -> Markup {
-    let tech = rows(&p["tech_stack"]);
+
+fn card(p: &Value, i: usize) -> Markup {
     let href = format!("/work/{}", segment(field(p, "slug")));
-    html! {@if !tech.is_empty(){
-        @if !card{h2 class="text-xs font-black text-gray-400 uppercase tracking-widest mb-3 flex items-center gap-1.5"{(icon("layers","w-3.5 h-3.5"))"技术栈"}}
-        div class=(if card{"flex flex-wrap gap-2 mb-6"}else{"flex flex-wrap gap-2"}){
-            @for item in tech.iter().take(if card{3}else{tech.len()}){
-                span class=(if card{"text-[11px] font-bold bg-gray-50 text-gray-600 px-2.5 py-1 rounded-md border border-gray-100"}else{"text-xs font-bold bg-white text-gray-700 px-3 py-1.5 rounded-lg border border-gray-200 shadow-sm"}){(item.as_str().unwrap_or_default())}
+    let stack_attr = stack_items(p)
+        .map(str::to_lowercase)
+        .collect::<Vec<_>>()
+        .join("|");
+    let class = if i % 2 == 1 {
+        "ms-spot-card ms-work-card is-flip"
+    } else {
+        "ms-spot-card ms-work-card"
+    };
+    html! {
+        article class=(class) data-work-item="" data-stack=(stack_attr) data-scroll-reveal="" {
+            div class="ms-spot-inner ms-work-card-inner" {
+                a href=(&href) class="ms-work-cover" aria-label=(field(p, "name")) {
+                    (picture(p, "(max-width: 1023px) 100vw, 50vw", 22))
+                    @if !field(p, "year").is_empty() {
+                        span class="ms-work-year" { (field(p, "year")) }
+                    }
+                    span class="ms-work-cover-overlay" {
+                        span { "查看详情" (icon("arrow-right", "w-4 h-4")) }
+                    }
+                }
+                div {
+                    span class="ms-work-idx" { (format!("{:02}", i + 1)) }
+                    a href=(&href) {
+                        h3 class="ms-work-name" { (field(p, "name")) }
+                        p class="ms-work-tagline" { (field(p, "tagline")) }
+                        p class="ms-work-desc" { (field(p, "description")) }
+                    }
+                    (tags(p, true))
+                    div class="ms-work-card-actions" {
+                        a href=(&href) class="ms-hero-primary" {
+                            "查看详情" (icon("arrow-right", "w-4 h-4"))
+                        }
+                        (links(p, true))
+                    }
+                }
             }
-            @if card&&tech.len()>3{a href=(href) class="text-[11px] font-bold bg-blue-50 text-blue-600 px-2.5 py-1 rounded-md border border-blue-100 hover:bg-blue-100 transition-colors"{"+"(tech.len()-3)}}
         }
-    }}
+    }
 }
+
+fn tags(p: &Value, card: bool) -> Markup {
+    let tech: Vec<_> = stack_items(p).collect();
+    html! {
+        @if !tech.is_empty() {
+            @if !card {
+                h2 { (icon("layers", "w-4 h-4")) "技术栈" }
+            }
+            div class="ms-work-tags" {
+                @for item in tech.iter().take(if card { 3 } else { tech.len() }) {
+                    span class="ms-work-tag" { (item) }
+                }
+                @if card && tech.len() > 3 {
+                    @let href = format!("/work/{}", segment(field(p, "slug")));
+                    a href=(href) class="ms-work-tag ms-work-tag-more" { "+" (tech.len() - 3) }
+                }
+            }
+        }
+    }
+}
+
 fn links(p: &Value, card: bool) -> Markup {
-    html! {@for (key,label,symbol,style,mini) in [
-        ("demo_url","在线预览","external-link","bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-600/20","text-blue-600 hover:text-blue-700"),
-        ("github_url",if card{"源码"}else{"GitHub"},"github","bg-gray-100 hover:bg-gray-200 text-gray-700","text-gray-600 hover:text-gray-900")]{
-        @let url=media(field(p,key));
-        @if !url.is_empty(){
-            a href=(url) target="_blank" rel="noopener noreferrer" class=(if card{format!("inline-flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl transition-colors {style}")}else{format!("flex items-center gap-1.5 text-xs font-bold {mini}")}){
-                (icon(symbol,if card{"w-4 h-4"}else{"w-3.5 h-3.5"}))(label)
+    let github = if card { "源码" } else { "GitHub" };
+    let links = [
+        ("demo_url", "在线预览", "external-link"),
+        ("github_url", github, "github"),
+    ];
+    html! {
+        @for (key, label, symbol) in links {
+            @let url = media(field(p, key));
+            @if !url.is_empty() {
+                a href=(url) target="_blank" rel="noopener noreferrer" class="ms-hero-secondary" {
+                    (icon(symbol, "w-4 h-4")) (label)
+                }
             }
         }
-    }}
+    }
 }
+
 async fn load(pool: &PgPool, slug: &str) -> Result<Value> {
     sqlx::query_scalar("SELECT to_jsonb(p) FROM projects p WHERE enabled AND slug=$1")
         .bind(slug)
@@ -193,42 +317,67 @@ pub async fn project(
         &path,
         &format!("{name} - MindStack"),
         html! {
-            div class="min-h-screen ms-dvh bg-[#FAFAF8]"{
-                div id="progress" class="fixed top-0 left-0 w-full h-1 bg-blue-600 origin-left z-50" style="transform:scaleX(0)"{}
-                header class="max-w-3xl mx-auto px-6 pt-12 pb-10"{
-                    div class="flex items-center justify-between mb-10"{
-                        a href="/work" class="flex items-center gap-2 text-gray-600 hover:text-gray-900 text-sm font-bold transition-colors"{(icon("arrow-left","w-4 h-4"))"返回作品集"}
-                        div class="flex items-center gap-3"{(links(&p,false))}
+            div class="ms-work-detail min-h-screen ms-dvh" {
+                div id="progress" aria-hidden="true"
+                    class="fixed top-0 left-0 w-full h-1 origin-left z-50"
+                    style="transform:scaleX(0)" {}
+                header class="ms-work-detail-hero max-w-4xl mx-auto px-6 pt-28 pb-12" {
+                    div class="ms-work-detail-panel" data-scroll-reveal="head" {
+                        div class="ms-work-detail-nav" {
+                            a href="/work" {
+                                (icon("arrow-left", "w-4 h-4")) "返回作品集"
+                            }
+                            div { (links(&p, false)) }
+                        }
+                        @if !field(&p, "year").is_empty() {
+                            span class="ms-work-year" {
+                                (icon("calendar", "w-4 h-4")) (field(&p, "year"))
+                            }
+                        }
+                        h1 { (name) }
+                        @if !field(&p, "tagline").is_empty() {
+                            p class="ms-work-tagline" { (field(&p, "tagline")) }
+                        }
+                        @if !field(&p, "description").is_empty() {
+                            p class="ms-work-desc" { (field(&p, "description")) }
+                        }
+                        @if !rows(&p["highlights"]).is_empty() {
+                            div class="ms-work-highlights" {
+                                h2 { "核心亮点" }
+                                ul {
+                                    @for item in rows(&p["highlights"]) {
+                                        li {
+                                            (icon("circle-check-big", "w-4 h-4"))
+                                            div class="prose-inline" {
+                                                @let text = item.as_str().unwrap_or_default();
+                                                (content::render(text, true))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        (tags(&p, false))
                     }
-                    @if let Some(year)=p["year"].as_str().filter(|s|!s.is_empty()){div class="flex items-center gap-1.5 text-xs font-bold text-gray-400 mb-3"{(icon("calendar","w-3.5 h-3.5"))(year)}}
-                    h1 class="text-3xl md:text-4xl font-black text-gray-900 tracking-tight mb-3 leading-tight"{(name)}
-                    @if !field(&p,"tagline").is_empty(){p class="text-lg text-blue-600 font-bold mb-5"{(field(&p,"tagline"))}}
-                    @if !field(&p,"description").is_empty(){p class="text-gray-600 leading-relaxed mb-8"{(field(&p,"description"))}}
-                    @if !rows(&p["highlights"]).is_empty(){
-                        div class="mb-8"{
-                            h2 class="text-xs font-black text-gray-400 uppercase tracking-widest mb-3"{"核心亮点"}
-                            ul class="space-y-2"{@for item in rows(&p["highlights"]){
-                                li class="flex items-start gap-2 text-sm text-gray-700"{(icon("circle-check-big","w-4 h-4 text-blue-500 flex-shrink-0 mt-0.5"))div class="prose-inline"{(content::render(item.as_str().unwrap_or_default(),true))}}
-                            }}
+                }
+                @if !body.is_empty() || !files.is_empty() {
+                    div class="max-w-4xl mx-auto px-6 pb-20" {
+                        aside hidden id="work-toc"
+                            class="hidden xl:block fixed top-32 right-8 w-56 z-30" {
+                            h3 { "目录" }
+                            nav class="space-y-1.5 border-l max-h-[60vh] overflow-y-auto" {}
+                        }
+                        article class="prose max-w-none" { (content::render(body, true)) }
+                        @if !files.is_empty() {
+                            div class="ms-work-attachments" { (content::attachments(&files)) }
                         }
                     }
-                    (tags(&p,false))
                 }
-                @if !body.is_empty()||!files.is_empty(){
-                    div class="relative max-w-3xl mx-auto px-6 pb-24"{
-                        aside hidden id="work-toc" class="hidden xl:block fixed top-32 right-8 w-56 z-30 transition-opacity duration-300"{
-                            h3 class="text-xs font-black text-gray-400 uppercase tracking-widest mb-3"{"目录"}
-                            nav class="space-y-1.5 border-l border-gray-200 max-h-[60vh] overflow-y-auto"{}
-                        }
-                        article class="prose prose-gray max-w-none"{(content::render(body,true))}
-                        (content::attachments(&files))
-                    }
-                }
-                div class="mx-auto max-w-3xl px-6"{(suggestions)}
-                div class="border-t border-gray-100 bg-white"{
-                    div class="max-w-6xl mx-auto px-6 py-10 flex items-center justify-between"{
-                        a href="/work" class="flex items-center gap-2 text-sm font-bold text-gray-600 hover:text-gray-900 transition-colors"{(icon("arrow-left","w-4 h-4"))"返回作品集"}
-                        a href="/projects" class="flex items-center gap-2 text-sm font-bold text-gray-600 hover:text-gray-900 transition-colors"{"关于我"}
+                div class="max-w-4xl mx-auto px-6 pb-16" { (suggestions) }
+                div class="ms-work-detail-bottom" {
+                    div class="max-w-4xl mx-auto px-6" {
+                        a href="/work" { (icon("arrow-left", "w-4 h-4")) "返回作品集" }
+                        a href="/projects" { "关于我" (icon("arrow-right", "w-4 h-4")) }
                     }
                 }
             }

@@ -212,6 +212,7 @@ pub fn detail(
     content: Markup,
     entity: &Value,
 ) -> Result<axum::response::Html<String>> {
+    let obsidian = path == "/" || path == "/work" || path.starts_with("/work/");
     let nav = navigation(path)?;
     let body = view("ui.shell", json!(path), |slot| match slot {
         "nav" => nav.clone(),
@@ -225,12 +226,12 @@ pub fn detail(
     })?;
     Ok(axum::response::Html(html!{
         (DOCTYPE)
-        html lang="zh" data-home[path=="/"]{
+        html lang="zh" data-home[path=="/"] data-obsidian[obsidian]{
             head{
                 meta charset="utf-8";
                 meta name="viewport" content="width=device-width, initial-scale=1";
                 @if path.starts_with("/admin")||path=="/notes"||path.starts_with("/study/questions"){meta name="robots" content="noindex,nofollow";}
-                meta name="theme-color" content="#2563eb";
+                meta name="theme-color" content=(if obsidian { "#030407" } else { "#2563eb" });
                 title{(title)}
                 (seo::head(path,title,entity))
 

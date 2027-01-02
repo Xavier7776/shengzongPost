@@ -1,26 +1,332 @@
-.prose h1 { font-size: 2rem; font-weight: 900; color: #111827; margin: 2rem 0 1rem; letter-spacing: -0.02em; }
-        .prose h2 { font-size: 1.5rem; font-weight: 800; color: #1f2937; margin: 2.5rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid #e5e7eb; scroll-margin-top: 1rem; }
-        .prose h3 { font-size: 1.2rem; font-weight: 700; color: #374151; margin: 1.5rem 0 0.75rem; }
-        .prose p { color: #4b5563; line-height: 1.8; margin: 0.8rem 0; }
-        .prose ul { list-style: disc; padding-left: 1.5rem; margin: 0.8rem 0; }
-        .prose ol { list-style: decimal; padding-left: 1.5rem; margin: 0.8rem 0; }
-        .prose li { color: #4b5563; line-height: 1.8; margin: 0.3rem 0; }
-        .prose strong { color: #111827; font-weight: 700; }
-        .prose code { background: #f3f4f6; color: #1f2937; padding: 0.15rem 0.4rem; border-radius: 0.25rem; font-size: 0.875em; font-family: var(--font-mono); }
-        .prose pre { background: #1f2937; color: #f9fafb; padding: 1rem 1.25rem; border-radius: 0.5rem; overflow-x: auto; margin: 1rem 0; }
-        .prose pre code { background: transparent; color: inherit; padding: 0; }
-        .prose blockquote { border-left: 4px solid #3b82f6; padding-left: 1rem; color: #6b7280; margin: 1rem 0; font-style: italic; }
-        .prose hr { border: 0; border-top: 1px solid #e5e7eb; margin: 2rem 0; }
-        .prose a { color: #2563eb; text-decoration: underline; }
-        .prose a:hover { color: #1d4ed8; }
-        .prose table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.875rem; }
-        .prose th, .prose td { border: 1px solid #e5e7eb; padding: 0.5rem 0.75rem; text-align: left; }
-        .prose th { background: #f9fafb; font-weight: 700; color: #111827; }
+.ms-work-detail {
+  background: #030407;
+  color: #f8fafc;
+  overflow-wrap: anywhere;
+}
 
-        /* 核心亮点行内 Markdown 样式 */
-        .prose-inline strong { color: #111827; font-weight: 700; }
-        .prose-inline code { background: #f3f4f6; color: #1f2937; padding: 0.1rem 0.35rem; border-radius: 0.25rem; font-size: 0.85em; font-family: var(--font-mono); }
-        .prose-inline a { color: #2563eb; text-decoration: underline; }
-        .prose-inline a:hover { color: #1d4ed8; }
-        .prose-inline em { font-style: italic; }
-        .prose-inline del { text-decoration: line-through; color: #9ca3af; }
+.ms-work-detail .ms-work-detail-panel {
+  padding: clamp(24px, 4vw, 44px);
+  border-radius: 28px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  background:
+    radial-gradient(ellipse at 95% 0%, rgb(56 189 248 / 0.14), transparent 56%),
+    linear-gradient(160deg, #0b101b, #07090e);
+  box-shadow: 0 24px 90px -48px rgb(56 189 248 / 0.24);
+}
+
+.ms-work-detail .ms-work-detail-nav,
+.ms-work-detail .ms-work-detail-nav > div,
+.ms-work-detail .ms-work-detail-bottom > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ms-work-detail .ms-work-detail-nav {
+  margin-bottom: 36px;
+}
+
+.ms-work-detail .ms-work-detail-nav a,
+.ms-work-detail .ms-work-detail-bottom a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: rgb(248 250 252 / 0.84);
+}
+
+.ms-work-detail .ms-work-detail-nav .ms-hero-secondary {
+  min-height: 38px;
+  padding-inline: 14px;
+  font-size: 13px;
+}
+
+.ms-work-detail .ms-work-detail-nav a:hover,
+.ms-work-detail .ms-work-detail-bottom a:hover {
+  color: var(--ms-home-accent);
+}
+
+.ms-work-detail .ms-work-detail-hero h1 {
+  font-size: clamp(2rem, 4.5vw, 3.5rem);
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+  font-weight: 900;
+  margin: 18px 0 0;
+}
+
+.ms-work-detail .ms-work-tagline {
+  font-size: 1.125rem;
+}
+
+.ms-work-detail .ms-work-detail-hero h2,
+.ms-work-detail #work-toc h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #f8fafc;
+  margin-bottom: 14px;
+}
+
+.ms-work-detail .ms-work-detail-panel > h2 {
+  margin-top: 28px;
+}
+
+.ms-work-detail .ms-work-highlights {
+  margin-top: 28px;
+  background: rgb(255 255 255 / 0.03);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 20px;
+  padding: 20px 24px;
+}
+
+.ms-work-detail .ms-work-highlights li {
+  display: flex;
+  gap: 10px;
+  font-size: 0.9375rem;
+  color: rgb(226 232 240 / 0.84);
+  line-height: 1.8;
+}
+
+.ms-work-detail .ms-work-highlights li + li {
+  margin-top: 8px;
+}
+
+.ms-work-detail .ms-work-highlights li > svg {
+  margin-top: 0.35em;
+  flex: none;
+  color: var(--ms-home-accent);
+}
+
+.ms-work-detail .prose :is(h1, h2, h3, h4, strong),
+.ms-work-detail .prose-inline strong {
+  color: #f8fafc;
+  font-weight: 700;
+}
+
+.ms-work-detail .prose h1 {
+  font-size: 2rem;
+  font-weight: 900;
+  margin: 2rem 0 1rem;
+  letter-spacing: -0.02em;
+}
+
+.ms-work-detail .prose h2 {
+  font-size: 1.5rem;
+  font-weight: 800;
+  margin: 2.5rem 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid rgb(255 255 255 / 0.1);
+  scroll-margin-top: 6rem;
+}
+
+.ms-work-detail .prose h3 {
+  font-size: 1.2rem;
+  margin: 1.5rem 0 0.75rem;
+  scroll-margin-top: 6rem;
+}
+
+.ms-work-detail .prose :is(p, li) {
+  color: rgb(226 232 240 / 0.84);
+  line-height: 1.85;
+}
+
+.ms-work-detail .prose :is(p, ul, ol) {
+  margin: 0.8rem 0;
+}
+
+.ms-work-detail .prose ul {
+  list-style: disc;
+  padding-left: 1.5rem;
+}
+
+.ms-work-detail .prose ol {
+  list-style: decimal;
+  padding-left: 1.5rem;
+}
+
+.ms-work-detail .prose li {
+  margin: 0.3rem 0;
+}
+
+.ms-work-detail :is(.prose, .prose-inline) code {
+  background: rgb(56 189 248 / 0.14);
+  color: #bae6fd;
+  border: 1px solid rgb(56 189 248 / 0.22);
+  padding: 0.12rem 0.36rem;
+  border-radius: 0.3rem;
+  font: 0.875em var(--font-mono, monospace);
+}
+
+.ms-work-detail .prose pre {
+  background: #0b101b;
+  color: #e2e8f0;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 14px;
+  padding: 1rem 1.25rem;
+  overflow-x: auto;
+  margin: 1rem 0;
+}
+
+.ms-work-detail .prose pre code {
+  background: transparent;
+  color: inherit;
+  border: 0;
+  padding: 0;
+}
+
+.ms-work-detail .prose blockquote {
+  border-left: 3px solid #38bdf8;
+  color: rgb(203 213 225 / 0.82);
+  background: rgb(56 189 248 / 0.05);
+  padding: 0.75rem 1rem;
+  border-radius: 0 10px 10px 0;
+  margin: 1rem 0;
+}
+
+.ms-work-detail .prose blockquote p {
+  margin: 0;
+  color: inherit;
+}
+
+.ms-work-detail .prose hr {
+  border: 0;
+  border-top: 1px solid rgb(255 255 255 / 0.1);
+  margin: 2rem 0;
+}
+
+.ms-work-detail :is(.prose, .prose-inline) a {
+  color: #38bdf8;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.ms-work-detail :is(.prose, .prose-inline) a:hover {
+  color: #7dd3fc;
+}
+
+.ms-work-detail .prose-inline del {
+  color: rgb(148 163 184 / 0.65);
+}
+
+.ms-work-detail .prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.875rem;
+}
+
+.ms-work-detail .prose :is(table, th, td) {
+  border: 1px solid rgb(255 255 255 / 0.1);
+}
+
+.ms-work-detail .prose :is(th, td) {
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  color: rgb(226 232 240 / 0.84);
+}
+
+.ms-work-detail .prose th {
+  background: rgb(255 255 255 / 0.05);
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+/* Reserve the article column even at the first desktop TOC breakpoint. */
+.ms-work-detail #work-toc {
+  max-width: calc(50vw - 30rem);
+  transition: opacity 0.3s var(--ms-ease);
+}
+
+.ms-work-detail #work-toc[hidden] {
+  display: none;
+}
+
+.ms-work-detail #work-toc nav {
+  border-left: 1px solid rgb(255 255 255 / 0.12);
+}
+
+.ms-work-detail #work-toc nav a {
+  display: block;
+  padding: 0.4rem 0.75rem;
+  border-left: 2px solid transparent;
+  color: rgb(203 213 225 / 0.62);
+}
+
+.ms-work-detail #work-toc nav a:hover {
+  color: #f8fafc;
+}
+
+.ms-work-detail #work-toc nav a:is(.text-blue-600, .border-blue-500) {
+  color: #38bdf8;
+  border-left-color: #38bdf8;
+}
+
+.ms-work-detail .ms-work-attachments,
+.ms-work-detail section[aria-label="项目相关技术文章"] {
+  margin-top: 2.5rem;
+  border-color: rgb(255 255 255 / 0.1);
+}
+
+.ms-work-detail .ms-work-attachments > *,
+.ms-work-detail .ms-work-attachments a,
+.ms-work-detail section[aria-label="项目相关技术文章"] a {
+  background: #090c14;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 16px;
+  color: #f8fafc;
+  transition: border-color 0.2s var(--ms-ease);
+}
+
+.ms-work-detail .ms-work-attachments > * {
+  padding: 20px;
+}
+
+.ms-work-detail .ms-work-attachments a:hover,
+.ms-work-detail section[aria-label="项目相关技术文章"] a:hover {
+  border-color: rgb(56 189 248 / 0.55);
+}
+
+.ms-work-detail .ms-work-attachments :is(h2, h3, strong, span, p),
+.ms-work-detail section[aria-label="项目相关技术文章"] :is(h2, h3, strong, .text-gray-900) {
+  color: #f8fafc;
+}
+
+.ms-work-detail section[aria-label="项目相关技术文章"] :is(p, time, .text-gray-500, .text-gray-600) {
+  color: rgb(203 213 225 / 0.72);
+}
+
+.ms-work-detail .ms-work-attachments svg,
+.ms-work-detail section[aria-label="项目相关技术文章"] :is([class*="text-blue-"], [class*="reason"]) {
+  color: #38bdf8;
+}
+
+.ms-work-detail .ms-work-detail-bottom {
+  background: #06080d;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+  padding-block: 36px;
+}
+
+@media (max-width: 767px) {
+  .ms-work-detail .ms-work-detail-hero {
+    padding: 3rem 1rem 2rem;
+  }
+
+  .ms-work-detail .ms-work-detail-panel {
+    padding: 20px;
+  }
+
+  .ms-work-detail .ms-work-highlights {
+    padding: 16px;
+  }
+
+  .ms-work-detail .prose table {
+    display: block;
+    overflow-x: auto;
+  }
+}

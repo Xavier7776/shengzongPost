@@ -205,7 +205,7 @@ fn dark_texture() -> Outcome<Canvas> {
 fn texture() -> Outcome<Canvas> {
     if doc()
         .document_element()
-        .is_some_and(|el| el.has_attribute("data-home"))
+        .is_some_and(|el| el.has_attribute("data-home") || el.has_attribute("data-obsidian"))
     {
         return dark_texture();
     }
