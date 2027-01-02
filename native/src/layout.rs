@@ -212,7 +212,11 @@ pub fn detail(
     content: Markup,
     entity: &Value,
 ) -> Result<axum::response::Html<String>> {
-    let obsidian = path == "/" || path == "/work" || path.starts_with("/work/");
+    let obsidian = path == "/"
+        || path == "/work"
+        || path.starts_with("/work/")
+        || path == "/blog"
+        || path.starts_with("/blog/");
     let nav = navigation(path)?;
     let body = view("ui.shell", json!(path), |slot| match slot {
         "nav" => nav.clone(),
