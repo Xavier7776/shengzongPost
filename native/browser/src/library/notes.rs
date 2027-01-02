@@ -10,9 +10,29 @@ mod shelf;
 use web_sys::{HtmlDocument, HtmlElement, Node};
 
 thread_local! {
- static DIRTY:Cell<bool>=const{Cell::new(false)};
- static BUSY:Cell<bool>=const{Cell::new(false)};
- static GENERATION:Cell<u32>=const{Cell::new(0)};
+    static DIRTY: Cell<bool> = const { Cell::new(false) };
+    static BUSY: Cell<bool> = const { Cell::new(false) };
+    static GENERATION: Cell<u32> = const { Cell::new(0) };
+    static COUNT_TIMER: Cell<Option<i32>> = const { Cell::new(None) };
+    static SAVE_TIMER: Cell<Option<i32>> = const { Cell::new(None) };
+    static SEARCH_TIMER: Cell<Option<i32>> = const { Cell::new(None) };
+    static SEARCH_QUERY: std::cell::RefCell<String> =
+        const { std::cell::RefCell::new(String::new()) };
+    static COUNT_CB: Closure<dyn FnMut()> = Closure::new(|| {
+        COUNT_TIMER.set(None);
+        count();
+    });
+    static SAVE_CB: Closure<dyn FnMut()> = Closure::new(|| {
+        SAVE_TIMER.set(None);
+        if DIRTY.get() && !BUSY.get() {
+            run(save())
+        }
+    });
+    static SEARCH_CB: Closure<dyn FnMut()> = Closure::new(|| {
+        SEARCH_TIMER.set(None);
+        let query = SEARCH_QUERY.with_borrow(Clone::clone);
+        run(fetch_search(query))
+    });
 }
 pub(super) fn text(t: &str) {
     let _ = doc()
@@ -219,18 +239,33 @@ async fn save() -> Outcome<()> {
     }
     result
 }
+fn cancel_timer(slot: &'static std::thread::LocalKey<Cell<Option<i32>>>) {
+    if let Some(id) = slot.replace(None) {
+        win().clear_timeout_with_handle(id);
+    }
+}
 fn changed() {
-    count();
     DIRTY.set(true);
     caption("#save", "待保存");
-    let token = GENERATION.get().wrapping_add(1);
-    GENERATION.set(token);
-    let cb = Closure::once_into_js(move || {
-        if token == GENERATION.get() && DIRTY.get() && !BUSY.get() {
-            run(save())
+    GENERATION.set(GENERATION.get().wrapping_add(1));
+    cancel_timer(&COUNT_TIMER);
+    COUNT_CB.with(|cb| {
+        if let Ok(id) = win().set_timeout_with_callback_and_timeout_and_arguments_0(
+            cb.as_ref().unchecked_ref(),
+            250,
+        ) {
+            COUNT_TIMER.set(Some(id));
         }
     });
-    let _ = win().set_timeout_with_callback_and_timeout_and_arguments_0(cb.unchecked_ref(), 750);
+    cancel_timer(&SAVE_TIMER);
+    SAVE_CB.with(|cb| {
+        if let Ok(id) = win().set_timeout_with_callback_and_timeout_and_arguments_0(
+            cb.as_ref().unchecked_ref(),
+            750,
+        ) {
+            SAVE_TIMER.set(Some(id));
+        }
+    });
 }
 pub(super) async fn attach(url: String) -> Outcome<()> {
     let host = el("#notes-host")?;
@@ -530,46 +565,85 @@ async fn collection(path: &str, mut body: Value) -> Outcome<Value> {
     }
     Ok(result)
 }
+fn mark_empty_list(any: bool, has_query: bool) {
+    if let Some(list) = find("#note-results") {
+        let _ = list.toggle_attribute_with_force("data-empty-list", !any);
+    }
+    show("#no-note-match", !any && has_query);
+    show("#note-empty", !any && !has_query);
+}
+fn local_filter(query: &str) {
+    let needle = query.trim().to_lowercase();
+    let words: Vec<&str> = needle.split_whitespace().collect();
+    let mut any = false;
+    for entry in elements("[data-entry]") {
+        let shown = if words.is_empty() {
+            true
+        } else {
+            let text = entry.text_content().unwrap_or_default().to_lowercase();
+            words.iter().all(|w| text.contains(w))
+        };
+        any |= shown;
+        visible(&entry, shown);
+        if words.is_empty() {
+            if let Ok(Some(s)) = entry.query_selector("[data-summary-text]") {
+                visible(&s, true);
+            }
+            if let Ok(Some(s)) = entry.query_selector("[data-excerpt]") {
+                s.set_text_content(Some(""));
+                visible(&s, false);
+            }
+        }
+    }
+    mark_empty_list(any, !words.is_empty());
+}
+async fn fetch_search(query: String) -> Outcome<()> {
+    let trimmed = query.trim();
+    if trimmed != value("#library-filter").trim() || trimmed.is_empty() {
+        return Ok(());
+    }
+    let hits = collection("library", json!({"type":"search","query":trimmed})).await?;
+    if trimmed != value("#library-filter").trim() {
+        return Ok(());
+    }
+    let rows: std::collections::HashMap<_, _> = hits
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|h| Some((h["id"].as_str()?, h["excerpt"].as_str()?)))
+        .collect();
+    let mut any = false;
+    for entry in elements("[data-entry]") {
+        let excerpt = rows.get(attr(&entry, "data-entry").as_str());
+        let shown = excerpt.is_some();
+        any |= shown;
+        visible(&entry, shown);
+        let text = excerpt.copied().unwrap_or_default().trim();
+        if let Some(s) = entry.query_selector("[data-summary-text]")? {
+            visible(&s, text.is_empty());
+        }
+        if let Some(s) = entry.query_selector("[data-excerpt]")? {
+            s.set_text_content(Some(text));
+            visible(&s, !text.is_empty());
+        }
+    }
+    mark_empty_list(any, true);
+    Ok(())
+}
 fn search(query: String) {
-    let cb = Closure::once_into_js(move || {
-        run(async move {
-            if query != value("#library-filter") {
-                return Ok(());
-            }
-            let query = query.trim();
-            let hits = if query.is_empty() {
-                Value::Null
-            } else {
-                collection("library", json!({"type":"search","query":query})).await?
-            };
-            if query != value("#library-filter").trim() {
-                return Ok(());
-            }
-            let rows: std::collections::HashMap<_, _> = hits
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|h| Some((h["id"].as_str()?, h["excerpt"].as_str()?)))
-                .collect();
-            let mut any = false;
-            for entry in elements("[data-entry]") {
-                let excerpt = rows.get(attr(&entry, "data-entry").as_str());
-                let shown = query.is_empty() || excerpt.is_some();
-                any |= shown;
-                visible(&entry, shown);
-                let text = excerpt.copied().unwrap_or_default().trim();
-                if let Some(s) = entry.query_selector("[data-summary-text]")? {
-                    visible(&s, text.is_empty());
-                }
-                if let Some(s) = entry.query_selector("[data-excerpt]")? {
-                    s.set_text_content(Some(text));
-                    visible(&s, !text.is_empty());
-                }
-            }
-            show("#no-note-match", !any && !query.is_empty());
-            show("#note-empty", !any && query.is_empty());
-            Ok(())
-        })
+    local_filter(&query);
+    cancel_timer(&SEARCH_TIMER);
+    if query.trim().is_empty() {
+        SEARCH_QUERY.with_borrow_mut(String::clear);
+        return;
+    }
+    SEARCH_QUERY.with_borrow_mut(|s| *s = query);
+    SEARCH_CB.with(|cb| {
+        if let Ok(id) = win().set_timeout_with_callback_and_timeout_and_arguments_0(
+            cb.as_ref().unchecked_ref(),
+            260,
+        ) {
+            SEARCH_TIMER.set(Some(id));
+        }
     });
-    let _ = win().set_timeout_with_callback_and_timeout_and_arguments_0(cb.unchecked_ref(), 180);
 }

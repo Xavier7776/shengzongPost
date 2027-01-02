@@ -84,6 +84,8 @@ async fn public_routes_on_isolated_database() {
         ("/", "ms-hero-media"),
         ("/", "data-hero-earth"),
         ("/", "ms-home-accordion"),
+        ("/", "ms-systems-grid"),
+        ("/", "ms-reads-list"),
         ("/", "ms-bento"),
         ("/", "data-home-spot"),
         ("/", "ms-portal-grid"),

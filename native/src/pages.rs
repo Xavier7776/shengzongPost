@@ -289,7 +289,7 @@ fn unsplash_4k(id: &str) -> (String, String) {
 }
 
 pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
-    let (tags, counts) = tokio::join!(
+    let (tags, counts, latest) = tokio::join!(
         data::tags(&pool),
         sqlx::query_scalar::<_, Value>(
             "SELECT jsonb_build_array(\
@@ -297,9 +297,11 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
              (SELECT COUNT(*) FROM projects WHERE enabled),\
              (SELECT COUNT(*) FROM gallery_images))",
         )
-        .fetch_one(&pool)
+        .fetch_one(&pool),
+        data::posts(&pool, None, Some(5), 0, false)
     );
     let counts = counts.unwrap_or_else(|_| json!([0, 0, 0]));
+    let latest_posts = latest.unwrap_or_default();
     let post_count = counts[0].as_u64().unwrap_or_default();
     let work_count = counts[1].as_u64().unwrap_or_default();
     let shot_count = counts[2].as_u64().unwrap_or_default();
@@ -400,6 +402,7 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                             }
                             a href="/gallery" class="ms-hero-secondary"{"视觉存档"}
                         }
+                        span class="ms-hero-hint"{ i{} "拖拽旋转地球 · 8 条全球算力链路实时跃迁" }
                     }
                     div class="ms-hero-dock"{
                         div class="ms-accent-group"{
@@ -461,6 +464,122 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                                     }
                                     strong{(title)}
                                     p{(sub)}
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            section id="systems" class="ms-systems-section" data-home-spot=""{
+                div class="max-w-7xl mx-auto px-6"{
+                    div class="mb-8 flex items-end justify-between gap-4"{
+                        div{
+                            p class="ms-home-eyebrow-dark"{"FLAGSHIP ARCHITECTURE"}
+                            h2 class="ms-home-heading"{"核心系统架构剖析"}
+                        }
+                        a href="/work" class="ms-home-link group"{
+                            "查看完整作品集" (icon("chevron-right","ml-1 size-5 transition-transform group-hover:translate-x-1"))
+                        }
+                    }
+                    div class="ms-systems-grid"{
+                        a href="/work" class="ms-spot-card ms-sys-card"{
+                            div class="ms-spot-inner"{
+                                div{
+                                    div class="ms-sys-head"{ span class="ms-sys-idx"{"01"} span class="ms-sys-tag"{"AGENTIC RAG"} }
+                                    h3 class="ms-sys-title"{"Mnemo · 知识引擎"}
+                                    p class="ms-sys-sub"{"3.8 万行 Python 构建的 PRAOR 自适应检索闭环，打通多跳图谱推理、混合召回与自我反思验证。"}
+                                }
+                                div class="ms-sys-pipe" aria-label="Mnemo 数据流"{
+                                    span class="ms-sys-node"{"QueryPlanner"} span class="ms-sys-arrow"{"→"}
+                                    span class="ms-sys-node"{"Qdrant + BM25"} span class="ms-sys-arrow"{"→"}
+                                    span class="ms-sys-node"{"Neo4j 图谱"} span class="ms-sys-arrow"{"→"}
+                                    span class="ms-sys-node"{"RediSearch"} span class="ms-sys-arrow"{"→"}
+                                    span class="ms-sys-node"{"Reflector"}
+                                }
+                                div class="ms-sys-metrics"{
+                                    div class="ms-sys-metric"{ strong{"38K+ LOC"} span{"Python Core"} }
+                                    div class="ms-sys-metric"{ strong{"4-Store"} span{"Hybrid Index"} }
+                                    div class="ms-sys-metric"{ strong{"PRAOR"} span{"Agent Loop"} }
+                                }
+                                span class="ms-sys-cta"{ "查看架构详情" span{"↗"} }
+                            }
+                        }
+                        a href="/work" class="ms-spot-card ms-sys-card"{
+                            div class="ms-spot-inner"{
+                                div{
+                                    div class="ms-sys-head"{ span class="ms-sys-idx"{"02"} span class="ms-sys-tag"{"NATIVE ENGINE"} }
+                                    h3 class="ms-sys-title"{"MindStack · 原生站"}
+                                    p class="ms-sys-sub"{"放弃重型 JS 前端水合，用 Rust Axum + Maud 服务端直出 HTML 与轻量 WebAssembly 交互内核。"}
+                                }
+                                div class="ms-sys-pipe" aria-label="MindStack 架构流"{
+                                    span class="ms-sys-node"{"Axum SSR"} span class="ms-sys-arrow"{"→"}
+                                    span class="ms-sys-node"{"Maud HTML"} span class="ms-sys-arrow"{"→"}
+                                    span class="ms-sys-node"{"Wasm 内核"} span class="ms-sys-arrow"{"→"}
+                                    span class="ms-sys-node"{"PostgreSQL SQLx"} span class="ms-sys-arrow"{"→"}
+                                    span class="ms-sys-node"{"WebGL2"}
+                                }
+                                div class="ms-sys-metrics"{
+                                    div class="ms-sys-metric"{ strong{"Single Bin"} span{"Native Deploy"} }
+                                    div class="ms-sys-metric"{ strong{"0 KB React"} span{"Zero Hydration"} }
+                                    div class="ms-sys-metric"{ strong{"<15ms"} span{"Edge TTFB"} }
+                                }
+                                span class="ms-sys-cta"{ "探索技术栈" span{"↗"} }
+                            }
+                        }
+                        a href="/notes" class="ms-spot-card ms-sys-card"{
+                            div class="ms-spot-inner"{
+                                div{
+                                    div class="ms-sys-head"{ span class="ms-sys-idx"{"03"} span class="ms-sys-tag"{"ZHIYU NOTES"} }
+                                    h3 class="ms-sys-title"{"知屿 · 长程学习系统"}
+                                    p class="ms-sys-sub"{"重构后的零卡顿知识工作空间：GPU 加速知识图谱、防抖长文编辑器、间隔复习与完整数据备份。"}
+                                }
+                                div class="ms-sys-pipe" aria-label="知屿系统流"{
+                                    span class="ms-sys-node"{"ProseMirror AST"} span class="ms-sys-arrow"{"→"}
+                                    span class="ms-sys-node"{"GPU 知识图谱"} span class="ms-sys-arrow"{"→"}
+                                    span class="ms-sys-node"{"间隔复习栈"} span class="ms-sys-arrow"{"→"}
+                                    span class="ms-sys-node"{"AI 溯源问答"} span class="ms-sys-arrow"{"→"}
+                                    span class="ms-sys-node"{"SHA256 备份"}
+                                }
+                                div class="ms-sys-metrics"{
+                                    div class="ms-sys-metric"{ strong{"Instant"} span{"Local Search"} }
+                                    div class="ms-sys-metric"{ strong{"GPU 120Hz"} span{"Reflow-Free"} }
+                                    div class="ms-sys-metric"{ strong{"SM-2"} span{"Spaced Review"} }
+                                }
+                                span class="ms-sys-cta"{ "打开知屿空间" span{"↗"} }
+                            }
+                        }
+                    }
+                }
+            }
+            @if !latest_posts.is_empty() {
+                section id="deep-reads" class="ms-reads-section"{
+                    div class="max-w-7xl mx-auto px-6"{
+                        div class="mb-8 flex items-end justify-between gap-4"{
+                            div{
+                                p class="ms-home-eyebrow-dark"{"LATEST DEEP-READS"}
+                                h2 class="ms-home-heading"{"精选技术精读"}
+                            }
+                            a href="/blog" class="ms-home-link group"{
+                                "全部随笔 (" (post_count) ")" (icon("chevron-right","ml-1 size-5 transition-transform group-hover:translate-x-1"))
+                            }
+                        }
+                        div class="ms-reads-list"{
+                            @for (i, p) in latest_posts.iter().enumerate() {
+                                @let first_tag = p["tags"][0].as_str().unwrap_or("技术随笔");
+                                @let minutes = p["readingMinutes"].as_u64().unwrap_or(8);
+                                a href=(href(p)) class="ms-read-row"{
+                                    span class="ms-read-num"{(format!("{:02}", i + 1))}
+                                    div class="ms-read-main"{
+                                        h3{(field(p, "title"))}
+                                        @if !field(p, "excerpt").is_empty() {
+                                            p{(field(p, "excerpt"))}
+                                        }
+                                    }
+                                    div class="ms-read-meta"{
+                                        span class="ms-read-tag"{(first_tag)}
+                                        span{(date(p)) " · " (minutes) " 分钟"}
+                                    }
+                                    span class="ms-read-arrow"{"↗"}
                                 }
                             }
                         }

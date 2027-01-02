@@ -48,7 +48,33 @@ impl Timer {
 fn now() -> u64 {
     js_sys::Date::now() as u64
 }
-thread_local! {static TIMER:Cell<Timer>=Cell::new(Timer::new(30));}
+thread_local! {
+    static TIMER: Cell<Timer> = Cell::new(Timer::new(30));
+    static INTERVAL: Cell<Option<i32>> = const { Cell::new(None) };
+    static CLOCK_TICK: Closure<dyn FnMut()> = Closure::new(|| {
+        refresh();
+        sync_interval();
+    });
+}
+fn sync_interval() {
+    let clock = TIMER.get();
+    let active = clock.end > 0 && clock.left() > 0;
+    match (active, INTERVAL.get()) {
+        (true, None) => CLOCK_TICK.with(|cb| {
+            if let Ok(id) = win().set_interval_with_callback_and_timeout_and_arguments_0(
+                cb.as_ref().unchecked_ref(),
+                500,
+            ) {
+                INTERVAL.set(Some(id));
+            }
+        }),
+        (false, Some(id)) => {
+            win().clear_interval_with_handle(id);
+            INTERVAL.set(None);
+        }
+        _ => {}
+    }
+}
 fn read<T: serde::de::DeserializeOwned>(key: &str) -> Option<T> {
     let s = win().local_storage().ok()??.get_item(key).ok()??;
     serde_json::from_str(&s).ok()
@@ -99,11 +125,13 @@ fn restore() {
     {
         TIMER.set(t)
     }
-    refresh()
+    refresh();
+    sync_interval();
 }
 fn update(t: Timer) {
     TIMER.set(t);
     refresh();
+    sync_interval();
     if let Ok(Some(s)) = win().local_storage() {
         let _ = s.set_item(CLOCK, &json!(t).to_string());
     }
@@ -163,16 +191,7 @@ pub(super) fn init() -> Outcome<()> {
             update(Timer::new(n))
         }
     })?;
-    let tick = wasm_bindgen::closure::Closure::<dyn FnMut()>::new(|| {
-        if TIMER.get().end > 0 {
-            refresh()
-        }
-    });
-    win().set_interval_with_callback_and_timeout_and_arguments_0(
-        tick.as_ref().unchecked_ref(),
-        500,
-    )?;
-    tick.forget();
+    sync_interval();
     Ok(())
 }
 pub(super) fn click(b: &Element) -> Outcome<bool> {

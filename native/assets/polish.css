@@ -697,6 +697,36 @@ html[data-home] #signature {
   cursor: grabbing;
 }
 
+.ms-hero-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  letter-spacing: 0.14em;
+  color: rgb(248 250 252 / 0.56);
+}
+
+.ms-hero-hint i {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--ms-home-accent);
+  box-shadow: 0 0 10px var(--ms-home-accent);
+  animation: ms-pulse-dot 2.2s ease-in-out infinite;
+}
+
+@keyframes ms-pulse-dot {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+
 .ms-hero::before {
   content: "";
   position: absolute;
@@ -704,22 +734,17 @@ html[data-home] #signature {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(
-      ellipse 55% 58% at 72% 48%,
-      color-mix(in srgb, var(--ms-home-accent) 16%, transparent),
-      transparent 68%
-    ),
     linear-gradient(
       96deg,
-      rgb(3 4 7 / 0.62) 0%,
-      rgb(3 4 7 / 0.38) 38%,
-      transparent 66%
+      rgb(3 4 7 / 0.72) 0%,
+      rgb(3 4 7 / 0.42) 36%,
+      transparent 62%
     ),
     linear-gradient(
       to bottom,
-      rgb(3 4 7 / 0.38) 0%,
-      transparent 22%,
-      transparent 72%,
+      rgb(3 4 7 / 0.34) 0%,
+      transparent 18%,
+      transparent 78%,
       #030407 100%
     );
 }
@@ -1171,7 +1196,206 @@ html[data-home] #signature {
   transform: translateY(10px);
 }
 
-/* Act 4: 4K Photographic Obsidian Bento + 4-Column Spotlight Portals */
+/* Act 4: Flagship Systems Architecture Showcase */
+.ms-systems-section {
+  background: #030407;
+  padding: 66px 0 38px;
+}
+
+.ms-systems-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.ms-sys-card .ms-spot-inner {
+  padding: 28px;
+  gap: 22px;
+  min-height: 360px;
+  background: linear-gradient(180deg, #0b0f18 0%, #07090e 100%);
+}
+
+.ms-sys-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 700 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  letter-spacing: 0.16em;
+}
+
+.ms-sys-idx {
+  color: var(--ms-home-accent);
+}
+
+.ms-sys-tag {
+  color: rgb(248 250 252 / 0.48);
+}
+
+.ms-sys-title {
+  font-size: 23px;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  color: #f8fafc;
+  margin-top: 12px;
+}
+
+.ms-sys-sub {
+  font-size: 13px;
+  color: rgb(248 250 252 / 0.64);
+  line-height: 1.65;
+  margin-top: 6px;
+}
+
+.ms-sys-pipe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 14px;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.025);
+  border: 1px solid rgb(255 255 255 / 0.07);
+}
+
+.ms-sys-node {
+  font: 600 11px/1.2 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.05);
+  border: 1px solid rgb(255 255 255 / 0.09);
+  color: rgb(248 250 252 / 0.88);
+}
+
+.ms-sys-arrow {
+  color: var(--ms-home-accent);
+  font-size: 11px;
+  opacity: 0.78;
+}
+
+.ms-sys-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+}
+
+.ms-sys-metric strong {
+  display: block;
+  font: 800 14px/1.2 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color: #f8fafc;
+}
+
+.ms-sys-metric span {
+  display: block;
+  font-size: 11px;
+  color: rgb(248 250 252 / 0.46);
+  margin-top: 4px;
+}
+
+.ms-sys-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ms-home-accent);
+  transition: transform 0.25s var(--ms-ease);
+}
+
+.ms-sys-card:hover .ms-sys-cta {
+  transform: translateX(3px);
+}
+
+/* Act 5: Dark Obsidian Editorial Deep-Reads Stream */
+.ms-reads-section {
+  background: #030407;
+  padding: 48px 0 38px;
+}
+
+.ms-reads-list {
+  border-top: 1px solid rgb(255 255 255 / 0.1);
+}
+
+.ms-read-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 220px 36px;
+  align-items: center;
+  gap: 16px 24px;
+  padding: 26px 12px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  transition:
+    background 0.25s var(--ms-ease),
+    padding-inline 0.25s var(--ms-ease),
+    border-color 0.25s var(--ms-ease);
+}
+
+.ms-read-row:hover {
+  background: rgb(255 255 255 / 0.03);
+  border-color: color-mix(in srgb, var(--ms-home-accent) 42%, transparent);
+  padding-inline: 20px;
+}
+
+.ms-read-num {
+  font: 700 14px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color: var(--ms-home-accent);
+}
+
+.ms-read-main h3 {
+  font-size: clamp(17px, 1.55vw, 21px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #f8fafc;
+  line-height: 1.38;
+  transition: color 0.2s var(--ms-ease);
+}
+
+.ms-read-row:hover .ms-read-main h3 {
+  color: var(--ms-home-accent);
+}
+
+.ms-read-main p {
+  font-size: 13px;
+  color: rgb(248 250 252 / 0.56);
+  margin-top: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ms-read-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  font: 600 12px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color: rgb(248 250 252 / 0.48);
+}
+
+.ms-read-tag {
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 11px;
+  color: var(--ms-home-accent);
+  background: color-mix(in srgb, var(--ms-home-accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ms-home-accent) 30%, transparent);
+}
+
+.ms-read-arrow {
+  justify-self: end;
+  font-size: 20px;
+  color: rgb(248 250 252 / 0.42);
+  transition:
+    transform 0.25s var(--ms-ease),
+    color 0.25s var(--ms-ease);
+}
+
+.ms-read-row:hover .ms-read-arrow {
+  transform: translate(3px, -3px);
+  color: var(--ms-home-accent);
+}
+
+/* Act 6: 4K Photographic Obsidian Bento + 4-Column Spotlight Portals */
 .ms-bento-section {
   background: #030407;
   padding: 46px 0 96px;
@@ -1398,6 +1622,18 @@ html[data-home] #signature {
 }
 
 @media (max-width: 1023px) {
+  .ms-systems-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ms-read-row {
+    grid-template-columns: 40px minmax(0, 1fr) 28px;
+  }
+
+  .ms-read-meta {
+    display: none;
+  }
+
   .ms-bento-span-5,
   .ms-bento-poster,
   .ms-bento-span-3 {
@@ -1434,7 +1670,8 @@ html[data-home] #signature {
 @media (prefers-reduced-motion: reduce) {
   .ms-spark,
   .ms-shake,
-  .ms-blur-swap {
+  .ms-blur-swap,
+  .ms-hero-hint i {
     animation: none !important;
   }
 

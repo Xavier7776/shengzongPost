@@ -613,6 +613,7 @@ uniform vec2 uRes;
 uniform float uTime;
 uniform vec2 uRot;
 uniform vec3 uAccent;
+uniform float uTexMix;
 uniform sampler2D uNight;
 uniform sampler2D uDay;
 uniform sampler2D uClouds;
@@ -629,62 +630,171 @@ float starLayer(vec2 uv, float scale, float t){
     vec2 id = floor(g);
     vec2 f = fract(g) - 0.5;
     float n = hash21(id);
-    if (n < 0.94) return 0.0;
+    if (n < 0.935) return 0.0;
     vec2 off = (vec2(hash21(id + 3.1), hash21(id + 7.4)) - 0.5) * 0.7;
     float d = length(f - off);
-    float tw = 0.65 + 0.35 * sin(t * (1.2 + n * 3.0) + n * 40.0);
-    return smoothstep(0.09, 0.0, d) * tw * (0.45 + 0.55 * n);
+    float tw = 0.62 + 0.38 * sin(t * (1.1 + n * 2.8) + n * 41.0);
+    return smoothstep(0.085, 0.0, d) * tw * (0.42 + 0.58 * n);
 }
 mat2 rot2(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+vec3 traceRing(vec3 ro, vec3 rd, vec3 center, vec3 nrm, float rIn, float rOut, float maxT, float dashed, float spd, float phase, vec3 ringCol){
+    float denom = dot(rd, nrm);
+    if (abs(denom) < 0.002) return vec3(0.0);
+    float tP = dot(center - ro, nrm) / denom;
+    if (tP <= 0.0 || tP >= maxT) return vec3(0.0);
+    vec3 q = ro + rd * tP - center;
+    float dist = length(q);
+    float band = smoothstep(rIn - 0.012, rIn, dist) * smoothstep(rOut + 0.012, rOut, dist);
+    float halo = exp(-abs(dist - 0.5 * (rIn + rOut)) * 42.0) * 0.32;
+    vec3 uAxis = normalize(cross(nrm, abs(nrm.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+    vec3 vAxis = cross(nrm, uAxis);
+    float ang = atan(dot(q, vAxis), dot(q, uAxis));
+    float dash = mix(1.0, smoothstep(-0.25, 0.35, sin(ang * 36.0 - uTime * 1.4)), dashed);
+    float head1 = mod(uTime * spd + phase, TAU) - PI;
+    float d1 = mod(head1 - ang + TAU + PI, TAU) - PI;
+    float sat1 = exp(-pow(d1 * 7.5, 2.0)) * 2.2 + smoothstep(1.3, 0.0, d1) * step(0.0, d1) * 0.65;
+    float satGlow = exp(-pow(d1 * 18.0, 2.0)) * smoothstep(0.08, 0.0, abs(dist - 0.5 * (rIn + rOut)));
+    float strength = (band * 0.58 + halo) * dash + sat1 * band * 1.45 + satGlow * 1.8;
+    if (phase < 0.5) {
+        float head2 = mod(uTime * spd + phase + PI, TAU) - PI;
+        float d2 = mod(head2 - ang + TAU + PI, TAU) - PI;
+        float sat2 = exp(-pow(d2 * 9.0, 2.0)) * 1.8 + smoothstep(0.9, 0.0, d2) * step(0.0, d2) * 0.48;
+        float sg2 = exp(-pow(d2 * 20.0, 2.0)) * smoothstep(0.07, 0.0, abs(dist - 0.5 * (rIn + rOut)));
+        strength += sat2 * band * 1.2 + sg2 * 1.4;
+    }
+    return ringCol * strength;
+}
 void main(){
+    float aspect = uRes.x / max(1.0, uRes.y);
+    float portrait = 1.0 - smoothstep(0.85, 1.25, aspect);
     vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
-    vec3 ro = vec3(0.0, 0.0, 2.75);
-    vec3 rd = normalize(vec3(p, -1.65));
-    vec3 center = vec3(0.60, -0.34, -0.45);
-    float R = 1.32;
+    vec3 ro = vec3(0.0, 0.0, 3.05);
+    vec3 rd = normalize(vec3(p, -1.75));
+    vec3 center = mix(vec3(0.56, -0.02, -0.15), vec3(0.10, -0.32, -0.15), portrait);
+    float R = mix(0.86, 0.72, portrait);
     vec3 oc = ro - center;
     float b = dot(oc, rd);
     float c = dot(oc, oc) - R * R;
     float h = b * b - c;
-    vec3 spaceCol = vec3(0.012, 0.016, 0.028);
-    float st = starLayer(p, 38.0, uTime) + 0.55 * starLayer(p + 1.37, 74.0, uTime);
-    spaceCol += mix(vec3(0.78, 0.88, 1.0), uAccent, 0.25) * st;
+    vec3 spaceCol = vec3(0.008, 0.012, 0.024);
+    float st = starLayer(p, 42.0, uTime) + 0.6 * starLayer(p + 1.37, 86.0, uTime);
+    spaceCol += mix(vec3(0.78, 0.88, 1.0), uAccent, 0.28) * st;
+    float neb = exp(-length(p - vec2(0.45, 0.04)) * 2.1);
+    spaceCol += uAccent * neb * 0.11 + vec3(0.04, 0.10, 0.24) * exp(-length(p - vec2(0.65, -0.22)) * 2.6);
     float closest = sqrt(max(0.0, dot(oc, oc) - b * b));
-    float halo = exp(-max(0.0, closest - R) * 11.5);
-    vec3 atmoColor = mix(vec3(0.18, 0.58, 1.0), uAccent, 0.44);
-    if (h < 0.0) {
-        fragColor = vec4(spaceCol + atmoColor * halo * 0.92, 1.0);
+    float outerHalo = exp(-max(0.0, closest - R) * 9.5);
+    float innerHalo = exp(-max(0.0, closest - R) * 28.0);
+    vec3 atmoCol = mix(vec3(0.16, 0.56, 1.0), uAccent, 0.55);
+    float tHit = 1e6;
+    vec3 col = spaceCol + atmoCol * (outerHalo * 0.72 + innerHalo * 0.55);
+    if (h >= 0.0) {
+        tHit = -b - sqrt(h);
+        vec3 hp = ro + rd * tHit;
+        vec3 N = normalize(hp - center);
+        vec3 sn = N;
+        sn.yz = rot2(0.41 + uRot.y) * sn.yz;
+        sn.xz = rot2(uRot.x + uTime * 0.055) * sn.xz;
+        float lon = atan(sn.x, sn.z);
+        float lat = asin(clamp(sn.y, -1.0, 1.0));
+        vec2 uv = vec2(lon / TAU + 0.5, clamp(0.5 - lat / PI, 0.0, 1.0));
+        vec3 nightTex = texture(uNight, uv).rgb;
+        vec3 dayTex = texture(uDay, uv).rgb;
+        float cloud = texture(uClouds, vec2(uv.x + uTime * 0.0042, uv.y)).a;
+        vec3 L = normalize(vec3(0.84, 0.30, -0.46));
+        float ndotl = dot(N, L);
+        float dayMask = smoothstep(-0.08, 0.30, ndotl);
+        float nightMask = smoothstep(0.18, -0.16, ndotl);
+        float twilight = exp(-pow((ndotl + 0.02) * 7.8, 2.0));
+        vec3 H = normalize(L - rd);
+        float spec = pow(max(dot(N, H), 0.0), 46.0) * dayMask * 0.65;
+        vec3 baseNight = vec3(0.012, 0.024, 0.055);
+        vec3 dayProc = mix(vec3(0.02, 0.08, 0.22), vec3(0.08, 0.24, 0.44), 0.5 + 0.5 * sin(lon * 4.0) * cos(lat * 3.0));
+        vec3 daySurf = mix(dayProc, dayTex, uTexMix);
+        vec3 dayCol = daySurf * (0.18 + 1.28 * max(ndotl, 0.0)) + vec3(0.65, 0.88, 1.0) * spec;
+        dayCol = mix(dayCol, vec3(0.92, 0.96, 1.0), cloud * 0.62 * uTexMix * max(ndotl, 0.1));
+        vec3 cityWarm = pow(nightTex, vec3(0.82)) * vec3(2.9, 1.95, 0.92);
+        vec3 cityCyan = pow(nightTex, vec3(0.92)) * uAccent * 1.1;
+        vec3 lights = (cityWarm + cityCyan * 0.42) * uTexMix * (1.0 - cloud * 0.35);
+        vec3 coastTint = vec3(0.04, 0.11, 0.24) * uTexMix * dayTex.b * 0.55;
+        vec3 nightCol = baseNight + coastTint + lights * (0.28 + 0.98 * nightMask);
+        float gx = smoothstep(0.986, 1.0, abs(cos(lon * 12.0)));
+        float gy = smoothstep(0.986, 1.0, abs(cos(lat * 12.0)));
+        float grid = max(gx, gy) * 0.055;
+        col = mix(nightCol, dayCol, dayMask);
+        col += atmoCol * grid * (0.55 + 0.45 * nightMask);
+        col += (vec3(1.0, 0.52, 0.18) * 0.48 + uAccent * 0.36) * twilight;
+        float ndotv = max(dot(N, -rd), 0.0);
+        float fresnel = pow(1.0 - ndotv, 4.2);
+        float limb = pow(1.0 - ndotv, 2.2) * 0.28;
+        col += atmoCol * (fresnel * (1.15 + 0.85 * smoothstep(-0.3, 0.55, ndotl)) + limb);
+    }
+    vec3 n1 = normalize(vec3(-0.34, 0.88, 0.33));
+    vec3 n2 = normalize(vec3(0.62, 0.56, -0.55));
+    col += traceRing(ro, rd, center, n1, R * 1.14, R * 1.17, tHit, 0.0, 0.42, 0.0, mix(uAccent, vec3(0.92, 0.97, 1.0), 0.32));
+    col += traceRing(ro, rd, center, n2, R * 1.26, R * 1.28, tHit, 1.0, -0.31, 1.4, mix(vec3(0.55, 0.82, 1.0), uAccent, 0.55));
+    col = pow(max(col / (col + vec3(0.92)), vec3(0.0)), vec3(0.92));
+    fragColor = vec4(col, 1.0);
+}"#;
+
+const ARC_VS: &str = r#"#version 300 es
+layout(location=0) in vec3 aPos;
+layout(location=1) in float aT;
+layout(location=2) in float aIdx;
+uniform vec2 uRes;
+uniform vec2 uRot;
+uniform float uTime;
+out float vT;
+out float vIdx;
+out float vVis;
+mat2 rot2(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+void main(){
+    float aspect = uRes.x / max(1.0, uRes.y);
+    float portrait = 1.0 - smoothstep(0.85, 1.25, aspect);
+    vec3 ro = vec3(0.0, 0.0, 3.05);
+    vec3 center = mix(vec3(0.56, -0.02, -0.15), vec3(0.10, -0.32, -0.15), portrait);
+    float R = mix(0.86, 0.72, portrait);
+    vec3 w = aPos;
+    w.xz = rot2(-(uRot.x + uTime * 0.055)) * w.xz;
+    w.yz = rot2(-(0.41 + uRot.y)) * w.yz;
+    vec3 wp = center + w * R;
+    vec3 rel = wp - ro;
+    float invZ = 1.75 / max(0.25, -rel.z);
+    vec2 p = rel.xy * invZ;
+    gl_Position = vec4(p.x * 2.0 / aspect, p.y * 2.0, 0.0, 1.0);
+    gl_PointSize = mix(5.0, 10.0, 0.5 + 0.5 * sin(uTime * 3.0 + aIdx * 1.9));
+    vec3 nrm = normalize(w);
+    vec3 toCam = normalize(ro - wp);
+    float limb = dot(nrm, toCam);
+    float elev = max(0.0, length(aPos) - 1.0);
+    vVis = smoothstep(-0.18 - elev * 1.3, 0.24, limb);
+    vT = aT;
+    vIdx = aIdx;
+}"#;
+
+const ARC_FS: &str = r#"#version 300 es
+precision highp float;
+uniform float uTime;
+uniform vec3 uAccent;
+uniform float uIsPoint;
+in float vT;
+in float vIdx;
+in float vVis;
+out vec4 fragColor;
+void main(){
+    if (uIsPoint > 0.5) {
+        float d = length(gl_PointCoord - vec2(0.5));
+        float core = smoothstep(0.5, 0.0, d);
+        float ring = exp(-pow((d - 0.34) * 11.0, 2.0));
+        vec3 col = mix(uAccent, vec3(1.0, 0.94, 0.82), core * 0.72);
+        fragColor = vec4(col, (core * 1.1 + ring * 0.55) * vVis);
         return;
     }
-    vec3 hp = ro + rd * (-b - sqrt(h));
-    vec3 N = normalize(hp - center);
-    vec3 sn = N;
-    sn.yz = rot2(0.41 + uRot.y) * sn.yz;
-    sn.xz = rot2(uRot.x + uTime * 0.055) * sn.xz;
-    float u = atan(sn.x, sn.z) / TAU + 0.5;
-    float v = clamp(0.5 - asin(clamp(sn.y, -1.0, 1.0)) / PI, 0.0, 1.0);
-    vec2 uv = vec2(u, v);
-    vec3 nightTex = texture(uNight, uv).rgb;
-    vec3 dayTex = texture(uDay, uv).rgb;
-    float cloud = texture(uClouds, vec2(u + uTime * 0.0045, v)).a;
-    vec3 L = normalize(vec3(0.86, 0.30, -0.05));
-    float ndotl = dot(N, L);
-    float dayMask = smoothstep(-0.18, 0.28, ndotl);
-    float nightMask = smoothstep(0.22, -0.20, ndotl);
-    float twilight = exp(-pow((ndotl + 0.02) * 5.2, 2.0));
-    vec3 H = normalize(L - rd);
-    float spec = pow(max(dot(N, H), 0.0), 34.0) * dayMask * 0.32;
-    vec3 dayCol = dayTex * (0.28 + 1.05 * max(ndotl, 0.0)) + vec3(0.55, 0.80, 1.0) * spec;
-    dayCol = mix(dayCol, vec3(0.88, 0.94, 1.0), cloud * 0.58 * max(ndotl, 0.08));
-    vec3 lights = pow(nightTex, vec3(1.02)) * vec3(2.45, 1.85, 1.18) * (1.0 - cloud * 0.45);
-    vec3 nightCol = vec3(0.018, 0.036, 0.078) + lights * nightMask;
-    vec3 col = mix(nightCol, dayCol, dayMask);
-    col += (vec3(1.0, 0.50, 0.18) * 0.34 + uAccent * 0.24) * twilight;
-    float fresnel = pow(1.0 - max(dot(N, -rd), 0.0), 3.1);
-    col += atmoColor * fresnel * (0.68 + 0.72 * smoothstep(-0.35, 0.52, ndotl));
-    col += atmoColor * smoothstep(-0.08, 0.0, ndotl) * 0.05;
-    col = pow(max(col / (col + vec3(0.95)), vec3(0.0)), vec3(0.95));
-    fragColor = vec4(col, 1.0);
+    float phase = fract(vT - uTime * 0.28 - vIdx * 0.17);
+    float comet = pow(smoothstep(0.62, 1.0, phase), 2.4);
+    float base = 0.22 * sin(vT * 3.14159265);
+    vec3 col = mix(uAccent, vec3(1.0, 0.95, 0.86), comet * 0.75);
+    float a = (base + comet * 0.95) * vVis;
+    fragColor = vec4(col * a, a);
 }"#;
 
 fn earth_accent_rgb(key: &str) -> [f32; 3] {
@@ -696,15 +806,52 @@ fn earth_accent_rgb(key: &str) -> [f32; 3] {
     }
 }
 
+fn earth_hub_vec(lat_deg: f32, lon_deg: f32) -> [f32; 3] {
+    let la = lat_deg.to_radians();
+    let lo = lon_deg.to_radians();
+    [la.cos() * lo.sin(), la.sin(), la.cos() * lo.cos()]
+}
+
+fn earth_link_prog(gl: &Gl, vs_src: &str, fs_src: &str) -> Option<WebGlProgram> {
+    let (Ok(vs), Ok(fs)) = (
+        earth_compile(gl, Gl::VERTEX_SHADER, vs_src),
+        earth_compile(gl, Gl::FRAGMENT_SHADER, fs_src),
+    ) else {
+        return None;
+    };
+    let prog = gl.create_program()?;
+    gl.attach_shader(&prog, &vs);
+    gl.attach_shader(&prog, &fs);
+    gl.link_program(&prog);
+    gl.delete_shader(Some(&vs));
+    gl.delete_shader(Some(&fs));
+    (gl.get_program_parameter(&prog, Gl::LINK_STATUS).as_bool() == Some(true)).then_some(prog)
+}
+
 struct EarthState {
     hero: Element,
     canvas: Canvas,
     gl: Gl,
+    prog: WebGlProgram,
+    quad_buf: web_sys::WebGlBuffer,
     u_res: WebGlUniformLocation,
     u_time: WebGlUniformLocation,
     u_rot: WebGlUniformLocation,
     u_accent: WebGlUniformLocation,
+    u_tex_mix: WebGlUniformLocation,
+    arc_prog: WebGlProgram,
+    arc_buf: web_sys::WebGlBuffer,
+    arc_count: i32,
+    pt_buf: web_sys::WebGlBuffer,
+    pt_count: i32,
+    a_res: WebGlUniformLocation,
+    a_time: WebGlUniformLocation,
+    a_rot: WebGlUniformLocation,
+    a_accent: WebGlUniformLocation,
+    a_is_point: WebGlUniformLocation,
     accent: [f32; 3],
+    tex_mix: f32,
+    smooth_mix: f32,
     rot_x: f64,
     rot_y: f64,
     drag_vel: f64,
@@ -747,16 +894,49 @@ fn earth_draw(e: &EarthState) {
         e.canvas.set_width(pw);
         e.canvas.set_height(ph);
     }
-    e.gl.viewport(0, 0, pw as i32, ph as i32);
-    e.gl.uniform2f(Some(&e.u_res), pw as f32, ph as f32);
-    e.gl.uniform1f(Some(&e.u_time), e.time_s as f32);
-    e.gl.uniform2f(
-        Some(&e.u_rot),
-        (e.rot_x + e.cur_tilt_x) as f32,
-        (e.rot_y + e.cur_tilt_y) as f32,
-    );
-    e.gl.uniform3f(Some(&e.u_accent), e.accent[0], e.accent[1], e.accent[2]);
-    e.gl.draw_arrays(Gl::TRIANGLES, 0, 6);
+    let rx = (e.rot_x + e.cur_tilt_x) as f32;
+    let ry = (e.rot_y + e.cur_tilt_y) as f32;
+    let gl = &e.gl;
+    gl.viewport(0, 0, pw as i32, ph as i32);
+    gl.disable(Gl::BLEND);
+    gl.use_program(Some(&e.prog));
+    gl.bind_buffer(Gl::ARRAY_BUFFER, Some(&e.quad_buf));
+    gl.enable_vertex_attrib_array(0);
+    gl.vertex_attrib_pointer_with_i32(0, 2, Gl::FLOAT, false, 0, 0);
+    gl.disable_vertex_attrib_array(1);
+    gl.disable_vertex_attrib_array(2);
+    gl.uniform2f(Some(&e.u_res), pw as f32, ph as f32);
+    gl.uniform1f(Some(&e.u_time), e.time_s as f32);
+    gl.uniform2f(Some(&e.u_rot), rx, ry);
+    gl.uniform3f(Some(&e.u_accent), e.accent[0], e.accent[1], e.accent[2]);
+    gl.uniform1f(Some(&e.u_tex_mix), e.smooth_mix);
+    gl.draw_arrays(Gl::TRIANGLES, 0, 6);
+
+    gl.enable(Gl::BLEND);
+    gl.blend_func(Gl::SRC_ALPHA, Gl::ONE);
+    gl.use_program(Some(&e.arc_prog));
+    gl.uniform2f(Some(&e.a_res), pw as f32, ph as f32);
+    gl.uniform2f(Some(&e.a_rot), rx, ry);
+    gl.uniform1f(Some(&e.a_time), e.time_s as f32);
+    gl.uniform3f(Some(&e.a_accent), e.accent[0], e.accent[1], e.accent[2]);
+
+    gl.bind_buffer(Gl::ARRAY_BUFFER, Some(&e.arc_buf));
+    gl.enable_vertex_attrib_array(0);
+    gl.vertex_attrib_pointer_with_i32(0, 3, Gl::FLOAT, false, 20, 0);
+    gl.enable_vertex_attrib_array(1);
+    gl.vertex_attrib_pointer_with_i32(1, 1, Gl::FLOAT, false, 20, 12);
+    gl.enable_vertex_attrib_array(2);
+    gl.vertex_attrib_pointer_with_i32(2, 1, Gl::FLOAT, false, 20, 16);
+    gl.uniform1f(Some(&e.a_is_point), 0.0);
+    gl.draw_arrays(Gl::LINES, 0, e.arc_count);
+
+    gl.bind_buffer(Gl::ARRAY_BUFFER, Some(&e.pt_buf));
+    gl.vertex_attrib_pointer_with_i32(0, 3, Gl::FLOAT, false, 20, 0);
+    gl.vertex_attrib_pointer_with_i32(1, 1, Gl::FLOAT, false, 20, 12);
+    gl.vertex_attrib_pointer_with_i32(2, 1, Gl::FLOAT, false, 20, 16);
+    gl.uniform1f(Some(&e.a_is_point), 1.0);
+    gl.draw_arrays(Gl::POINTS, 0, e.pt_count);
+    gl.disable(Gl::BLEND);
 }
 
 fn earth_schedule() {
@@ -791,6 +971,7 @@ fn earth_tick() {
             }
             e.cur_tilt_x += (e.tilt_x - e.cur_tilt_x) * 0.08;
             e.cur_tilt_y += (e.tilt_y - e.cur_tilt_y) * 0.08;
+            e.smooth_mix += (e.tex_mix - e.smooth_mix) * 0.09;
             earth_draw(e);
         }
         e.last_ms = now;
@@ -854,8 +1035,7 @@ fn earth_load_tex(
                 if is_core {
                     e.loaded_core = e.loaded_core.saturating_add(1);
                     if e.loaded_core >= 2 {
-                        let _ = e.canvas.class_list().add_1("is-live");
-                        let _ = e.hero.class_list().add_1("is-earth-live");
+                        e.tex_mix = 1.0;
                     }
                 }
                 earth_draw(e);
@@ -883,37 +1063,105 @@ fn init_hero_earth() -> Result<(), JsValue> {
     let Ok(gl) = ctx.dyn_into::<Gl>() else {
         return Ok(());
     };
-    let (Ok(vs), Ok(fs)) = (
-        earth_compile(&gl, Gl::VERTEX_SHADER, EARTH_VS),
-        earth_compile(&gl, Gl::FRAGMENT_SHADER, EARTH_FS),
+    let (Some(prog), Some(arc_prog)) = (
+        earth_link_prog(&gl, EARTH_VS, EARTH_FS),
+        earth_link_prog(&gl, ARC_VS, ARC_FS),
     ) else {
         return Ok(());
     };
-    let Some(prog) = gl.create_program() else {
-        return Ok(());
-    };
-    gl.attach_shader(&prog, &vs);
-    gl.attach_shader(&prog, &fs);
-    gl.link_program(&prog);
-    gl.delete_shader(Some(&vs));
-    gl.delete_shader(Some(&fs));
-    if gl.get_program_parameter(&prog, Gl::LINK_STATUS).as_bool() != Some(true) {
-        return Ok(());
-    }
     gl.use_program(Some(&prog));
     let verts: [f32; 12] = [-1., -1., 1., -1., -1., 1., -1., 1., 1., -1., 1., 1.];
-    let buf = gl.create_buffer().ok_or("buffer")?;
-    gl.bind_buffer(Gl::ARRAY_BUFFER, Some(&buf));
+    let quad_buf = gl.create_buffer().ok_or("buffer")?;
+    gl.bind_buffer(Gl::ARRAY_BUFFER, Some(&quad_buf));
     let data = js_sys::Float32Array::from(&verts[..]);
     gl.buffer_data_with_array_buffer_view(Gl::ARRAY_BUFFER, &data, Gl::STATIC_DRAW);
-    gl.enable_vertex_attrib_array(0);
-    gl.vertex_attrib_pointer_with_i32(0, 2, Gl::FLOAT, false, 0, 0);
 
-    let (Some(u_res), Some(u_time), Some(u_rot), Some(u_accent)) = (
+    let hubs = [
+        earth_hub_vec(39.90, 116.41),
+        earth_hub_vec(31.23, 121.47),
+        earth_hub_vec(35.68, 139.69),
+        earth_hub_vec(1.35, 103.82),
+        earth_hub_vec(51.51, -0.13),
+        earth_hub_vec(50.11, 8.68),
+        earth_hub_vec(37.77, -122.42),
+        earth_hub_vec(40.71, -74.01),
+    ];
+    let links = [
+        (0, 1),
+        (1, 2),
+        (1, 3),
+        (0, 4),
+        (3, 5),
+        (2, 6),
+        (4, 7),
+        (6, 7),
+    ];
+    let segs = 40usize;
+    let mut arc_verts = Vec::with_capacity(links.len() * segs * 10);
+    for (idx, &(ia, ib)) in links.iter().enumerate() {
+        let a = hubs[ia];
+        let b = hubs[ib];
+        let dot = (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]).clamp(-1.0, 1.0);
+        let omega = dot.acos();
+        let sin_o = omega.sin();
+        let arch = 0.08 + 0.24 * (omega / std::f32::consts::PI);
+        let sample = |t: f32| -> [f32; 3] {
+            let (x, y, z) = if sin_o < 1e-4 {
+                (a[0], a[1], a[2])
+            } else {
+                let w1 = ((1.0 - t) * omega).sin() / sin_o;
+                let w2 = (t * omega).sin() / sin_o;
+                (
+                    a[0] * w1 + b[0] * w2,
+                    a[1] * w1 + b[1] * w2,
+                    a[2] * w1 + b[2] * w2,
+                )
+            };
+            let r = 1.006 + arch * (t * std::f32::consts::PI).sin();
+            [x * r, y * r, z * r]
+        };
+        for i in 0..segs {
+            let t0 = i as f32 / segs as f32;
+            let t1 = (i + 1) as f32 / segs as f32;
+            let p0 = sample(t0);
+            let p1 = sample(t1);
+            let fi = idx as f32;
+            arc_verts.extend_from_slice(&[
+                p0[0], p0[1], p0[2], t0, fi, p1[0], p1[1], p1[2], t1, fi,
+            ]);
+        }
+    }
+    let mut pt_verts = Vec::with_capacity(hubs.len() * 5);
+    for (idx, h) in hubs.iter().enumerate() {
+        pt_verts.extend_from_slice(&[h[0] * 1.008, h[1] * 1.008, h[2] * 1.008, 0.0, idx as f32]);
+    }
+    let arc_buf = gl.create_buffer().ok_or("arc_buffer")?;
+    gl.bind_buffer(Gl::ARRAY_BUFFER, Some(&arc_buf));
+    let arc_data = js_sys::Float32Array::from(&arc_verts[..]);
+    gl.buffer_data_with_array_buffer_view(Gl::ARRAY_BUFFER, &arc_data, Gl::STATIC_DRAW);
+    let arc_count = (arc_verts.len() / 5) as i32;
+
+    let pt_buf = gl.create_buffer().ok_or("pt_buffer")?;
+    gl.bind_buffer(Gl::ARRAY_BUFFER, Some(&pt_buf));
+    let pt_data = js_sys::Float32Array::from(&pt_verts[..]);
+    gl.buffer_data_with_array_buffer_view(Gl::ARRAY_BUFFER, &pt_data, Gl::STATIC_DRAW);
+    let pt_count = hubs.len() as i32;
+
+    let (Some(u_res), Some(u_time), Some(u_rot), Some(u_accent), Some(u_tex_mix)) = (
         gl.get_uniform_location(&prog, "uRes"),
         gl.get_uniform_location(&prog, "uTime"),
         gl.get_uniform_location(&prog, "uRot"),
         gl.get_uniform_location(&prog, "uAccent"),
+        gl.get_uniform_location(&prog, "uTexMix"),
+    ) else {
+        return Ok(());
+    };
+    let (Some(a_res), Some(a_time), Some(a_rot), Some(a_accent), Some(a_is_point)) = (
+        gl.get_uniform_location(&arc_prog, "uRes"),
+        gl.get_uniform_location(&arc_prog, "uTime"),
+        gl.get_uniform_location(&arc_prog, "uRot"),
+        gl.get_uniform_location(&arc_prog, "uAccent"),
+        gl.get_uniform_location(&arc_prog, "uIsPoint"),
     ) else {
         return Ok(());
     };
@@ -921,17 +1169,34 @@ fn init_hero_earth() -> Result<(), JsValue> {
         .document_element()
         .and_then(|r| r.get_attribute("data-home-accent"))
         .unwrap_or_default();
+    let _ = canvas.class_list().add_1("is-live");
+    let _ = hero.class_list().add_1("is-earth-live");
     let state = EarthState {
         hero: hero.clone(),
         canvas,
         gl: gl.clone(),
+        prog: prog.clone(),
+        quad_buf,
         u_res,
         u_time,
         u_rot,
         u_accent,
+        u_tex_mix,
+        arc_prog,
+        arc_buf,
+        arc_count,
+        pt_buf,
+        pt_count,
+        a_res,
+        a_time,
+        a_rot,
+        a_accent,
+        a_is_point,
         accent: earth_accent_rgb(&key),
-        rot_x: 2.05,
-        rot_y: -0.06,
+        tex_mix: 0.0,
+        smooth_mix: 0.0,
+        rot_x: -1.75,
+        rot_y: -0.22,
         drag_vel: 0.0,
         tilt_x: 0.0,
         tilt_y: 0.0,
