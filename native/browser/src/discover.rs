@@ -1,6 +1,6 @@
 use super::*;
 
-fn filter() {
+fn filter(animate: bool) {
     let (Some(root), Some(q), Some(grid)) = (
         find("#skill-list"),
         input("#skill-query"),
@@ -65,6 +65,9 @@ fn filter() {
             let _ = grid.append_child(&el);
         }
     }
+    if animate {
+        polish::blur_swap(&grid);
+    }
     show("#skill-pages", !filtering);
     show("#skill-empty", filtering && ids.is_empty());
     show("#skill-none", !filtering && ids.is_empty());
@@ -124,12 +127,12 @@ pub fn click(button: &Element, action: &str) {
         }
         _ => return,
     }
-    filter()
+    filter(true)
 }
 pub fn init() -> Result<(), JsValue> {
     if let Some(q) = input("#skill-query") {
-        listen(&q, "input", |_| filter())?;
-        filter()
+        listen(&q, "input", |_| filter(true))?;
+        filter(false)
     }
     Ok(())
 }

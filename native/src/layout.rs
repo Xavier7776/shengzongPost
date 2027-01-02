@@ -238,6 +238,7 @@ pub fn detail(
                 link rel="icon" href="/favicon.ico";
                 link rel="alternate" type="application/rss+xml" href="/feed.xml";
                 link rel="stylesheet" href=(asset_path("site.css"));
+                link rel="stylesheet" href=(asset_path("polish.css"));
                 link rel="stylesheet" href=(asset_path("fonts.css"));
                 @if path=="/study"{meta name="robots" content="noindex,nofollow";link rel="stylesheet" href=(asset_path("desk.css"));}
                 @if path.starts_with("/skills/"){link rel="stylesheet" href=(asset_path("skill.css"));}

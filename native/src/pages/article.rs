@@ -59,12 +59,12 @@ pub async fn article(
         "actions" => html! {
             div class="flex items-center gap-3 my-10 py-6 border-t border-b border-gray-100"{
                 @for (key,symbol,label,hover) in [("like","thumbs-up","赞","hover:bg-blue-50 hover:text-blue-600"),("dislike","thumbs-down","踩","hover:bg-red-50 hover:text-red-500")]{
-                    button data-social=(key) aria-label=(label) aria-pressed="false" class=(format!("flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all duration-200 bg-gray-100 text-gray-500 {hover}")){
+                    button data-social=(key) aria-label=(label) aria-pressed="false" class=(format!("ms-spark-host flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all duration-200 bg-gray-100 text-gray-500 {hover}")){
                         (icon(symbol,"w-4 h-4"))span{"0"}
                     }
                 }
                 div class="flex-1"{span id="social-status" role="status"{}}
-                button data-action="bookmark" data-slug=(slug) class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all duration-200 bg-gray-100 text-gray-500 hover:bg-amber-50 hover:text-amber-500"{
+                button data-action="bookmark" data-slug=(slug) class="ms-spark-host flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all duration-200 bg-gray-100 text-gray-500 hover:bg-amber-50 hover:text-amber-500"{
                     (icon("bookmark","w-4 h-4"))span{"收藏"}
                 }
             }
@@ -76,10 +76,10 @@ pub async fn article(
                 }
             }
             div role="dialog" aria-label="微信分享" id="share-code" hidden class="fixed inset-0 z-[100] flex items-center justify-center p-6" style="background-color:rgba(0,0,0,0.5)"{
-                div class="bg-white rounded-2xl p-8 flex flex-col items-center gap-4 shadow-2xl"{
+                div class="bg-white ms-nested-dialog p-8 flex flex-col items-center gap-4 shadow-2xl"{
                     div class="flex items-center justify-between w-full"{
                         h3 class="text-lg font-black text-gray-900"{"微信分享"}
-                        button data-close-share="" aria-label="关闭" class="text-gray-400 hover:text-gray-700 transition-colors"{(icon("x","w-5 h-5"))}
+                        button data-close-share="" aria-label="关闭" class="ms-hit-target text-gray-400 hover:text-gray-700 transition-colors"{(icon("x","w-5 h-5"))}
                     }
                     div class="bg-white p-4 rounded-xl border border-gray-100"{svg data-qr="" role="img" aria-label="文章二维码" width="180" height="180"{path fill="#000" shape-rendering="crispEdges"{}}}
                     p class="text-sm text-gray-500"{"用微信扫一扫分享"}
@@ -101,9 +101,9 @@ pub async fn article(
                             div class="flex-1 min-w-0"{
                                 div class="flex items-center gap-2 flex-wrap mb-1"{span class="text-sm font-black text-gray-900"{(name)}time class="text-xs text-gray-400 font-mono"{(date(c))}}
                                 p class="text-sm text-gray-600 leading-relaxed whitespace-pre-wrap"{(field(c,"content"))}
-                                div class="mt-2 flex items-center gap-3"{
-                                    button data-reply=(c["id"]) class="flex items-center gap-1 text-xs text-gray-400 hover:text-blue-600 font-bold opacity-0 group-hover:opacity-100 transition-all duration-150"{(icon("reply","w-3 h-3"))"回复"}
-                                    button aria-label="点赞" data-comment-like=(c["id"]) class=(format!("flex items-center gap-1 text-xs font-bold transition-all duration-150 text-gray-400 hover:text-blue-600 {}",if c["likes"]==0{"opacity-0 group-hover:opacity-100"}else{""})){(icon("thumbs-up","w-3 h-3"))@if c["likes"]!=0{(c["likes"])}}
+                                div class="mt-2 flex items-center gap-3 ms-comment-actions"{
+                                    button data-reply=(c["id"]) class="ms-hit-target flex items-center gap-1 text-xs text-gray-400 hover:text-blue-600 font-bold opacity-0 group-hover:opacity-100 transition-all duration-150"{(icon("reply","w-3 h-3"))"回复"}
+                                    button aria-label="点赞" data-comment-like=(c["id"]) class=(format!("ms-hit-target flex items-center gap-1 text-xs font-bold transition-all duration-150 text-gray-400 hover:text-blue-600 {}",if c["likes"]==0{"opacity-0 group-hover:opacity-100"}else{""})){(icon("thumbs-up","w-3 h-3"))@if c["likes"]!=0{(c["likes"])}}
                                 }
                             }
                         }

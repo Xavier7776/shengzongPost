@@ -1,0 +1,523 @@
+/* MindStack UI polish & interactive effects (inspired by Leo边减边设计 specimen) */
+
+:root {
+  --ms-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ms-border: rgb(15 23 42 / 0.08);
+  --ms-border-hover: rgb(37 99 235 / 0.28);
+}
+
+/* Tier 1: dynamic viewport, translucent borders, concentric radii */
+.ms-dvh {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.ms-surface {
+  border-color: var(--ms-border);
+  transition:
+    border-color 0.25s var(--ms-ease),
+    box-shadow 0.25s var(--ms-ease);
+}
+
+.ms-surface:hover {
+  border-color: var(--ms-border-hover);
+}
+
+.ms-nested-work {
+  border-radius: 28px;
+}
+
+.ms-nested-card {
+  border-radius: 22px;
+}
+
+.ms-nested-dialog {
+  border-radius: 24px;
+}
+
+/* Horizontal strip soft edge fade */
+.ms-edge-fade {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 5%,
+    #000 95%,
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 5%,
+    #000 95%,
+    transparent
+  );
+}
+
+/* Expanded 44x44 touch hit target without altering icon visuals */
+.ms-hit-target {
+  position: relative;
+}
+
+.ms-hit-target::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  min-width: 44px;
+  min-height: 44px;
+  transform: translate(-50%, -50%);
+}
+
+/* Keep comment reply/like actions accessible on touch devices */
+@media (hover: none) {
+  .ms-comment-actions button {
+    opacity: 1 !important;
+  }
+}
+
+/* Secondary action burst sparks (like / bookmark) */
+.ms-spark-host {
+  position: relative;
+  overflow: visible;
+}
+
+.ms-spark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  border-radius: 9999px;
+  background: currentColor;
+  pointer-events: none;
+  z-index: 10;
+  animation: ms-spark-out 460ms var(--ms-ease) forwards;
+}
+
+@keyframes ms-spark-out {
+  0% {
+    opacity: 0.95;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--sx, 0px), var(--sy, 0px)) scale(0.25);
+  }
+}
+
+/* Exaggerated damped error shake for form validation failures */
+.ms-shake {
+  animation: ms-shake 360ms ease-in-out;
+}
+
+@keyframes ms-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  16% {
+    transform: translateX(-6px);
+  }
+  33% {
+    transform: translateX(6px);
+  }
+  50% {
+    transform: translateX(-4px);
+  }
+  66% {
+    transform: translateX(4px);
+  }
+  83% {
+    transform: translateX(-2px);
+  }
+}
+
+/* Subtle blur + opacity swap for filters and reader modes */
+.ms-blur-swap {
+  animation: ms-blur-in 210ms var(--ms-ease);
+}
+
+@keyframes ms-blur-in {
+  0% {
+    opacity: 0.72;
+    filter: blur(3px);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+/* Tier 2: 3D parallax card glare on [data-card] */
+[data-card] {
+  position: relative;
+  border-radius: 1rem;
+  transform-style: preserve-3d;
+  transition:
+    transform 0.28s var(--ms-ease),
+    box-shadow 0.28s var(--ms-ease);
+}
+
+[data-card]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--glare, 0);
+  transition: opacity 0.28s var(--ms-ease);
+  background: radial-gradient(
+    360px circle at var(--mx, 50%) var(--my, 30%),
+    rgb(255 255 255 / 0.28),
+    transparent 62%
+  );
+}
+
+/* Tier 2: pure CSS image accordion (/work showcase & /projects gallery) */
+.ms-accordion {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  height: clamp(240px, 32vw, 360px);
+  padding: 6px;
+  border-radius: 24px;
+  background: #0f172a;
+  overflow: hidden;
+  border: 1px solid rgb(15 23 42 / 0.08);
+}
+
+.ms-accordion-item {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #1e293b;
+  color: #fff;
+  isolation: isolate;
+  transition: flex-grow 420ms var(--ms-ease);
+}
+
+.ms-accordion-item img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 600ms var(--ms-ease);
+}
+
+.ms-accordion-item::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgb(9 13 22 / 0.82) 0%,
+    rgb(9 13 22 / 0.2) 45%,
+    transparent 100%
+  );
+  z-index: 1;
+}
+
+.ms-accordion-item:hover,
+.ms-accordion-item:focus-visible {
+  flex-grow: 4;
+}
+
+.ms-accordion-item:hover img,
+.ms-accordion-item:focus-visible img {
+  transform: scale(1.04);
+}
+
+.ms-accordion:has(.ms-accordion-item:hover)
+  .ms-accordion-item:focus:not(:hover) {
+  flex-grow: 1;
+}
+
+.ms-accordion-caption {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 14px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.ms-accordion-caption strong {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ms-accordion-caption span {
+  font-size: 11px;
+  opacity: 0.72;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+
+.ms-accordion-gallery {
+  height: clamp(260px, 34vw, 380px);
+  padding: 6px;
+  background: #0b0d12;
+  border-radius: 28px;
+}
+
+.ms-accordion-gallery-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 2rem;
+  background: linear-gradient(
+    to top,
+    rgb(9 13 22 / 0.72) 0%,
+    rgb(9 13 22 / 0.12) 48%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+@media (max-width: 767px) {
+  .ms-accordion {
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    height: 240px;
+  }
+
+  .ms-accordion-item {
+    flex: 0 0 74vw;
+    scroll-snap-align: start;
+  }
+}
+
+/* Tier 2: before/after split comparison block for articles & works */
+.ms-compare {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid var(--ms-border);
+  background: #0f172a;
+  margin: 1.75rem 0;
+  --split: 50%;
+  isolation: isolate;
+}
+
+.ms-compare-base {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 !important;
+  user-select: none;
+  pointer-events: none;
+}
+
+.ms-compare-top {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 calc(100% - var(--split)) 0 0);
+  pointer-events: none;
+}
+
+.ms-compare-top img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  margin: 0 !important;
+}
+
+.ms-compare-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--split);
+  width: 2px;
+  margin-left: -1px;
+  background: rgb(255 255 255 / 0.92);
+  box-shadow: 0 0 12px rgb(0 0 0 / 0.35);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.ms-compare-line::after {
+  content: "↔";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  background: #fff;
+  color: #0f172a;
+  font: 700 15px/34px system-ui, sans-serif;
+  text-align: center;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.28);
+  transform: translate(-50%, -50%);
+}
+
+.ms-compare-badge {
+  position: absolute;
+  top: 12px;
+  z-index: 3;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font: 700 11px/1.2 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color: #fff;
+  background: rgb(15 23 42 / 0.65);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
+.ms-compare-badge-left {
+  left: 12px;
+}
+
+.ms-compare-badge-right {
+  right: 12px;
+}
+
+.ms-compare-range {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  z-index: 4;
+}
+
+/* Tier 2: ASCII art banner (/skills) */
+.ms-ascii-banner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
+  gap: 24px;
+  align-items: center;
+  margin-bottom: 2rem;
+  padding: 20px 24px;
+  border-radius: 22px;
+  background: #090c10;
+  color: #e2e8f0;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  overflow: hidden;
+}
+
+.ms-ascii-canvas {
+  display: block;
+  width: 100%;
+  height: 144px;
+  border-radius: 12px;
+  background: #050709;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  cursor: pointer;
+}
+
+@media (max-width: 767px) {
+  .ms-ascii-banner {
+    grid-template-columns: 1fr;
+    padding: 18px;
+    gap: 14px;
+  }
+
+  .ms-ascii-canvas {
+    height: 124px;
+  }
+}
+
+/* Tier 2: seamless tech-stack marquee (/work) */
+.ms-marquee {
+  overflow: hidden;
+  padding: 6px 0;
+}
+
+.ms-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: ms-marquee-scroll 30s linear infinite;
+}
+
+.ms-marquee:hover .ms-marquee-track {
+  animation-play-state: paused;
+}
+
+.ms-marquee-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 10px;
+}
+
+.ms-marquee-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  font: 700 12px/1.2 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color: #334155;
+  background: #fff;
+  border: 1px solid rgb(15 23 42 / 0.09);
+  white-space: nowrap;
+}
+
+@keyframes ms-marquee-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Tier 3: Bayer 4x4 warm-paper dither emblem (/projects) */
+.ms-dither-card {
+  background: #fafaf8;
+  border: 1px solid rgb(15 23 42 / 0.08);
+  border-radius: 22px;
+  padding: 16px 20px 18px;
+  overflow: hidden;
+}
+
+.ms-dither-canvas {
+  display: block;
+  width: 100%;
+  height: 180px;
+  border-radius: 14px;
+  background: #f5f4ee;
+  cursor: crosshair;
+}
+
+/* Accessibility: honor prefers-reduced-motion across all added effects */
+@media (prefers-reduced-motion: reduce) {
+  .ms-spark,
+  .ms-shake,
+  .ms-blur-swap {
+    animation: none !important;
+  }
+
+  .ms-marquee-track {
+    animation: none !important;
+    width: auto;
+    flex-wrap: wrap;
+  }
+
+  .ms-marquee-group[aria-hidden="true"] {
+    display: none;
+  }
+
+  [data-card],
+  [data-card]::after,
+  .ms-accordion-item,
+  .ms-accordion-item img {
+    transition: none !important;
+  }
+}

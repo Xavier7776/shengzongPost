@@ -36,7 +36,7 @@ pub async fn gallery(State(pool): State<PgPool>, RawQuery(raw): RawQuery) -> Res
         "视觉存档 — MindStack.",
         html! {
             div id="gallery" class="bg-[#0a0b0d]" data-rows=(json!(images).to_string()) data-initial=[active]{
-                section class="relative min-h-[100svh] overflow-hidden text-white"{
+                section class="relative min-h-[100svh] ms-dvh overflow-hidden text-white"{
                     img id="gallery-image" sizes="100vw" srcset=[first["srcset"].as_str()] src=[(!images.is_empty()).then(||source(first))] alt="" fetchpriority="high" class="absolute inset-0 w-full h-full gallery-hero-image object-cover object-[72%_center] sm:object-[58%_center]";
                     button data-action="expand" class="absolute inset-0 z-[1] cursor-zoom-in" aria-label=(format!("查看 {}",field(first,"title"))){}
                     div class="pointer-events-none absolute inset-0 z-[2] bg-black/5"{}
@@ -71,7 +71,7 @@ pub async fn gallery(State(pool): State<PgPool>, RawQuery(raw): RawQuery) -> Res
                         label class="flex min-w-0 items-center gap-3 text-white/75"{
                             (icon("search","h-4 w-4 shrink-0"))span class="hidden text-sm font-semibold xl:inline"{"搜索"}
                             input id="photo-query" placeholder="搜索作品、描述、标签…" class="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/35";
-                            button hidden data-action="photo-clear" aria-label="清空搜索"{(icon("x","h-4 w-4"))}
+                            button hidden data-action="photo-clear" aria-label="清空搜索" class="ms-hit-target"{(icon("x","h-4 w-4"))}
                         }
                         (controls)
                     }
@@ -107,7 +107,7 @@ pub async fn gallery(State(pool): State<PgPool>, RawQuery(raw): RawQuery) -> Res
                     div class="absolute top-0 inset-x-0 z-20 flex items-center justify-between px-5 py-4 bg-gradient-to-b from-black/50 to-transparent"{
                         span id="photo-number" class="font-mono text-[11px] tracking-[0.35em] text-white/40 select-none"{}
                         div class="flex items-center gap-2"{@for (action,label,symbol) in [("zoom","缩放","maximize-2"),("details","信息 (i)","info"),("share","分享","share-2"),("dismiss","关闭","x")]{
-                            button data-action=(action) title=(label) aria-label=(label) class="p-3 rounded-full hover:bg-white/10"{(icon(symbol,"w-4 h-4"))}
+                            button data-action=(action) title=(label) aria-label=(label) class="ms-hit-target p-3 rounded-full hover:bg-white/10"{(icon(symbol,"w-4 h-4"))}
                         }}
                     }
                     img id="photo-large" data-action="zoom" alt="" style="margin:auto;max-height:82vh;max-width:95vw;cursor:zoom-in;transition:transform .18s";
@@ -123,7 +123,7 @@ pub async fn gallery(State(pool): State<PgPool>, RawQuery(raw): RawQuery) -> Res
     )
 }
 fn like() -> Markup {
-    html! {button data-action="photo-like" aria-label="点赞" class="pointer-events-auto mt-5 inline-flex items-center gap-2 text-sm text-white/85 transition-colors hover:text-white"{(icon("heart","h-5 w-5"))span{}}}
+    html! {button data-action="photo-like" aria-label="点赞" class="ms-spark-host pointer-events-auto mt-5 inline-flex items-center gap-2 text-sm text-white/85 transition-colors hover:text-white"{(icon("heart","h-5 w-5"))span{}}}
 }
 fn empty_state() -> Markup {
     html! {p class="text-lg font-bold"{"没有匹配的图片"}button data-action="photo-reset" class="mt-4 text-sm font-bold text-blue-400 hover:text-blue-300"{"清除筛选条件"}}

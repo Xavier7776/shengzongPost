@@ -101,6 +101,9 @@ async fn action(k: &str, change: bool) -> Result<(), JsValue> {
                 if let Some(b) = find(&format!("[data-social={t}]")) {
                     let active = v["userReaction"] == t;
                     b.set_attribute("aria-pressed", if active { "true" } else { "false" })?;
+                    if change && t == "like" && active {
+                        polish::spark(&b);
+                    }
                     if let Some(count) = b.query_selector("span")? {
                         count.set_text_content(Some(&v[format!("{t}s")].to_string()));
                     }
