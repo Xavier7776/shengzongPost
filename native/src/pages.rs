@@ -202,6 +202,7 @@ fn skill_card(s: &Value) -> Markup {
     }}
 }
 
+#[cfg(test)]
 fn responsive_slide(item: &mut Value) {
     let src = field(item, "src");
     let unsplash = src.starts_with("https://images.unsplash.com/");
@@ -278,9 +279,17 @@ fn home_sources() {
     responsive_slide(&mut img);
     assert!(field(&img, "src").contains("w_1152,f_auto,q_auto/v123/"));
 }
+fn unsplash_4k(id: &str) -> (String, String) {
+    let base = format!("https://images.unsplash.com/photo-{id}?auto=format&fit=crop&q=90");
+    let src = format!("{base}&w=3840");
+    let srcset = [1280, 1920, 2560, 3840]
+        .map(|w| format!("{base}&w={w} {w}w"))
+        .join(", ");
+    (src, srcset)
+}
+
 pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
-    let (slides, tags, counts) = tokio::join!(
-        data::list(&pool, "getEnabledHeroSlides"),
+    let (tags, counts) = tokio::join!(
         data::tags(&pool),
         sqlx::query_scalar::<_, Value>(
             "SELECT jsonb_build_array(\
@@ -296,31 +305,65 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
     let skill_count = counts[1].as_u64().unwrap_or_default();
     let work_count = counts[2].as_u64().unwrap_or_default();
     let shot_count = counts[3].as_u64().unwrap_or_default();
-    let mut slides: Vec<Value> = rows(&slides.unwrap_or_default())
-        .iter()
-        .filter_map(|s| {
-            let src = media(field(s, "img"));
-            (!src.is_empty())
-                .then(|| json!({"src":src,"title":s["title"],"subtitle":s["subtitle"]}))
-        })
-        .collect();
-    if slides.is_empty() {
-        slides = serde_json::from_str(include_str!("../assets/slides.json")).expect("slides")
-    }
-    slides.iter_mut().for_each(responsive_slide);
+    let (hero_src, hero_set) = unsplash_4k("1678366633407-7f49da199a42");
+    let (b1_src, b1_set) = unsplash_4k("1558494949-ef010cbdcc31");
+    let (b2_src, b2_set) = unsplash_4k("1736843638363-aeb3924788e2");
+    let (b3_src, b3_set) = unsplash_4k("1558627563-3e383cddc94a");
+    let showcase = [
+        (
+            "1757898023680-df17835d6b18",
+            "AGENTIC RAG",
+            "Mnemo · 知识引擎",
+            "3.8 万行 Python 构建的 PRAOR 自适应检索闭环，融合 Qdrant、Neo4j 与 RediSearch。",
+            "/work",
+            "暗黑三维发光向量场波浪",
+        ),
+        (
+            "1451187580459-43490279c0fa",
+            "AI RESEARCH",
+            "AI 前沿精读",
+            "追踪 AttuneKV 多智能体缓存预算、四比特检索量化误差修复与 OpenSpec 规格验收。",
+            "/blog",
+            "深空视角下的地球夜间神经网络光轨",
+        ),
+        (
+            "1762258344624-52d8c3b74c66",
+            "NATIVE RUNTIME",
+            "Rust Axum + Wasm",
+            "单二进制服务端直出 HTML 与轻量 WebAssembly 交互内核，彻底告别臃肿前端水合开销。",
+            "/work",
+            "高密度哑光黑色硅片微柱阵列",
+        ),
+        (
+            "1604869515882-4d10fa4b0492",
+            "SKILLS & RESEARCH",
+            "AI Skills 工作台",
+            "聚合每日开源热度榜单、自动化技能流与 Research 深度研究电子表格工作空间。",
+            "/skills",
+            "暗夜中穿透虚空的高密度光纤光束",
+        ),
+        (
+            "1552821773-37cbce3a7965",
+            "VISUAL ARCHIVE",
+            "视觉摄影存档",
+            "记录建筑光影、山川轮廓与城市夜色的极简影像档案馆，持续更新高清摄影作品。",
+            "/gallery",
+            "极简主义暗黑建筑与发光多面体",
+        ),
+    ];
     let outlines = [
+        "MNEMO RAG",
+        "AI AGENT",
         "RUST AXUM",
         "WEBASSEMBLY",
-        "AI AGENT",
-        "OBSIDIAN LAB",
-        "BAYER 4×4",
+        "DEEP LEARNING",
     ];
     let mut pills: Vec<String> = [
-        "MULTI-AGENT",
-        "LONG-TERM MEMORY",
-        "3D PARALLAX",
-        "CSS ACCORDION",
-        "ZERO JS FRAMEWORK",
+        "PRAOR RETRIEVAL",
+        "ATTUNEKV CACHE",
+        "4-BIT QUANTIZATION",
+        "OPENSPEC",
+        "ZHIYU NOTES",
     ]
     .into_iter()
     .map(str::to_owned)
@@ -334,51 +377,44 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
     let page_body = html! {
         div {
             section class="ms-hero" aria-label="MindStack 首页主视觉"{
-                canvas data-ripple-bg="" class="ms-hero-ripple" aria-hidden="true"{}
+                div class="ms-hero-media" data-hero-media=""{
+                    img src=(hero_src) srcset=(hero_set) sizes="100vw" alt="暗黑金属雕塑曲面与冷冽高光" fetchpriority="high" decoding="async";
+                }
                 div class="ms-hero-inner"{
-                    div class="ms-hero-copy"{
+                    div class="ms-hero-content"{
                         button type="button" data-scramble-eyebrow="" class="ms-scramble-btn" aria-label="切换并解码技术标语"{
-                            i{} span{"RUST AXUM + WEBASSEMBLY"}
+                            i{} span{"DEEP LEARNING · AI AGENT · RUST AXUM"}
                         }
                         h1 class="ms-hero-title"{
                             "MindStack" span class="ms-hero-dot" aria-hidden="true"{}
                         }
                         p class="ms-hero-sub"{
-                            "全黑曜石个人实验场：聚焦 AI Agent 架构、原生 Rust WebAssembly 与克制而震撼的数字视觉体验。"
+                            "探索 Agentic RAG、多智能体推理、深度学习量化与原生 Rust WebAssembly 系统的工程实验场。"
                         }
                         div class="ms-hero-actions"{
                             a href="/work" data-magnetic="" class="ms-hero-primary"{
-                                "查看作品" (icon("arrow-right","w-4 h-4"))
+                                "探索工程作品" (icon("arrow-right","w-4 h-4"))
                             }
                             a href="/blog" class="ms-hero-secondary"{"技术随笔"}
                             a href="/notes" class="ms-hero-secondary"{
                                 (icon("notebook-pen","w-3.5 h-3.5")) "知屿笔记"
                             }
-                            a href="/skills" class="ms-hero-secondary"{"Skills"}
+                            a href="/skills" class="ms-hero-secondary"{"AI Skills"}
                             a href="/gallery" class="ms-hero-secondary"{"视觉存档"}
-                        }
-                        p class="ms-hero-hint"{"CLICK BACKGROUND FOR RIPPLE · DRAG SCULPTURE TO ORBIT"}
-                    }
-                    figure class="ms-hero-stage"{
-                        canvas data-hero-sculpt="" class="ms-hero-sculpt" role="img" aria-label="可拖动的三维线框雕塑"{}
-                        figcaption class="ms-hero-caption"{
-                            span data-sculpt-label=""{ b{"FIG. 01"} "  TREFOIL KNOT" }
-                            button type="button" data-sculpt-prev="" class="ms-sculpt-btn" aria-label="上一个形态"{"←"}
-                            button type="button" data-sculpt-next="" class="ms-sculpt-btn" aria-label="下一个形态"{"→"}
                         }
                     }
                     div class="ms-hero-dock"{
                         div class="ms-accent-group"{
-                            span{"主题色"}
+                            span{"光效色"}
                             @for (key, label, hex, active) in [
-                                ("lime", "电光酸橙", "#b6ff3b", true),
-                                ("cobalt", "极客冰蓝", "#38bdf8", false),
-                                ("crimson", "编辑朱红", "#ff4d2e", false),
-                                ("gold", "奢牌鎏金", "#c9a25e", false),
+                                ("cobalt", "冰川青蓝", "#38bdf8", true),
+                                ("titanium", "钛银极光", "#e2e8f0", false),
+                                ("crimson", "熔岩赤红", "#ff4d2e", false),
+                                ("gold", "暗夜鎏金", "#d4af6a", false),
                             ] {
                                 button type="button" class="ms-accent-chip" data-home-accent=(key) data-label=(label) style=(format!("--chip:{hex}")) aria-label=(label) aria-pressed=(active) title=(label){}
                             }
-                            span data-accent-name="" class="ms-accent-name"{"电光酸橙"}
+                            span data-accent-name="" class="ms-accent-name"{"冰川青蓝"}
                         }
                         div class="ms-dock-stats"{
                             span{ strong{(post_count)} "随笔" }
@@ -409,24 +445,25 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                 div class="max-w-7xl mx-auto px-6"{
                     div class="mb-8 flex items-end justify-between gap-4"{
                         div{
-                            p class="ms-home-eyebrow-dark"{"VISUAL CURATION · ACT 03"}
-                            h2 class="ms-home-heading"{"摄影与灵感画册"}
+                            p class="ms-home-eyebrow-dark"{"SYSTEMS & CURATION"}
+                            h2 class="ms-home-heading"{"核心研究与工程矩阵"}
                         }
-                        a href="/gallery" class="ms-home-link group"{
-                            "进入画廊" (icon("chevron-right","ml-1 size-5 transition-transform group-hover:translate-x-1"))
+                        a href="/work" class="ms-home-link group"{
+                            "查看全部作品" (icon("chevron-right","ml-1 size-5 transition-transform group-hover:translate-x-1"))
                         }
                     }
-                    div class="ms-home-accordion" aria-label="精选视觉手风琴"{
-                        @for (i, slide) in slides.iter().take(5).enumerate() {
-                            @let src = field(slide, "src");
-                            @let title = field(slide, "title");
-                            @let sub = field(slide, "subtitle");
-                            a href="/gallery" class=(if i == 0 { "ms-home-slice is-active" } else { "ms-home-slice" }){
-                                img src=(src) srcset=[slide["srcSet"].as_str()] sizes=[slide["sizes"].as_str()] alt=(title) loading=(if i == 0 { "eager" } else { "lazy" }) decoding="async";
+                    div class="ms-home-accordion" aria-label="核心主题 4K 视觉画册"{
+                        @for (i, (id, tag, title, sub, target, alt)) in showcase.iter().enumerate() {
+                            @let (src, srcset) = unsplash_4k(id);
+                            a href=(target) class=(if i == 0 { "ms-home-slice is-active" } else { "ms-home-slice" }){
+                                img src=(src) srcset=(srcset) sizes="(max-width: 767px) 80vw, 60vw" alt=(alt) loading=(if i == 0 { "eager" } else { "lazy" }) decoding="async";
                                 div class="ms-home-slice-text"{
-                                    span class="ms-home-slice-index"{(format!("{:02}", i + 1))}
+                                    div class="ms-home-slice-meta"{
+                                        span class="ms-home-slice-index"{(format!("{:02}", i + 1))}
+                                        span class="ms-home-slice-tag"{(tag)}
+                                    }
                                     strong{(title)}
-                                    @if !sub.is_empty(){ p{(sub)} }
+                                    p{(sub)}
                                 }
                             }
                         }
@@ -437,58 +474,58 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                 div class="max-w-7xl mx-auto px-6"{
                     div class="mb-8 flex items-end justify-between gap-4"{
                         div{
-                            p class="ms-home-eyebrow-dark"{"INTERACTIVE LAB · ACT 04"}
-                            h2 class="ms-home-heading"{"实时实验与快速入口"}
+                            p class="ms-home-eyebrow-dark"{"WORKSPACE & SYSTEMS"}
+                            h2 class="ms-home-heading"{"深入 MindStack 生态"}
                         }
-                        span class="font-mono text-[11px] tracking-[0.14em] text-slate-500 hidden sm:inline"{"SPOTLIGHT BORDER ACTIVE"}
+                        span class="font-mono text-[11px] tracking-[0.14em] text-slate-500 hidden sm:inline"{"4K ULTRA-HD · OBSIDIAN"}
                     }
                     div class="ms-bento"{
-                        div class="ms-spot-card ms-bento-ascii"{
+                        div class="ms-spot-card ms-bento-photo ms-bento-span-5"{
                             div class="ms-spot-inner"{
-                                div class="flex items-start justify-between gap-3"{
-                                    div{
-                                        p class="font-mono text-[10px] font-bold uppercase tracking-[0.3em] mb-1.5" style="color:var(--ms-home-accent)"{"ASCII ENGINE"}
-                                        h3 class="text-xl font-black tracking-tight text-white"{"AI Skills & Trending"}
-                                        p class="text-xs text-slate-400 mt-1"{"点击下方字符画切换 3D 圆环与正弦波浪"}
-                                    }
-                                    a href="/skills" class="shrink-0 text-xs font-bold hover:opacity-80" style="color:var(--ms-home-accent)"{"进入 →"}
+                                img class="ms-bento-bg" src=(b1_src) srcset=(b1_set) sizes="(max-width: 1023px) 100vw, 42vw" alt="暗黑数据中心机柜与光纤矩阵" loading="lazy" decoding="async";
+                                div class="ms-bento-scrim" aria-hidden="true"{}
+                                div class="ms-bento-fg"{
+                                    p class="font-mono text-[10px] font-bold uppercase tracking-[0.3em] mb-2.5" style="color:var(--ms-home-accent)"{"SYSTEMS & ARTICLES"}
+                                    h3 class="text-2xl font-black tracking-tight text-white mb-2"{"工程架构与技术精读"}
+                                    p class="text-sm text-slate-200/80 leading-relaxed max-w-md"{"Mnemo 3.8 万行 Agentic RAG 实战、大模型检索量化、KV 缓存与软件工程一致性复盘。"}
                                 }
-                                canvas data-ascii-canvas="" class="ms-ascii-canvas" role="img" aria-label="实时 ASCII 字符动画"{"ASCII"}
-                                div class="flex items-center gap-3 text-xs font-semibold text-slate-400"{
-                                    a href="/skills" class="hover:text-white"{"每日榜单"}
-                                    span class="opacity-30"{"/"}
-                                    a href="/skills?view=skills" class="hover:text-white"{"技能库"}
-                                    span class="opacity-30"{"/"}
-                                    a href="/skills/research" class="hover:text-white"{"Research 工作台"}
+                                div class="ms-bento-fg flex items-center justify-between gap-3 text-xs font-bold"{
+                                    div class="flex items-center gap-4 text-slate-200/90"{
+                                        a href="/blog" class="hover:text-white border-b border-white/30 pb-0.5"{"技术随笔"}
+                                        a href="/work" class="hover:text-white border-b border-white/30 pb-0.5"{"工程作品"}
+                                    }
+                                    a href="/blog" style="color:var(--ms-home-accent)"{"进入 →"}
                                 }
                             }
                         }
                         a href="/exams" class="ms-bento-poster" data-parallax-poster=""{
                             div class="ms-poster-inner"{
-                                div class="ms-poster-ring" aria-hidden="true"{}
-                                div class="ms-poster-ring ms-poster-ring-sm" aria-hidden="true"{}
+                                img src=(b2_src) srcset=(b2_set) sizes="(max-width: 1023px) 100vw, 33vw" alt="冷光斜射的暗黑竖向建筑百叶" loading="lazy" decoding="async";
+                                div class="ms-bento-scrim" aria-hidden="true"{}
                                 div class="ms-poster-copy"{
-                                    p class="font-mono text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-300 mb-3"{"3D PARALLAX MONOLITH"}
+                                    p class="font-mono text-[10px] font-bold uppercase tracking-[0.3em] text-sky-300 mb-2.5"{"3D PARALLAX // PRACTICE"}
                                     h3 class="text-2xl font-black tracking-tight text-white mb-2"{"考证练习室"}
-                                    p class="text-sm text-emerald-100/80 leading-relaxed"{"8 科免费试做 · AI 论文诊断 · 自定义题库生成"}
+                                    p class="text-sm text-slate-200/80 leading-relaxed"{"8 科免费试做 · AI 论文诊断 · 自定义题库生成"}
                                 }
-                                div class="ms-poster-copy flex items-center justify-between text-xs font-bold text-emerald-200"{
-                                    span{"移动指针感受多层景深"}
+                                div class="ms-poster-copy flex items-center justify-between text-xs font-bold text-sky-200"{
+                                    span{"移动指针感受景深高光"}
                                     span{"进入 →"}
                                 }
                                 div class="ms-poster-glare" aria-hidden="true"{}
                             }
                         }
-                        div class="ms-spot-card ms-bento-dither"{
+                        div class="ms-spot-card ms-bento-photo ms-bento-span-3"{
                             div class="ms-spot-inner"{
-                                div{
-                                    p class="font-mono text-[10px] font-bold uppercase tracking-[0.26em] text-slate-400 mb-1"{"BAYER 4×4"}
-                                    h3 class="text-lg font-black tracking-tight text-white"{"暗色印刷点阵"}
+                                img class="ms-bento-bg" src=(b3_src) srcset=(b3_set) sizes="(max-width: 1023px) 100vw, 25vw" alt="暗夜对称玻璃双塔建筑仰拍" loading="lazy" decoding="async";
+                                div class="ms-bento-scrim" aria-hidden="true"{}
+                                div class="ms-bento-fg"{
+                                    p class="font-mono text-[10px] font-bold uppercase tracking-[0.26em] text-slate-300/80 mb-2.5"{"WORKSPACE & LABS"}
+                                    h3 class="text-xl font-black tracking-tight text-white mb-2"{"知屿与实验舱"}
+                                    p class="text-sm text-slate-200/75 leading-relaxed"{"知屿笔记 · Research 表格 · 无人机仿真 · 关于 Xavier"}
                                 }
-                                canvas data-dither-canvas="" class="ms-dither-canvas" role="img" aria-label="暗色点阵交互画布"{"BAYER"}
-                                div class="flex items-center justify-between text-xs font-bold text-slate-400"{
+                                div class="ms-bento-fg flex items-center justify-between text-xs font-bold text-slate-200/90"{
                                     a href="/projects" class="hover:text-white"{"关于我 →"}
-                                    a href="/labs/drone.html" class="hover:opacity-80" style="color:var(--ms-home-accent)"{"无人机实验 →"}
+                                    a href="/labs/drone.html" style="color:var(--ms-home-accent)"{"无人机 →"}
                                 }
                             }
                         }
@@ -501,7 +538,7 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                                     div class="flex items-baseline justify-between"{
                                         strong{"技术随笔"} span class="ms-portal-arrow"{"↗"}
                                     }
-                                    span{"Rust、Agent 与系统设计长文"}
+                                    span{"AI 精读、Agent 与系统设计长文"}
                                 }
                             }
                         }
@@ -523,18 +560,18 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                                     div class="flex items-baseline justify-between"{
                                         strong{"工程作品"} span class="ms-portal-arrow"{"↗"}
                                     }
-                                    span{"已上线全栈与交互项目"}
+                                    span{"Mnemo、MindStack 与开源项目"}
                                 }
                             }
                         }
-                        a href="/projects" class="ms-spot-card ms-portal-card"{
+                        a href="/gallery" class="ms-spot-card ms-portal-card"{
                             div class="ms-spot-inner"{
-                                div class="ms-portal-top"{ b{"04"} span{"LABS"} }
+                                div class="ms-portal-top"{ b{"04"} span{(shot_count)" 张"} }
                                 div class="ms-portal-body"{
                                     div class="flex items-baseline justify-between"{
-                                        strong{"关于与实验"} span class="ms-portal-arrow"{"↗"}
+                                        strong{"视觉存档"} span class="ms-portal-arrow"{"↗"}
                                     }
-                                    span{"知屿 · 无人机 · 个人档案"}
+                                    span{"建筑光影、山川与夜色摄影档案"}
                                 }
                             }
                         }

@@ -4,12 +4,6 @@ use super::*;
 use std::{cell::RefCell, f64::consts::TAU};
 use web_sys::{CanvasRenderingContext2d as Ctx, HtmlCanvasElement as Canvas};
 
-fn is_home() -> bool {
-    doc()
-        .document_element()
-        .is_some_and(|el| el.has_attribute("data-home"))
-}
-
 pub fn reduced_motion() -> bool {
     win()
         .match_media("(prefers-reduced-motion: reduce)")
@@ -257,13 +251,7 @@ fn ascii_draw(canvas: &Canvas, t: f64, wave: bool) {
     ctx.set_font(&format!(
         "{font_px:.1}px ui-monospace, 'DM Mono', Consolas, monospace"
     ));
-    ctx.set_fill_style_str(if wave {
-        "#38bdf8"
-    } else if is_home() {
-        sculpt_accent()
-    } else {
-        "#b6ff3b"
-    });
+    ctx.set_fill_style_str(if wave { "#38bdf8" } else { "#b6ff3b" });
     for row in 0..ROWS {
         let start = row * COLS;
         if let Ok(line) = std::str::from_utf8(&chars[start..start + COLS]) {
@@ -428,7 +416,7 @@ fn dither_draw(s: &DitherState) {
         w * 0.5 * dpr,
         h * 0.5 * dpr,
     );
-    ctx.set_fill_style_str(if is_home() { "#e4e4e7" } else { "#18181b" });
+    ctx.set_fill_style_str("#18181b");
     for d in &s.dots {
         let off = if reduced_motion() && s.burst {
             (d.x * d.y).sin() * 14.0
@@ -581,312 +569,6 @@ fn init_dither() -> Result<(), JsValue> {
     Ok(())
 }
 
-struct SculptState {
-    canvas: Canvas,
-    rings: Vec<Vec<[f64; 3]>>,
-    variant: usize,
-    angle: f64,
-    grab: Option<f64>,
-    visible: bool,
-    busy: bool,
-    last_ms: f64,
-    time_s: f64,
-}
-
-thread_local! {
-    static SCULPT: RefCell<Option<SculptState>> = const { RefCell::new(None) };
-    static SCULPT_FRAME: Closure<dyn FnMut()> = Closure::new(sculpt_tick);
-}
-
-fn sculpt_accent() -> &'static str {
-    let key = doc()
-        .document_element()
-        .and_then(|el| el.get_attribute("data-home-accent"))
-        .unwrap_or_default();
-    match key.as_str() {
-        "cobalt" => "#38bdf8",
-        "crimson" => "#ff4d2e",
-        "gold" => "#c9a25e",
-        _ => "#b6ff3b",
-    }
-}
-
-fn sculpt_cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-
-fn sculpt_norm(v: [f64; 3]) -> [f64; 3] {
-    let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt().max(1e-6);
-    [v[0] / len, v[1] / len, v[2] / len]
-}
-
-fn sculpt_curve(variant: usize, t: f64) -> [f64; 3] {
-    match variant {
-        1 => {
-            let r = 2.2 + 0.52 * (7.0 * t).cos();
-            [r * t.cos(), r * t.sin(), 1.14 * (7.0 * t).sin()]
-        }
-        2 => [2.85 * t.cos(), 1.9 * (2.0 * t).sin(), 1.26 * t.sin()],
-        _ => [
-            t.sin() + 2.0 * (2.0 * t).sin(),
-            t.cos() - 2.0 * (2.0 * t).cos(),
-            -1.16 * (3.0 * t).sin(),
-        ],
-    }
-}
-
-fn build_sculpt_rings(variant: usize) -> Vec<Vec<[f64; 3]>> {
-    const RING_COUNT: usize = 220;
-    const SEGS: usize = 36;
-    let base_r = match variant {
-        1 => 0.68,
-        2 => 0.88,
-        _ => 0.82,
-    };
-    let mut rings = Vec::with_capacity(RING_COUNT);
-    for i in 0..RING_COUNT {
-        let t = i as f64 * TAU / RING_COUNT as f64;
-        let p = sculpt_curve(variant, t);
-        let q = sculpt_curve(variant, t + 0.001);
-        let tangent = sculpt_norm([q[0] - p[0], q[1] - p[1], q[2] - p[2]]);
-        let u = sculpt_norm(sculpt_cross(tangent, [0.0, 0.0, 1.0]));
-        let v = sculpt_cross(tangent, u);
-        let r = base_r * (1.0 + 0.13 * (3.0 * t).cos());
-        let mut ring = Vec::with_capacity(SEGS);
-        for j in 0..SEGS {
-            let a = j as f64 * TAU / SEGS as f64;
-            let (sa, ca) = a.sin_cos();
-            ring.push([
-                p[0] + r * (ca * u[0] + sa * v[0]),
-                p[1] + r * (ca * u[1] + sa * v[1]),
-                p[2] + r * (ca * u[2] + sa * v[2]),
-            ]);
-        }
-        rings.push(ring);
-    }
-    rings
-}
-
-fn sculpt_label(variant: usize) {
-    let names = ["TREFOIL KNOT", "TOROIDAL COIL", "LISSAJOUS"];
-    if let Some(el) = find("[data-sculpt-label]") {
-        el.set_inner_html(&format!("<b>FIG. 0{}</b>  {}", variant + 1, names[variant]));
-    }
-}
-
-fn sculpt_draw(s: &SculptState) {
-    let Some((ctx, w, h)) = prepare_canvas(&s.canvas) else {
-        return;
-    };
-    let a = -0.47 + s.angle + 0.22 * (s.time_s * 0.43).sin();
-    let b = -0.38 + 0.2 * (s.time_s * 0.32).cos();
-    let spin = -0.34 + s.time_s * 0.048;
-    let (sa, ca) = a.sin_cos();
-    let (sb, cb) = b.sin_cos();
-    let (ss, cs) = spin.sin_cos();
-    let mut x0 = f64::INFINITY;
-    let mut x1 = f64::NEG_INFINITY;
-    let mut y0 = f64::INFINITY;
-    let mut y1 = f64::NEG_INFINITY;
-    let mut projected: Vec<(f64, Vec<[f64; 2]>)> = Vec::with_capacity(s.rings.len());
-    for ring in &s.rings {
-        let mut depth = 0.0;
-        let mut pts = Vec::with_capacity(ring.len());
-        for &[x, y, z] in ring {
-            let rx = x * ca + z * sa;
-            let rz = z * ca - x * sa;
-            let ry = y * cb + rz * sb;
-            let d = rz * cb - y * sb;
-            let u = (rx * cs - ry * ss) * 1.14;
-            let v = rx * ss + ry * cs;
-            depth += d;
-            x0 = x0.min(u);
-            x1 = x1.max(u);
-            y0 = y0.min(v);
-            y1 = y1.max(v);
-            pts.push([u, v]);
-        }
-        projected.push((depth / ring.len() as f64, pts));
-    }
-    let scale = (w * 0.9 / (x1 - x0).max(1e-3)).min(h * 0.88 / (y1 - y0).max(1e-3));
-    let ox = (w - scale * (x1 + x0)) * 0.5;
-    let oy = (h - scale * (y1 + y0)) * 0.5;
-    projected.sort_by(|l, r| l.0.total_cmp(&r.0));
-    ctx.set_fill_style_str("#09090b");
-    ctx.set_stroke_style_str("#f8fafc");
-    ctx.set_line_width(1.0);
-    for (z, pts) in projected {
-        ctx.begin_path();
-        if let Some(first) = pts.first() {
-            ctx.move_to(ox + first[0] * scale, oy + first[1] * scale);
-        }
-        for p in pts.iter().skip(1) {
-            ctx.line_to(ox + p[0] * scale, oy + p[1] * scale);
-        }
-        ctx.close_path();
-        ctx.set_global_alpha(1.0);
-        ctx.fill();
-        ctx.set_global_alpha((0.7 + z * 0.16).clamp(0.24, 1.0));
-        ctx.stroke();
-    }
-    ctx.set_global_alpha(0.55);
-    ctx.set_stroke_style_str(sculpt_accent());
-    ctx.set_line_width(1.0);
-    for cx in [w * 0.06, w * 0.94] {
-        for cy in [h * 0.09, h * 0.91] {
-            ctx.begin_path();
-            ctx.move_to(cx - 5.0, cy);
-            ctx.line_to(cx + 5.0, cy);
-            ctx.move_to(cx, cy - 5.0);
-            ctx.line_to(cx, cy + 5.0);
-            ctx.stroke();
-        }
-    }
-    ctx.set_global_alpha(1.0);
-}
-
-fn sculpt_schedule() {
-    SCULPT.with_borrow_mut(|slot| {
-        if let Some(s) = slot {
-            if !s.visible || s.busy || doc().hidden() {
-                return;
-            }
-            s.busy = true;
-            SCULPT_FRAME.with(|f| {
-                let _ = win().request_animation_frame(f.as_ref().unchecked_ref());
-            });
-        }
-    });
-}
-
-fn sculpt_tick() {
-    let again = SCULPT.with_borrow_mut(|slot| {
-        let Some(s) = slot else { return false };
-        s.busy = false;
-        if !s.visible || doc().hidden() {
-            return false;
-        }
-        let now = win().performance().map_or(0.0, |p| p.now());
-        if s.last_ms == 0.0 || now - s.last_ms >= 33.0 {
-            if s.last_ms > 0.0 {
-                s.time_s += ((now - s.last_ms) / 1000.0).min(0.05);
-            }
-            s.last_ms = now;
-            sculpt_draw(s);
-        }
-        !reduced_motion()
-    });
-    if again {
-        sculpt_schedule();
-    }
-}
-
-fn sculpt_shift(delta: usize) {
-    SCULPT.with_borrow_mut(|slot| {
-        if let Some(s) = slot {
-            s.variant = (s.variant + delta) % 3;
-            s.rings = build_sculpt_rings(s.variant);
-            sculpt_label(s.variant);
-            sculpt_draw(s);
-        }
-    });
-}
-
-fn init_hero_sculpt() -> Result<(), JsValue> {
-    let Some(el) = find("[data-hero-sculpt]") else {
-        return Ok(());
-    };
-    let Ok(canvas) = el.dyn_into::<Canvas>() else {
-        return Ok(());
-    };
-    let state = SculptState {
-        canvas: canvas.clone(),
-        rings: build_sculpt_rings(0),
-        variant: 0,
-        angle: 0.0,
-        grab: None,
-        visible: true,
-        busy: false,
-        last_ms: 0.0,
-        time_s: 0.0,
-    };
-    sculpt_label(0);
-    sculpt_draw(&state);
-    SCULPT.replace(Some(state));
-    listen(&canvas, "pointerdown", |e| {
-        if let Some(p) = e.dyn_ref::<web_sys::PointerEvent>() {
-            SCULPT.with_borrow_mut(|slot| {
-                if let Some(s) = slot {
-                    s.grab = Some(p.client_x() as f64);
-                }
-            });
-        }
-    })?;
-    listen(&doc(), "pointermove", |e| {
-        if let Some(p) = e.dyn_ref::<web_sys::PointerEvent>() {
-            SCULPT.with_borrow_mut(|slot| {
-                if let Some(s) = slot
-                    && let Some(prev) = s.grab
-                {
-                    let cur = p.client_x() as f64;
-                    s.angle += (cur - prev) * 0.009;
-                    s.grab = Some(cur);
-                    if reduced_motion() {
-                        sculpt_draw(s);
-                    }
-                }
-            });
-        }
-    })?;
-    listen(&doc(), "pointerup", |_| {
-        SCULPT.with_borrow_mut(|slot| {
-            if let Some(s) = slot {
-                s.grab = None;
-            }
-        });
-    })?;
-    if let Some(prev) = find("[data-sculpt-prev]") {
-        listen(&prev, "click", |_| sculpt_shift(2))?;
-    }
-    if let Some(next) = find("[data-sculpt-next]") {
-        listen(&next, "click", |_| sculpt_shift(1))?;
-    }
-    let obs_cb = Closure::<dyn FnMut(js_sys::Array)>::new(|entries: js_sys::Array| {
-        if let Ok(entry) = entries
-            .get(0)
-            .dyn_into::<web_sys::IntersectionObserverEntry>()
-        {
-            let show = entry.is_intersecting();
-            SCULPT.with_borrow_mut(|slot| {
-                if let Some(s) = slot {
-                    s.visible = show;
-                    s.last_ms = 0.0;
-                }
-            });
-            if show {
-                sculpt_schedule();
-            }
-        }
-    });
-    let observer = web_sys::IntersectionObserver::new(obs_cb.as_ref().unchecked_ref())?;
-    observer.observe(&canvas);
-    obs_cb.forget();
-    listen(&win(), "resize", |_| {
-        SCULPT.with_borrow(|slot| {
-            if let Some(s) = slot {
-                sculpt_draw(s);
-            }
-        });
-    })?;
-    listen(&doc(), "visibilitychange", |_| sculpt_schedule())?;
-    sculpt_schedule();
-    Ok(())
-}
-
 fn init_home_accent() -> Result<(), JsValue> {
     let buttons = elements("button[data-home-accent]");
     if buttons.is_empty() {
@@ -907,254 +589,38 @@ fn init_home_accent() -> Result<(), JsValue> {
             if let Some(out) = find("[data-accent-name]") {
                 out.set_text_content(Some(&label));
             }
-            SCULPT.with_borrow(|slot| {
-                if let Some(s) = slot {
-                    sculpt_draw(s);
-                }
-            });
-            ASCII.with_borrow(|slot| {
-                if let Some(s) = slot {
-                    ascii_draw(&s.canvas, s.time_s, s.wave);
-                }
-            });
-            RIPPLE.with_borrow(|slot| {
-                if let Some(s) = slot {
-                    ripple_draw(s);
-                }
-            });
-            DITHER.with_borrow(|slot| {
-                if let Some(s) = slot {
-                    dither_draw(s);
-                }
-            });
         })?;
     }
     Ok(())
 }
 
-struct RippleWave {
-    nx: f64,
-    ny: f64,
-    start: f64,
-}
-
-struct RippleState {
-    canvas: Canvas,
-    mouse: Option<(f64, f64)>,
-    waves: Vec<RippleWave>,
-    visible: bool,
-    busy: bool,
-    last_ms: f64,
-    time_s: f64,
-}
-
-thread_local! {
-    static RIPPLE: RefCell<Option<RippleState>> = const { RefCell::new(None) };
-    static RIPPLE_FRAME: Closure<dyn FnMut()> = Closure::new(ripple_tick);
-}
-
-fn ripple_draw(s: &RippleState) {
-    let Some((ctx, w, h)) = prepare_canvas(&s.canvas) else {
-        return;
-    };
-    let accent = sculpt_accent();
-    let step = 44.0;
-    let cols = (w / step).floor() as usize;
-    let rows = (h / step).floor() as usize;
-    let ox = (w - (cols.saturating_sub(1) as f64) * step) * 0.5;
-    let oy = (h - (rows.saturating_sub(1) as f64) * step) * 0.5;
-    let reduce = reduced_motion();
-    ctx.set_line_width(1.0);
-    for r in 0..rows {
-        for c in 0..cols {
-            let mut x = ox + c as f64 * step;
-            let mut y = oy + r as f64 * step;
-            let mut energy = 0.0f64;
-            if let Some((mx, my)) = s.mouse
-                && !reduce
-            {
-                let dx = x - mx * w;
-                let dy = y - my * h;
-                let d = dx.hypot(dy).max(1.0);
-                if d < 170.0 {
-                    let f = 1.0 - d / 170.0;
-                    x += dx / d * f * 10.0;
-                    y += dy / d * f * 10.0;
-                    energy = energy.max(f * 0.72);
-                }
-            }
-            if !reduce {
-                for wv in &s.waves {
-                    let dx = x - wv.nx * w;
-                    let dy = y - wv.ny * h;
-                    let d = dx.hypot(dy).max(1.0);
-                    let age = s.time_s - wv.start;
-                    let diff = d - age * 280.0;
-                    if diff.abs() < 76.0 {
-                        let amp = (-age * 1.1).exp() * (1.0 - diff.abs() / 76.0);
-                        let push = (diff * 0.11).sin() * amp * 8.0;
-                        x += dx / d * push;
-                        y += dy / d * push;
-                        energy = energy.max(amp);
-                    }
-                }
-            }
-            let arm = 2.6 + energy * 5.2;
-            if energy > 0.22 {
-                ctx.set_stroke_style_str(accent);
-                ctx.set_global_alpha(0.22 + energy * 0.56);
-            } else {
-                ctx.set_stroke_style_str("#ffffff");
-                ctx.set_global_alpha(0.085);
-            }
-            ctx.begin_path();
-            ctx.move_to(x - arm, y);
-            ctx.line_to(x + arm, y);
-            ctx.move_to(x, y - arm);
-            ctx.line_to(x, y + arm);
-            ctx.stroke();
-        }
-    }
-    ctx.set_global_alpha(1.0);
-}
-
-fn ripple_schedule() {
-    RIPPLE.with_borrow_mut(|slot| {
-        if let Some(s) = slot {
-            if !s.visible || s.busy || doc().hidden() {
-                return;
-            }
-            s.busy = true;
-            RIPPLE_FRAME.with(|f| {
-                let _ = win().request_animation_frame(f.as_ref().unchecked_ref());
-            });
-        }
-    });
-}
-
-fn ripple_tick() {
-    let again = RIPPLE.with_borrow_mut(|slot| {
-        let Some(s) = slot else { return false };
-        s.busy = false;
-        if !s.visible || doc().hidden() {
-            return false;
-        }
-        let now = win().performance().map_or(0.0, |p| p.now());
-        if s.last_ms == 0.0 || now - s.last_ms >= 33.0 {
-            if s.last_ms > 0.0 {
-                s.time_s += ((now - s.last_ms) / 1000.0).min(0.05);
-            }
-            s.last_ms = now;
-            s.waves.retain(|wv| s.time_s - wv.start < 2.4);
-            ripple_draw(s);
-        }
-        !reduced_motion()
-    });
-    if again {
-        ripple_schedule();
-    }
-}
-
-fn init_ripple_bg() -> Result<(), JsValue> {
-    let Some(el) = find("canvas[data-ripple-bg]") else {
+fn init_hero_parallax() -> Result<(), JsValue> {
+    let (Some(hero), Some(media)) = (find(".ms-hero"), find("[data-hero-media]")) else {
         return Ok(());
     };
-    let Ok(canvas) = el.dyn_into::<Canvas>() else {
-        return Ok(());
-    };
-    let state = RippleState {
-        canvas: canvas.clone(),
-        mouse: None,
-        waves: Vec::new(),
-        visible: true,
-        busy: false,
-        last_ms: 0.0,
-        time_s: 0.0,
-    };
-    ripple_draw(&state);
-    RIPPLE.replace(Some(state));
-    if let Some(hero) = find(".ms-hero") {
-        let area = hero.clone();
-        listen(&hero, "mousemove", move |e| {
-            let Some(m) = e.dyn_ref::<web_sys::MouseEvent>() else {
-                return;
-            };
-            let r = area.get_bounding_client_rect();
-            let nx = (m.client_x() as f64 - r.left()) / r.width().max(1.0);
-            let ny = (m.client_y() as f64 - r.top()) / r.height().max(1.0);
-            RIPPLE.with_borrow_mut(|slot| {
-                if let Some(s) = slot {
-                    s.mouse = Some((nx, ny));
-                }
-            });
-        })?;
-        listen(&hero, "mouseleave", |_| {
-            RIPPLE.with_borrow_mut(|slot| {
-                if let Some(s) = slot {
-                    s.mouse = None;
-                }
-            });
-        })?;
-        let area = hero.clone();
-        listen(&hero, "click", move |e| {
-            if let Some(t) = target(&e)
-                && t.closest("a,button,canvas[data-hero-sculpt]")
-                    .ok()
-                    .flatten()
-                    .is_some()
-            {
-                return;
-            }
-            let Some(m) = e.dyn_ref::<web_sys::MouseEvent>() else {
-                return;
-            };
-            let r = area.get_bounding_client_rect();
-            let nx = (m.client_x() as f64 - r.left()) / r.width().max(1.0);
-            let ny = (m.client_y() as f64 - r.top()) / r.height().max(1.0);
-            RIPPLE.with_borrow_mut(|slot| {
-                if let Some(s) = slot {
-                    s.waves.push(RippleWave {
-                        nx,
-                        ny,
-                        start: s.time_s,
-                    });
-                    if s.waves.len() > 5 {
-                        s.waves.remove(0);
-                    }
-                }
-            });
-            ripple_schedule();
-        })?;
-    }
-    let obs_cb = Closure::<dyn FnMut(js_sys::Array)>::new(|entries: js_sys::Array| {
-        if let Ok(entry) = entries
-            .get(0)
-            .dyn_into::<web_sys::IntersectionObserverEntry>()
-        {
-            let show = entry.is_intersecting();
-            RIPPLE.with_borrow_mut(|slot| {
-                if let Some(s) = slot {
-                    s.visible = show;
-                    s.last_ms = 0.0;
-                }
-            });
-            if show {
-                ripple_schedule();
-            }
+    let area = hero.clone();
+    let target = media.clone();
+    listen(&hero, "mousemove", move |e| {
+        if reduced_motion() {
+            return;
         }
-    });
-    let observer = web_sys::IntersectionObserver::new(obs_cb.as_ref().unchecked_ref())?;
-    observer.observe(&canvas);
-    obs_cb.forget();
-    listen(&win(), "resize", |_| {
-        RIPPLE.with_borrow(|slot| {
-            if let Some(s) = slot {
-                ripple_draw(s);
-            }
-        });
+        let Some(m) = e.dyn_ref::<web_sys::MouseEvent>() else {
+            return;
+        };
+        let r = area.get_bounding_client_rect();
+        let px = ((m.client_x() as f64 - r.left()) / r.width().max(1.0) - 0.5).clamp(-0.5, 0.5);
+        let py = ((m.client_y() as f64 - r.top()) / r.height().max(1.0) - 0.5).clamp(-0.5, 0.5);
+        let tx = -px * 26.0;
+        let ty = -py * 18.0;
+        let _ = target.set_attribute(
+            "style",
+            &format!("transform:translate3d({tx:.1}px,{ty:.1}px,0) scale(1.06)"),
+        );
     })?;
-    listen(&doc(), "visibilitychange", |_| ripple_schedule())?;
-    ripple_schedule();
+    let target = media.clone();
+    listen(&hero, "mouseleave", move |_| {
+        let _ = target.set_attribute("style", "transform:translate3d(0,0,0) scale(1.06)");
+    })?;
     Ok(())
 }
 
@@ -1233,9 +699,9 @@ thread_local! {
 }
 
 const SCRAMBLE_PHRASES: [&str; 3] = [
-    "RUST AXUM + WEBASSEMBLY",
-    "AI AGENT ARCHITECTURE",
-    "OBSIDIAN INTERACTIVE LAB",
+    "DEEP LEARNING · AI AGENT · RUST AXUM",
+    "MNEMO AGENTIC RAG · PRAOR ENGINE",
+    "NATIVE WEBASSEMBLY · ZERO JS FRAMEWORK",
 ];
 const SCRAMBLE_GLYPHS: &[u8] = b"!<>-_\\/[]{}--=+*^?#0123456789ABCDEF";
 
@@ -1246,7 +712,7 @@ fn scramble_tick() {
         let total = phrase.len() * 2 + 6;
         let mut out = String::with_capacity(phrase.len());
         for (i, ch) in phrase.chars().enumerate() {
-            if ch == ' ' || s.tick >= i * 2 + 3 {
+            if ch == ' ' || ch == '·' || s.tick >= i * 2 + 3 {
                 out.push(ch);
             } else {
                 let pick = (js_sys::Math::random() * SCRAMBLE_GLYPHS.len() as f64) as usize;
@@ -1380,11 +846,10 @@ fn init_reveal() -> Result<(), JsValue> {
 
 pub fn init() -> Result<(), JsValue> {
     init_home_accent()?;
-    init_ripple_bg()?;
+    init_hero_parallax()?;
     init_scramble()?;
     init_magnetic()?;
     init_spotlight()?;
-    init_hero_sculpt()?;
     init_parallax_poster()?;
     init_reveal()?;
     init_cards()?;
