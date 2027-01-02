@@ -36,8 +36,8 @@ pub fn apply(action: &str) {
     let current = value("data-theme", "blog-reader-mode").unwrap_or_default();
     let mode = match action.strip_prefix("reader-") {
         Some(m @ ("default" | "sepia" | "dark")) => m,
-        _ if current == "dark" || current == "sepia" => &current,
-        _ => "default",
+        _ if matches!(current.as_str(), "default" | "sepia" | "dark") => &current,
+        _ => "dark",
     };
     let _ = article.set_attribute("data-theme", mode);
     let _ = article.set_attribute("data-size", &size.to_string());

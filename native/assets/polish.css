@@ -2215,7 +2215,978 @@ html.ms-scroll-ready .ms-work-list > [data-scroll-reveal]:nth-child(5) {
   transition-delay: 360ms;
 }
 
+/* Technical journal */
+.ms-blog-shell {
+  --journal-line: rgb(255 255 255 / 0.09);
+  --journal-muted: #9ba9bd;
+  --journal-tint: color-mix(in srgb, var(--ms-home-accent) 10%, transparent);
+  --journal-edge: color-mix(in srgb, var(--ms-home-accent) 35%, transparent);
+  width: min(92%, 1200px);
+  margin-inline: auto;
+  padding-bottom: 88px;
+  overflow-wrap: anywhere;
+}
+
+.ms-blog-shell .ms-spot-inner {
+  height: auto;
+}
+
+.ms-blog-hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 1.12fr 1fr;
+  align-items: end;
+  column-gap: 5%;
+  padding: 142px 0 52px;
+}
+
+.ms-blog-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 -4vw -16%;
+  z-index: -1;
+  background: radial-gradient(ellipse at 24% 0%, var(--journal-tint), transparent 68%);
+  pointer-events: none;
+}
+
+.ms-blog-eyebrow {
+  grid-column: 1 / -1;
+  color: var(--ms-home-accent);
+  font: 700 11px/1.6 ui-monospace, Consolas, monospace;
+  letter-spacing: 0.2em;
+}
+
+.ms-blog-title {
+  margin: 14px 0 20px;
+  font-size: clamp(2.8rem, 6vw, 5.2rem);
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.045em;
+  background: linear-gradient(#fff 22%, #aab4c4);
+  background-clip: text;
+  color: transparent;
+}
+
+.ms-blog-dot {
+  display: inline-block;
+  width: 0.16em;
+  height: 0.16em;
+  margin-left: 0.12em;
+  border-radius: 50%;
+  background: var(--ms-home-accent);
+  box-shadow: 0 0 24px var(--journal-edge);
+}
+
+.ms-blog-lead,
+.ms-blog-tags,
+.ms-blog-meta,
+.ms-blog-badges,
+.ms-blog-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ms-blog-lead {
+  grid-column: 1;
+  gap: 12px;
+  line-height: 1.7;
+  color: #bac5d5;
+}
+
+.ms-blog-count-pill,
+.ms-blog-cat-badge,
+.ms-blog-new-badge {
+  padding: 4px 10px;
+  border-radius: 99px;
+  color: var(--ms-home-accent);
+  background: var(--journal-tint);
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 600;
+}
+
+.ms-blog-search {
+  grid-area: 2 / 2 / 4;
+  min-width: 0;
+}
+
+.ms-blog-search .ms-spot-card {
+  border-radius: 18px;
+  box-shadow: 0 0 0 1px var(--journal-line);
+}
+
+.ms-blog-search .ms-spot-card:focus-within {
+  box-shadow: 0 0 0 1px var(--ms-home-accent), 0 0 28px var(--journal-tint);
+}
+
+.ms-blog-search .ms-spot-inner {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding-inline: 18px;
+  border-radius: 17px;
+  color: var(--journal-muted);
+  background: rgb(12 16 24 / 0.94);
+  backdrop-filter: blur(20px);
+}
+
+.ms-blog-search #filter {
+  flex: 1;
+  min-width: 0;
+  padding: 18px 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #f8fafc;
+  caret-color: var(--ms-home-accent);
+  font-size: 15px;
+}
+
+.ms-blog-search #filter::placeholder {
+  color: var(--journal-muted);
+}
+
+.ms-blog-helper,
+.ms-blog-panel-head,
+.ms-blog-cat-row,
+.ms-blog-lab strong {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ms-blog-helper,
+.ms-blog-panel-head,
+#blog #count {
+  color: var(--journal-muted);
+  font-size: 12px;
+}
+
+.ms-blog-helper {
+  margin: 12px 4px 0;
+}
+
+.ms-blog-filters,
+#blog #count {
+  grid-column: 1 / -1;
+  margin-top: 24px;
+}
+
+.ms-blog-filters .ms-blog-tags {
+  flex: 1 1 75%;
+  color: var(--journal-muted);
+}
+
+.ms-blog-sort,
+.ms-blog-panel-head :is(h2, a),
+.ms-blog-tag-pill,
+.ms-blog-filter-chip,
+#blog #pagination :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.ms-blog-sort {
+  margin-left: auto;
+  color: var(--journal-muted);
+}
+
+.ms-blog-sort-btn {
+  padding-block: 10px;
+  font-size: 13px;
+}
+
+.ms-blog-filter-chip,
+.ms-blog-tag-pill,
+#blog #pagination :is(a, button) {
+  padding: 7px 13px;
+  background: rgb(255 255 255 / 0.04);
+  border: 1px solid var(--journal-line);
+  border-radius: 99px;
+  color: #cbd5e1;
+  font-size: 13px;
+  transition: border-color 0.2s, color 0.2s, background-color 0.2s;
+}
+
+.ms-blog-filter-chip:hover,
+.ms-blog-filter-chip[aria-current],
+.ms-blog-tag-pill:hover,
+#blog #pagination :where(a, button):hover {
+  background: var(--journal-tint);
+  border-color: var(--journal-edge);
+  color: var(--ms-home-accent);
+}
+
+.ms-blog-filter-chip[aria-current] {
+  box-shadow: 0 0 18px var(--journal-tint);
+}
+
+.ms-blog-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 30%);
+  gap: 24px;
+}
+
+.ms-blog-stack,
+#blog #items {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 20px;
+  min-width: 0;
+}
+
+.ms-blog-panel .ms-spot-inner,
+.ms-blog-lab .ms-spot-inner {
+  padding: 0 24px;
+}
+
+.ms-blog-panel-head {
+  padding-block: 20px;
+  border-bottom: 1px solid var(--journal-line);
+}
+
+.ms-blog-panel-head h2 {
+  font-weight: 800;
+  font-size: 18px;
+  color: #f8fafc;
+}
+
+.ms-blog-panel ul {
+  padding: 6px 0;
+  list-style: none;
+}
+
+.ms-blog-panel li + li {
+  border-top: 1px solid var(--journal-line);
+}
+
+.ms-blog-shell :is(.ms-blog-panel-head, .ms-blog-tags, .ms-blog-sort, .ms-blog-search) svg,
+.ms-blog-arrow {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+
+.ms-blog-rank-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 20px 0;
+}
+
+.ms-blog-rank-row[data-hot] {
+  padding-block: 13px;
+}
+
+.ms-blog-rank-num {
+  font: 700 16px/1 ui-monospace, Consolas, monospace;
+  color: var(--ms-home-accent);
+}
+
+.ms-blog-rank-row[data-hot] .ms-blog-rank-num {
+  color: var(--journal-muted);
+  font-size: 14px;
+}
+
+.ms-blog-rank-row > div:last-of-type,
+.ms-blog-card article {
+  min-width: 0;
+  flex: 1;
+}
+
+.ms-blog-thumb {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: clamp(180px, 23%, 260px);
+  aspect-ratio: 1.6;
+  overflow: hidden;
+  background: linear-gradient(135deg, #172538, #0d1320 65%, #152031);
+  border-radius: 16px;
+  color: #7295b5;
+}
+
+.ms-blog-rank-row .ms-blog-thumb {
+  width: 104px;
+  aspect-ratio: 1.35;
+  border-radius: 12px;
+}
+
+.ms-blog-rank-row[data-hot] .ms-blog-thumb {
+  width: 56px;
+  aspect-ratio: 1;
+}
+
+.ms-blog-thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.5s var(--ms-ease);
+}
+
+.ms-blog-shell a:hover .ms-blog-thumb img {
+  transform: scale(1.06);
+}
+
+.ms-blog-arrow {
+  color: var(--journal-muted);
+  transition: transform 0.25s var(--ms-ease), color 0.25s;
+}
+
+.ms-blog-shell a:hover .ms-blog-arrow {
+  transform: translateX(3px);
+  color: var(--ms-home-accent);
+}
+
+#blog [data-slug] h3,
+.ms-blog-card article > p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+#blog [data-slug] h3 {
+  color: #f8fafc;
+  font-size: clamp(17px, 1.5vw, 21px);
+  font-weight: 800;
+  line-height: 1.45;
+  letter-spacing: -0.015em;
+}
+
+#blog .ms-blog-rank-row[data-hot] h3 {
+  font-size: 16px;
+  -webkit-line-clamp: 1;
+}
+
+#blog :is(#global, .ms-blog-empty a, .ms-blog-panel-head h2 svg),
+#blog :is(.ms-blog-cat-row, .ms-blog-panel-head a, .ms-blog-sort-btn, [data-action="clear"]):hover,
+#blog [data-slug]:hover h3 {
+  color: var(--ms-home-accent);
+}
+
+#blog [data-slug] h3.text-gray-400 {
+  color: #8996aa;
+}
+
+.ms-blog-meta {
+  margin-top: 10px;
+  gap: 6px 12px;
+  font-size: 12px;
+  color: var(--journal-muted);
+}
+
+.ms-blog-meta :is(.text-gray-400, .text-gray-500, .text-gray-600, .text-gray-900) {
+  color: inherit;
+}
+
+.ms-blog-cat-badge {
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 11px;
+}
+
+.ms-blog-lab .ms-spot-inner {
+  background: radial-gradient(ellipse at 90% 0, var(--journal-tint), transparent 80%), #090e16;
+  padding-block: 24px;
+  gap: 14px;
+  color: #b9c6d6;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.ms-blog-lab :is(h2, a[target]) {
+  color: var(--ms-home-accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ms-blog-lab strong {
+  color: #f8fafc;
+  font-size: 22px;
+  margin-bottom: 4px;
+}
+
+.ms-blog-cat-row {
+  padding-block: 10px;
+  font-size: 14px;
+  color: #d1d9e5;
+}
+
+.ms-blog-cat-row span,
+.ms-blog-tag-pill span {
+  color: var(--journal-muted);
+  font: 12px/1.5 ui-monospace, Consolas, monospace;
+}
+
+.ms-blog-cat-row span {
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.06);
+}
+
+.ms-blog-panel .ms-blog-tags {
+  padding-block: 20px;
+}
+
+#blog #all-posts {
+  scroll-margin-top: 100px;
+  margin-top: 40px;
+  border: 0;
+}
+
+.ms-blog-card .ms-spot-inner {
+  flex-direction: row;
+  align-items: center;
+  gap: 24px;
+  padding: 20px;
+}
+
+.ms-blog-badges:not(:empty) {
+  margin-bottom: 8px;
+}
+
+.ms-blog-new-badge {
+  padding: 2px 8px;
+  border: 1px solid var(--journal-edge);
+  box-shadow: 0 0 14px var(--journal-tint);
+  font: 700 10px/1.4 ui-monospace, Consolas, monospace;
+  letter-spacing: 0.1em;
+}
+
+.ms-blog-card article > p {
+  margin: 8px 0 14px;
+  color: #b1bdce;
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.ms-blog-empty {
+  text-align: center;
+  color: var(--journal-muted);
+  padding: 64px 0;
+}
+
+.ms-blog-empty svg {
+  margin: 0 auto 16px;
+}
+
+#blog #pagination:not(:empty) {
+  margin-top: 36px;
+  text-align: center;
+}
+
+#blog #pagination :is(nav, ul, div) {
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#blog #pagination :is(a, button) {
+  min-width: 38px;
+  min-height: 38px;
+  padding-inline: 10px;
+}
+
+#blog #pagination :is([aria-current="page"], [aria-current="true"], .bg-blue-600, .active) {
+  display: inline-grid;
+  place-items: center;
+  min-width: 38px;
+  min-height: 38px;
+  background: var(--ms-home-accent);
+  border-radius: 99px;
+  color: var(--ms-home-on);
+}
+
+#blog #pagination :is(:disabled, [aria-disabled="true"]) {
+  opacity: 0.42;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+#blog [hidden] {
+  display: none;
+}
+
+html.ms-scroll-ready #items > [data-scroll-reveal]:nth-child(3n + 2) {
+  transition-delay: 75ms;
+}
+
+html.ms-scroll-ready #items > [data-scroll-reveal]:nth-child(3n) {
+  transition-delay: 150ms;
+}
+
+/* The reader keeps its controls on glass, independent of the paper color. */
+html[data-obsidian] #bar.reader-site-nav {
+  background: rgb(3 4 7 / 0.84) !important;
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border-bottom: 1px solid rgb(255 255 255 / 0.08) !important;
+}
+
+html[data-obsidian] #bar .reader-site-label {
+  color: #38bdf8;
+  background: rgb(56 189 248 / 0.1);
+  border: 1px solid rgb(56 189 248 / 0.22);
+  padding: 4px 9px;
+  border-radius: 99px;
+  font-size: 11px;
+}
+
+html[data-obsidian] .technical-reader-article,
+html[data-obsidian] .technical-reader-article.reader-mode-dark {
+  --paper: #070a12;
+  --ink: rgb(226 232 240 / 0.86);
+  --heading: #f8fafc;
+  --muted: #a3b0c4;
+  --link: #38bdf8;
+  --rule: rgb(226 232 240 / 0.13);
+  --block: #0d1320;
+  --inline: rgb(56 189 248 / 0.14);
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 24px;
+  overflow-wrap: anywhere;
+}
+
+html[data-obsidian] .technical-reader-article.reader-mode-sepia {
+  --paper: #faf4e8;
+  --ink: #493b2d;
+  --heading: #302318;
+  --muted: #75624e;
+  --link: #895124;
+  --rule: #ded0b9;
+  --block: #f1e7d6;
+  --inline: #eee0c7;
+  color-scheme: light;
+}
+
+html[data-obsidian] .technical-reader-article.reader-mode-default {
+  --paper: #fafaf8;
+  --ink: #374151;
+  --heading: #111827;
+  --muted: #526176;
+  --link: #075e9f;
+  --rule: #dce1e7;
+  --block: #eef1f5;
+  --inline: #e1edf7;
+  color-scheme: light;
+}
+
+html[data-obsidian] .technical-reader-article .reader-content,
+html[data-obsidian] .technical-reader-article .reader-content .post-content {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+html[data-obsidian] .technical-reader-article .reader-content {
+  border-color: var(--rule);
+  border-radius: inherit;
+  min-width: 0;
+}
+
+html[data-obsidian] .technical-reader-article :is(h1, h2, h3, h4, h5, h6, strong, b),
+html[data-obsidian] .technical-reader-article .reader-content .post-content
+  :is(h1, h2, h3, h4, h5, h6, strong, b) {
+  color: var(--heading);
+}
+
+html[data-obsidian] .technical-reader-article :is(header, .reader-header, hr) {
+  background: transparent;
+  border-color: var(--rule);
+}
+
+html[data-obsidian] .technical-reader-article :is(.reader-meta, .reader-excerpt, figcaption, time) {
+  color: var(--muted);
+}
+
+html[data-obsidian] .technical-reader-article .reader-content .post-content :is(p, li, ul, ol, td) {
+  color: var(--ink);
+}
+
+html[data-obsidian] .technical-reader-article a,
+html[data-obsidian] .technical-reader-article li::marker {
+  color: var(--link);
+}
+
+html[data-obsidian] .technical-reader-article .post-content a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+html[data-obsidian] .technical-reader-article .post-content :is(pre, blockquote, th) {
+  background: var(--block);
+  color: var(--heading);
+  border: 1px solid var(--rule);
+}
+
+html[data-obsidian] .technical-reader-article .post-content blockquote {
+  border-left: 3px solid var(--link);
+  color: var(--ink);
+}
+
+html[data-obsidian] .technical-reader-article .post-content pre {
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: 14px;
+}
+
+html[data-obsidian] .technical-reader-article .post-content code {
+  background: var(--inline);
+  color: var(--link);
+  padding: 0.12em 0.32em;
+  border-radius: 5px;
+}
+
+html[data-obsidian] .technical-reader-article .post-content pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+
+html[data-obsidian] .technical-reader-article .post-content table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  background: var(--paper);
+}
+
+html[data-obsidian] .technical-reader-article .post-content :is(th, td) {
+  border: 1px solid var(--rule);
+  padding: 0.6em 0.85em;
+}
+
+html[data-obsidian] .technical-reader-article .post-content :is(tr, td) {
+  background: transparent;
+}
+
+/* Discussion slots can sit outside the article in the shared reader layout. */
+html[data-obsidian] :is(.reader-toolbar, .reader-settings-panel, .ms-article-comments,
+  .ms-article-dialog, .ms-article-actions, .ms-article-share, a:has(.ms-article-chevron),
+  section[aria-label="相关推荐"]) {
+  --ink: #cbd5e1;
+  --heading: #f8fafc;
+  --muted: #9daec4;
+  --link: #38bdf8;
+  --rule: rgb(255 255 255 / 0.1);
+  color-scheme: dark;
+  color: var(--ink);
+}
+
+html[data-obsidian] :is(.reader-settings summary, .reader-bookmark, .reader-settings-panel,
+  .reader-settings-panel button, .ms-article-action-btn, .ms-article-share button,
+  .ms-article-comment-box a, .ms-article-comment-box button, .ms-article-dialog .ms-nested-dialog,
+  .ms-article-comment-box, a:has(.ms-article-chevron), section[aria-label="相关推荐"] a) {
+  background: #0e1420;
+  color: #dce5f2;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 12px;
+}
+
+html[data-obsidian] .reader-toolbar {
+  position: relative;
+  z-index: 5;
+}
+
+html[data-obsidian] .reader-settings-panel {
+  background: rgb(10 15 25 / 0.97);
+  backdrop-filter: blur(22px);
+  border-radius: 18px;
+  width: min(280px, 85vw);
+  padding: 16px;
+  font-size: 14px;
+  box-shadow: 0 22px 70px rgb(0 0 0 / 0.45);
+}
+
+html[data-obsidian] .reader-settings-panel :is(.reader-settings-title, output, span) {
+  color: inherit;
+}
+
+html[data-obsidian] .reader-settings-panel :is(.reader-settings-label, .reader-font-controls) {
+  color: #b4c1d3;
+  border-color: var(--rule);
+}
+
+html[data-obsidian] .reader-settings-panel :is(.reader-mode-controls, .reader-font-controls > div) {
+  background: transparent;
+  border-color: var(--rule);
+}
+
+html[data-obsidian] .reader-settings-panel .reader-mode-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+html[data-obsidian] .reader-settings-panel .reader-mode-controls button {
+  white-space: nowrap;
+  padding: 8px 4px;
+}
+
+html[data-obsidian] .reader-settings-panel .reader-font-controls {
+  margin-block: 14px;
+}
+
+html[data-obsidian] .reader-settings-panel .reader-font-controls button {
+  min-width: 32px;
+  min-height: 32px;
+}
+
+html[data-obsidian] .reader-settings-panel .reader-settings-label {
+  margin-bottom: 8px;
+}
+
+html[data-obsidian] .reader-settings-panel button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+html[data-obsidian] :is(.ms-article-actions, .ms-article-share, .ms-comment-actions,
+  .ms-article-comments h2, .ms-article-dialog-head) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+html[data-obsidian] .ms-article-actions {
+  margin: 40px 0 20px;
+  padding: 22px 0;
+  border-block: 1px solid var(--rule);
+}
+
+html[data-obsidian] .ms-article-share {
+  margin-block: 20px 36px;
+}
+
+html[data-obsidian] :is(.ms-article-action-btn, .ms-article-share button,
+  .ms-article-comment-box a, .ms-article-comment-box button, .ms-comment-actions button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 15px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+html[data-obsidian] :is(.reader-settings summary, .reader-bookmark, .reader-settings-panel button,
+  .ms-article-action-btn, .ms-article-share button, .ms-article-comment-box a,
+  .ms-article-comment-box button, .ms-comment-actions button):hover,
+html[data-obsidian] .reader-mode-controls button[aria-pressed="true"],
+html[data-obsidian] :is(.ms-article-action-btn, .reader-bookmark,
+  .ms-comment-actions button)[aria-pressed="true"],
+html[data-obsidian] .reader-settings[open] summary {
+  background: #10283c;
+  border-color: #287ca6;
+  color: #7dd3fc;
+}
+
+html[data-obsidian] .ms-article-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: 16px;
+  background: rgb(0 0 0 / 0.72);
+}
+
+html[data-obsidian] .ms-article-dialog .ms-nested-dialog {
+  display: grid;
+  justify-items: center;
+  gap: 20px;
+  padding: 28px;
+  border-radius: 24px;
+}
+
+html[data-obsidian] .ms-article-dialog-head {
+  justify-content: space-between;
+  width: 100%;
+  color: #f8fafc;
+}
+
+html[data-obsidian] .ms-article-qr {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 16px;
+}
+
+html[data-obsidian] .ms-article-qr svg {
+  display: block;
+  background: #ffffff;
+}
+
+html[data-obsidian] .ms-article-comments {
+  margin-top: 64px;
+  padding-top: 36px;
+  border-top: 1px solid var(--rule);
+  scroll-margin-top: 90px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+html[data-obsidian] :is(.ms-article-comments h2, .ms-article-dialog h3) {
+  font-size: 18px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+html[data-obsidian] .ms-article-comments h2 svg {
+  color: var(--link);
+}
+
+html[data-obsidian] .ms-article-comments :is(h2 span, time, .ms-comment-actions button) {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+html[data-obsidian] .ms-article-comment,
+html[data-obsidian] .ms-article-comment-box {
+  margin-top: 18px;
+}
+
+html[data-obsidian] .ms-article-comment .ms-spot-inner {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  padding: 20px;
+  background: #0a0e17;
+}
+
+html[data-obsidian] .ms-article-comment p {
+  white-space: pre-wrap;
+  margin-top: 6px;
+  line-height: 1.75;
+  color: var(--ink);
+}
+
+html[data-obsidian] .ms-article-comment time {
+  margin-left: 12px;
+}
+
+html[data-obsidian] .ms-article-comment .ms-article-avatar {
+  display: grid;
+  place-items: center;
+  height: 36px;
+  overflow: hidden;
+  background: #10283c;
+  color: var(--link);
+  border-radius: 50%;
+}
+
+html[data-obsidian] .ms-article-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+html[data-obsidian] .ms-comment-actions button {
+  padding: 8px 4px;
+  min-width: 44px;
+}
+
+html[data-obsidian] .ms-article-comment-box {
+  background: #0a0e17;
+  padding: 22px;
+  border-radius: 20px;
+}
+
+html[data-obsidian] #comment-login {
+  text-align: center;
+}
+
+html[data-obsidian] #comment-login a {
+  margin: 14px 5px 0;
+}
+
+html[data-obsidian] :is(#comment-login a:first-of-type, #comment button[type="submit"]) {
+  background: #38bdf8;
+  color: #030407;
+}
+
+html[data-obsidian] #comment textarea {
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+  padding: 14px;
+  resize: vertical;
+  background: #070a12;
+  color: #f8fafc;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+
+html[data-obsidian] #comment textarea:focus {
+  outline: 1px solid var(--link);
+}
+
+html[data-obsidian] :is(#share-code, #comment-login, #comment, #comment button)[hidden] {
+  display: none;
+}
+
+html[data-obsidian] :is(a:has(.ms-article-chevron), section[aria-label="相关推荐"] a) {
+  padding: 18px;
+  border-radius: 18px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+html[data-obsidian] :is(a:has(.ms-article-chevron), section[aria-label="相关推荐"] a):hover {
+  border-color: #287ca6;
+}
+
+html[data-obsidian] :is(a:has(.ms-article-chevron), section[aria-label="相关推荐"])
+  :is(h2, h3, .text-gray-900, .text-gray-800) {
+  color: #f8fafc;
+}
+
+html[data-obsidian] :is(a:has(.ms-article-chevron), section[aria-label="相关推荐"])
+  :is(p, time, .text-gray-400, .text-gray-500, .text-gray-600) {
+  color: #a3b0c4;
+}
+
+html[data-obsidian] .ms-article-chevron {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: #38bdf8;
+}
+
 @media (max-width: 1023px) {
+  .ms-blog-hero,
+  .ms-blog-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ms-blog-search {
+    grid-area: auto;
+    margin-top: 28px;
+  }
+
+  .ms-blog-split aside {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .ms-blog-lab {
+    grid-column: 1 / -1;
+  }
+
   .ms-work-hero-grid,
   .ms-work-card-inner {
     grid-template-columns: minmax(0, 1fr);
@@ -2249,6 +3220,96 @@ html.ms-scroll-ready .ms-work-list > [data-scroll-reveal]:nth-child(5) {
 }
 
 @media (max-width: 767px) {
+  .ms-blog-shell {
+    width: calc(100% - 32px);
+    padding-bottom: 48px;
+  }
+
+  .ms-blog-hero {
+    padding: 108px 0 32px;
+  }
+
+  .ms-blog-eyebrow {
+    font-size: 10px;
+    letter-spacing: 0.12em;
+  }
+
+  .ms-blog-lead {
+    font-size: 14px;
+  }
+
+  .ms-blog-search .ms-spot-inner {
+    padding-inline: 12px;
+    gap: 8px;
+  }
+
+  .ms-blog-search #filter {
+    font-size: 16px;
+  }
+
+  .ms-blog-filters .ms-blog-tags {
+    flex-basis: 100%;
+  }
+
+  .ms-blog-split aside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ms-blog-panel .ms-spot-inner,
+  .ms-blog-lab .ms-spot-inner {
+    padding-inline: 16px;
+  }
+
+  .ms-blog-rank-row {
+    gap: 10px;
+    padding-block: 15px;
+  }
+
+  .ms-blog-rank-row .ms-blog-thumb,
+  .ms-blog-rank-row[data-hot] .ms-blog-thumb {
+    width: clamp(44px, 14vw, 78px);
+    aspect-ratio: 1;
+  }
+
+  .ms-blog-rank-row .ms-blog-arrow {
+    display: none;
+  }
+
+  .ms-blog-meta {
+    gap: 6px;
+    font-size: 11px;
+  }
+
+  .ms-blog-card .ms-spot-inner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    padding: 14px;
+  }
+
+  .ms-blog-card .ms-blog-thumb {
+    width: 100%;
+    aspect-ratio: 2.2;
+  }
+
+  html[data-obsidian] .technical-reader-article {
+    border-radius: 16px;
+  }
+
+  html[data-obsidian] :is(.ms-article-comment .ms-spot-inner, .ms-article-comment-box) {
+    padding: 14px;
+    gap: 10px;
+  }
+
+  html[data-obsidian] :is(.ms-article-share button, .ms-article-action-btn) {
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+
+  html[data-obsidian] .ms-article-dialog .ms-nested-dialog {
+    padding: 20px;
+  }
+
   .ms-work-hero {
     padding: 108px 0 44px;
   }
@@ -2316,6 +3377,16 @@ html.ms-scroll-ready .ms-work-list > [data-scroll-reveal]:nth-child(5) {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ms-blog-shell a:hover :is(.ms-blog-thumb img, .ms-blog-arrow) {
+    transform: none;
+  }
+
+  .ms-blog-shell *,
+  .ms-blog-shell .ms-spot-inner::before,
+  html[data-obsidian] .ms-article-comment .ms-spot-inner::before {
+    transition: none !important;
+  }
+
   .ms-spark,
   .ms-shake,
   .ms-blur-swap,
