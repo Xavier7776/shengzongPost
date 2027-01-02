@@ -640,8 +640,8 @@ void main(){
     vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
     vec3 ro = vec3(0.0, 0.0, 2.75);
     vec3 rd = normalize(vec3(p, -1.65));
-    vec3 center = vec3(0.58, -0.56, -0.25);
-    float R = 1.50;
+    vec3 center = vec3(0.60, -0.34, -0.45);
+    float R = 1.32;
     vec3 oc = ro - center;
     float b = dot(oc, rd);
     float c = dot(oc, oc) - R * R;
@@ -650,10 +650,10 @@ void main(){
     float st = starLayer(p, 38.0, uTime) + 0.55 * starLayer(p + 1.37, 74.0, uTime);
     spaceCol += mix(vec3(0.78, 0.88, 1.0), uAccent, 0.25) * st;
     float closest = sqrt(max(0.0, dot(oc, oc) - b * b));
-    float halo = exp(-max(0.0, closest - R) * 12.5);
+    float halo = exp(-max(0.0, closest - R) * 11.5);
     vec3 atmoColor = mix(vec3(0.18, 0.58, 1.0), uAccent, 0.44);
     if (h < 0.0) {
-        fragColor = vec4(spaceCol + atmoColor * halo * 0.85, 1.0);
+        fragColor = vec4(spaceCol + atmoColor * halo * 0.92, 1.0);
         return;
     }
     vec3 hp = ro + rd * (-b - sqrt(h));
@@ -666,22 +666,22 @@ void main(){
     vec2 uv = vec2(u, v);
     vec3 nightTex = texture(uNight, uv).rgb;
     vec3 dayTex = texture(uDay, uv).rgb;
-    float cloud = texture(uClouds, vec2(u + uTime * 0.0045, v)).r;
-    vec3 L = normalize(vec3(0.72, 0.44, 0.54));
+    float cloud = texture(uClouds, vec2(u + uTime * 0.0045, v)).a;
+    vec3 L = normalize(vec3(0.86, 0.30, -0.05));
     float ndotl = dot(N, L);
-    float dayMask = smoothstep(-0.20, 0.30, ndotl);
-    float nightMask = smoothstep(0.18, -0.22, ndotl);
-    float twilight = exp(-pow((ndotl + 0.03) * 5.0, 2.0));
+    float dayMask = smoothstep(-0.18, 0.28, ndotl);
+    float nightMask = smoothstep(0.22, -0.20, ndotl);
+    float twilight = exp(-pow((ndotl + 0.02) * 5.2, 2.0));
     vec3 H = normalize(L - rd);
-    float spec = pow(max(dot(N, H), 0.0), 34.0) * dayMask * 0.28;
-    vec3 dayCol = dayTex * (0.28 + 0.96 * max(ndotl, 0.0)) + vec3(0.55, 0.78, 1.0) * spec;
-    dayCol = mix(dayCol, vec3(0.86, 0.92, 1.0), cloud * 0.48 * max(ndotl, 0.08));
-    vec3 lights = pow(nightTex, vec3(1.04)) * vec3(2.15, 1.65, 1.08) * (1.0 - cloud * 0.55);
-    vec3 nightCol = vec3(0.018, 0.035, 0.075) + lights * nightMask;
+    float spec = pow(max(dot(N, H), 0.0), 34.0) * dayMask * 0.32;
+    vec3 dayCol = dayTex * (0.28 + 1.05 * max(ndotl, 0.0)) + vec3(0.55, 0.80, 1.0) * spec;
+    dayCol = mix(dayCol, vec3(0.88, 0.94, 1.0), cloud * 0.58 * max(ndotl, 0.08));
+    vec3 lights = pow(nightTex, vec3(1.02)) * vec3(2.45, 1.85, 1.18) * (1.0 - cloud * 0.45);
+    vec3 nightCol = vec3(0.018, 0.036, 0.078) + lights * nightMask;
     vec3 col = mix(nightCol, dayCol, dayMask);
-    col += (vec3(1.0, 0.48, 0.16) * 0.30 + uAccent * 0.22) * twilight;
-    float fresnel = pow(1.0 - max(dot(N, -rd), 0.0), 3.4);
-    col += atmoColor * fresnel * (0.62 + 0.68 * smoothstep(-0.35, 0.52, ndotl));
+    col += (vec3(1.0, 0.50, 0.18) * 0.34 + uAccent * 0.24) * twilight;
+    float fresnel = pow(1.0 - max(dot(N, -rd), 0.0), 3.1);
+    col += atmoColor * fresnel * (0.68 + 0.72 * smoothstep(-0.35, 0.52, ndotl));
     col += atmoColor * smoothstep(-0.08, 0.0, ndotl) * 0.05;
     col = pow(max(col / (col + vec3(0.95)), vec3(0.0)), vec3(0.95));
     fragColor = vec4(col, 1.0);
@@ -876,11 +876,7 @@ fn init_hero_earth() -> Result<(), JsValue> {
     let opts = js_sys::Object::new();
     js_sys::Reflect::set(&opts, &"alpha".into(), &JsValue::FALSE)?;
     js_sys::Reflect::set(&opts, &"antialias".into(), &JsValue::TRUE)?;
-    js_sys::Reflect::set(
-        &opts,
-        &"powerPreference".into(),
-        &"high-performance".into(),
-    )?;
+    js_sys::Reflect::set(&opts, &"powerPreference".into(), &"high-performance".into())?;
     let Ok(Some(ctx)) = canvas.get_context_with_context_options("webgl2", &opts) else {
         return Ok(());
     };
@@ -955,8 +951,7 @@ fn init_hero_earth() -> Result<(), JsValue> {
 
     let night = "https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-night.jpg";
     let day = "https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-blue-marble.jpg";
-    let clouds =
-        "https://cdn.jsdelivr.net/gh/mrdoob/three.js@dev/examples/textures/planets/earth_clouds_1024.png";
+    let clouds = "https://cdn.jsdelivr.net/gh/mrdoob/three.js@dev/examples/textures/planets/earth_clouds_1024.png";
     let _ = earth_load_tex(&gl, &prog, 0, "uNight", night, true);
     let _ = earth_load_tex(&gl, &prog, 1, "uDay", day, true);
     let _ = earth_load_tex(&gl, &prog, 2, "uClouds", clouds, false);
