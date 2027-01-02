@@ -86,9 +86,21 @@ pub async fn work(State(pool): State<PgPool>) -> Result<Html<String>> {
 
 fn abilities() -> Markup {
     let items = [
-        ("code-xml", "全栈与原生架构", "Rust / Axum / WebAssembly / PostgreSQL"),
-        ("sparkles", "AI Agent 工程", "多智能体编排 / 长期记忆 / 工具调用"),
-        ("rocket", "性能与交互体验", "纯原生 SSR / Wasm 动效 / 零运行时依赖"),
+        (
+            "code-xml",
+            "全栈与原生架构",
+            "Rust / Axum / WebAssembly / PostgreSQL",
+        ),
+        (
+            "sparkles",
+            "AI Agent 工程",
+            "多智能体编排 / 长期记忆 / 工具调用",
+        ),
+        (
+            "rocket",
+            "性能与交互体验",
+            "纯原生 SSR / Wasm 动效 / 零运行时依赖",
+        ),
     ];
     html! {
         @for (symbol, title, desc) in items {
