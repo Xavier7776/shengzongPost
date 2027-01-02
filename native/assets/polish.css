@@ -532,98 +532,127 @@ html[data-home-accent="gold"] {
 }
 
 html[data-home],
-html[data-home] body {
+html[data-obsidian],
+html[data-home] body,
+html[data-obsidian] body {
   background: #030407;
   color: #f8fafc;
   color-scheme: dark;
 }
 
-html[data-home] #pointer-glow {
+html[data-home] #pointer-glow,
+html[data-obsidian] #pointer-glow {
   background: color-mix(in srgb, var(--ms-home-accent) 9%, transparent);
 }
 
-html[data-home] #progress {
+html[data-home] #progress,
+html[data-obsidian] #progress {
   background: var(--ms-home-accent);
   box-shadow: 0 0 14px color-mix(in srgb, var(--ms-home-accent) 75%, transparent);
 }
 
-html[data-home] #top {
+html[data-home] #top,
+html[data-obsidian] #top {
   background: var(--ms-home-accent);
   color: var(--ms-home-on);
 }
 
-/* Keep navbar dark smoked glass at all scroll positions on homepage */
-html[data-home] #bar {
+/* Keep navbar dark smoked glass on obsidian routes */
+html[data-home] #bar,
+html[data-obsidian] #bar {
   background: rgb(3 4 7 / 0.78) !important;
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
   border-bottom: 1px solid rgb(255 255 255 / 0.08) !important;
 }
 
-html[data-home] #bar.bg-transparent {
+html[data-home] #bar.bg-transparent,
+html[data-obsidian] #bar.bg-transparent {
   background: transparent !important;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   border-bottom: 1px solid rgb(255 255 255 / 0.05) !important;
 }
 
-html[data-home] #bar a {
+html[data-obsidian] #bar[data-work-detail] {
+  background: rgb(3 4 7 / 0.88) !important;
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border-bottom: 1px solid rgb(255 255 255 / 0.08) !important;
+}
+
+html[data-home] #bar a,
+html[data-obsidian] #bar a {
   color: rgb(255 255 255 / 0.72);
 }
 
-html[data-home] #bar a:hover {
+html[data-home] #bar a:hover,
+html[data-obsidian] #bar a:hover {
   color: #ffffff;
 }
 
 html[data-home] #bar a[href="/"],
-html[data-home] #bar a[href="/"] span:first-of-type {
+html[data-obsidian] #bar a[href="/"],
+html[data-home] #bar a[href="/"] span:first-of-type,
+html[data-obsidian] #bar a[href="/"] span:first-of-type {
   color: #f8fafc;
 }
 
-html[data-home] #bar a[href="/"] span.text-blue-600 {
+html[data-home] #bar a[href="/"] span.text-blue-600,
+html[data-obsidian] #bar a[href="/"] span.text-blue-600 {
   color: var(--ms-home-accent);
 }
 
-html[data-home] #bar kbd {
+html[data-home] #bar kbd,
+html[data-obsidian] #bar kbd {
   background: rgb(255 255 255 / 0.06);
   border-color: rgb(255 255 255 / 0.16);
   color: rgb(255 255 255 / 0.82);
 }
 
 html[data-home] #bar [data-desktop-login],
-html[data-home] #bar [data-mobile-login] {
+html[data-obsidian] #bar [data-desktop-login],
+html[data-home] #bar [data-mobile-login],
+html[data-obsidian] #bar [data-mobile-login] {
   border-color: rgb(255 255 255 / 0.18);
   background: rgb(255 255 255 / 0.06);
   color: #f8fafc;
 }
 
 html[data-home] #bar [data-desktop-login]:hover,
-html[data-home] #bar [data-mobile-login]:hover {
+html[data-obsidian] #bar [data-desktop-login]:hover,
+html[data-home] #bar [data-mobile-login]:hover,
+html[data-obsidian] #bar [data-mobile-login]:hover {
   border-color: var(--ms-home-accent);
   color: var(--ms-home-accent);
   background: rgb(255 255 255 / 0.09);
 }
 
-html[data-home] #bar [data-action="menu"] svg {
+html[data-home] #bar [data-action="menu"] svg,
+html[data-obsidian] #bar [data-action="menu"] svg {
   color: #f8fafc;
 }
 
-html[data-home] #bar [data-action="menu"]:hover {
+html[data-home] #bar [data-action="menu"]:hover,
+html[data-obsidian] #bar [data-action="menu"]:hover {
   background: rgb(255 255 255 / 0.1);
 }
 
 /* Native obsidian dark WebGL2 footer texture lives in footer.rs (no CSS invert) */
-html[data-home] footer {
+html[data-home] footer,
+html[data-obsidian] footer {
   background: #030407 !important;
   border-top: 1px solid rgb(255 255 255 / 0.08);
 }
 
-html[data-home] #signature {
+html[data-home] #signature,
+html[data-obsidian] #signature {
   border-radius: 20px;
 }
 
 /* 7-Act GPU Scroll-Driven Motion System (SSR-safe under html.ms-scroll-ready) */
-html[data-home] #signature {
+html[data-home] #signature,
+html[data-obsidian] #signature {
   will-change: transform, opacity;
 }
 
@@ -983,7 +1012,8 @@ html.ms-scroll-ready .ms-read-row[data-scroll-reveal].is-in {
   filter: drop-shadow(0 28px 60px rgb(0 0 0 / 0.72));
 }
 
-.ms-hero-dot {
+.ms-hero-dot,
+.ms-work-dot {
   display: inline-block;
   width: 0.16em;
   height: 0.16em;
@@ -1002,7 +1032,9 @@ html.ms-scroll-ready .ms-read-row[data-scroll-reveal].is-in {
   text-shadow: 0 4px 20px rgb(0 0 0 / 0.7);
 }
 
-.ms-hero-actions {
+.ms-hero-actions,
+.ms-work-actions,
+.ms-work-card-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1788,7 +1820,411 @@ html.ms-scroll-ready .ms-read-row[data-scroll-reveal].is-in {
   color: rgb(248 250 252 / 0.58);
 }
 
+/* Engineering portfolio */
+.ms-work-hero {
+  padding: 132px 0 72px;
+  background:
+    radial-gradient(
+      ellipse at 18% 0%,
+      color-mix(in srgb, var(--ms-home-accent) 16%, transparent),
+      transparent 60%
+    ),
+    radial-gradient(ellipse at 92% 46%, rgb(71 85 105 / 0.18), transparent 50%),
+    #030407;
+}
+
+.ms-work-hero-grid {
+  width: min(92%, 1240px);
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  align-items: center;
+  gap: clamp(40px, 6vw, 88px);
+}
+
+.ms-work-eyebrow {
+  color: var(--ms-home-accent);
+  font: 700 11px/1.6 ui-monospace, Consolas, monospace;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  margin: 0 0 14px;
+}
+
+.ms-work-title {
+  margin: 0 0 22px;
+  font-size: clamp(2.8rem, 6vw, 5.2rem);
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.045em;
+  background: linear-gradient(180deg, #ffffff 18%, rgb(255 255 255 / 0.58) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.ms-work-lead {
+  max-width: 34rem;
+  color: rgb(248 250 252 / 0.74);
+  font-size: clamp(1rem, 1.4vw, 1.18rem);
+  line-height: 1.85;
+  margin: 0 0 30px;
+}
+
+.ms-work-lead strong {
+  color: #f8fafc;
+}
+
+.ms-work-lead span {
+  display: inline-block;
+  color: var(--ms-home-accent);
+  font-weight: 700;
+}
+
+.ms-work-abilities {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ms-work-ability .ms-spot-inner {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 16px;
+  padding: 18px 20px;
+}
+
+.ms-work-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 42px;
+  height: 42px;
+  border-radius: 50%;
+  color: var(--ms-home-accent);
+  background: color-mix(in srgb, var(--ms-home-accent) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ms-home-accent) 20%, transparent);
+}
+
+.ms-work-ability strong {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.ms-work-ability p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: rgb(203 213 225 / 0.72);
+  margin: 4px 0 0;
+}
+
+.ms-work-ribbon {
+  overflow: hidden;
+  padding: 20px 0;
+}
+
+.ms-work-ribbon .ms-marquee-group {
+  min-width: 100vw;
+  justify-content: space-around;
+}
+
+.ms-work-showcase {
+  padding: 64px 0 0;
+}
+
+.ms-work-section {
+  background: #030407;
+  padding: 64px 0 48px;
+}
+
+.ms-work-container {
+  max-width: 78rem;
+  margin-inline: auto;
+  padding-inline: 1.5rem;
+}
+
+.ms-work-sec-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.ms-work-sec-head [data-work-count],
+.ms-work-tag,
+.ms-work-year {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.05);
+  color: rgb(226 232 240 / 0.84);
+  font: 700 12px/1.35 ui-monospace, Consolas, monospace;
+  padding: 6px 12px;
+}
+
+.ms-work-filters,
+.ms-work-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ms-work-filters {
+  margin-bottom: 32px;
+}
+
+.ms-work-filter-btn {
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background: rgb(255 255 255 / 0.04);
+  color: rgb(248 250 252 / 0.72);
+  border-radius: 9999px;
+  padding: 7px 14px;
+  font: 700 11px/1 ui-monospace, Consolas, monospace;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition:
+    color 0.2s var(--ms-ease),
+    background 0.2s var(--ms-ease),
+    border-color 0.2s var(--ms-ease);
+}
+
+.ms-work-filter-btn:hover,
+.ms-work-tag-more:hover {
+  border-color: var(--ms-home-accent);
+  color: #f8fafc;
+}
+
+.ms-work-filter-btn[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--ms-home-accent);
+  color: var(--ms-home-on);
+  box-shadow: 0 5px 24px -6px color-mix(in srgb, var(--ms-home-accent) 55%, transparent);
+}
+
+.ms-work-list {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.ms-work-card[hidden] {
+  display: none !important;
+}
+
+.ms-work-card-inner {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  padding: 28px;
+  gap: 36px;
+  background: linear-gradient(180deg, #0b0f18 0%, #07090e 100%);
+  overflow-wrap: anywhere;
+}
+
+.ms-work-card.is-flip .ms-work-cover {
+  order: 1;
+}
+
+.ms-work-cover {
+  position: relative;
+  aspect-ratio: 16/10;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #0d1017;
+  display: block;
+}
+
+/* The scroll driver measures the picture parent, including on narrow cards. */
+.ms-work-cover picture,
+.ms-work-showcase picture {
+  position: absolute;
+  inset: 0;
+}
+
+.ms-work-cover picture {
+  inset-block: min(0px, 6% - 22px);
+}
+
+.ms-work-cover img[data-scroll-parallax] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: translate3d(0, var(--px-y, 0px), 0) scale(1.12);
+  transition: transform 0.7s var(--ms-ease);
+  will-change: transform;
+}
+
+.ms-work-card:hover .ms-work-cover img[data-scroll-parallax] {
+  transform: translate3d(0, var(--px-y, 0px), 0) scale(1.17);
+}
+
+.ms-work-cover-name {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16% 8%;
+  background: radial-gradient(ellipse at 50% 120%, rgb(56 189 248 / 0.18), transparent 76%);
+  color: rgb(248 250 252 / 0.86);
+  font-size: clamp(1.25rem, 3vw, 2.5rem);
+  font-weight: 900;
+  text-align: center;
+}
+
+.ms-work-cover .ms-work-year {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  background: rgb(3 4 7 / 0.72);
+  backdrop-filter: blur(14px);
+  color: #f8fafc;
+}
+
+.ms-work-cover-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(3 4 7 / 0.25);
+  opacity: 0;
+  transition: opacity 0.3s var(--ms-ease);
+}
+
+.ms-work-cover-overlay span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  background: #f8fafc;
+  color: #030407;
+  font-size: 13px;
+  font-weight: 800;
+  border-radius: 9999px;
+}
+
+.ms-work-cover:hover .ms-work-cover-overlay,
+.ms-work-cover:focus-visible .ms-work-cover-overlay {
+  opacity: 1;
+}
+
+.ms-work-idx {
+  font: 700 13px/1 ui-monospace, Consolas, monospace;
+  letter-spacing: 0.16em;
+  color: var(--ms-home-accent);
+}
+
+.ms-work-name {
+  margin: 10px 0 0;
+  color: #f8fafc;
+  font-size: clamp(1.6rem, 2.5vw, 2.25rem);
+  line-height: 1.2;
+  font-weight: 900;
+  letter-spacing: -0.035em;
+}
+
+.ms-work-name:hover,
+.ms-work-tag-more {
+  color: var(--ms-home-accent);
+}
+
+.ms-work-tagline {
+  margin: 10px 0 0;
+  color: var(--ms-home-accent);
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.ms-work-desc {
+  margin: 14px 0 0;
+  color: rgb(226 232 240 / 0.76);
+  font-size: 1rem;
+  line-height: 1.8;
+}
+
+.ms-work-card .ms-work-tags {
+  margin-top: 20px;
+}
+
+.ms-work-card-actions {
+  margin-top: 26px;
+  gap: 10px;
+}
+
+.ms-work-card-actions a {
+  font-size: 13px;
+  min-height: 42px;
+  padding: 0 18px;
+}
+
+.ms-work-cta-box {
+  padding: 56px 24px;
+  text-align: center;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 32px;
+  background:
+    radial-gradient(
+      ellipse at 50% 110%,
+      color-mix(in srgb, var(--ms-home-accent) 16%, transparent),
+      transparent 68%
+    ),
+    #090b10;
+}
+
+.ms-work-cta-box h2 {
+  margin: 0;
+  font-size: clamp(1.6rem, 3vw, 2.5rem);
+  font-weight: 900;
+  letter-spacing: -0.035em;
+}
+
+.ms-work-cta-box p {
+  margin: 14px auto 26px;
+  color: rgb(203 213 225 / 0.78);
+  line-height: 1.8;
+}
+
+.ms-work-cta-box .ms-work-actions {
+  justify-content: center;
+}
+
+html.ms-scroll-ready .ms-work-abilities > [data-scroll-reveal]:nth-child(2) {
+  transition-delay: 100ms;
+}
+
+html.ms-scroll-ready .ms-work-abilities > [data-scroll-reveal]:nth-child(3) {
+  transition-delay: 200ms;
+}
+
+html.ms-scroll-ready .ms-work-list > [data-scroll-reveal]:nth-child(2) {
+  transition-delay: 90ms;
+}
+
+html.ms-scroll-ready .ms-work-list > [data-scroll-reveal]:nth-child(3) {
+  transition-delay: 180ms;
+}
+
+html.ms-scroll-ready .ms-work-list > [data-scroll-reveal]:nth-child(4) {
+  transition-delay: 270ms;
+}
+
+html.ms-scroll-ready .ms-work-list > [data-scroll-reveal]:nth-child(5) {
+  transition-delay: 360ms;
+}
+
 @media (max-width: 1023px) {
+  .ms-work-hero-grid,
+  .ms-work-card-inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ms-work-card.is-flip .ms-work-cover {
+    order: 0;
+  }
+
   .ms-systems-grid {
     grid-template-columns: 1fr;
   }
@@ -1813,6 +2249,51 @@ html.ms-scroll-ready .ms-read-row[data-scroll-reveal].is-in {
 }
 
 @media (max-width: 767px) {
+  .ms-work-hero {
+    padding: 108px 0 44px;
+  }
+
+  .ms-work-hero-grid {
+    gap: 32px;
+    width: calc(100% - 2rem);
+  }
+
+  .ms-work-eyebrow {
+    letter-spacing: 0.12em;
+    font-size: 10px;
+  }
+
+  .ms-work-ability .ms-spot-inner {
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .ms-work-showcase {
+    padding-top: 40px;
+  }
+
+  .ms-work-section {
+    padding: 40px 0 24px;
+  }
+
+  .ms-work-container {
+    padding-inline: 1rem;
+  }
+
+  .ms-work-card-inner {
+    padding: 14px;
+    gap: 20px;
+  }
+
+  .ms-work-cta-box {
+    padding: 36px 16px;
+  }
+
+  .ms-work-actions a,
+  .ms-work-card-actions a {
+    padding-inline: 14px;
+  }
+
   .ms-home-accordion {
     overflow-x: auto;
     scroll-snap-type: x mandatory;
@@ -1852,6 +2333,14 @@ html.ms-scroll-ready .ms-read-row[data-scroll-reveal].is-in {
     animation: none !important;
   }
 
+  .ms-work-ribbon .ms-marquee-group {
+    min-width: 0;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding-inline: 24px;
+    gap: 14px;
+  }
+
   .ms-marquee-group[aria-hidden="true"] {
     display: none;
   }
@@ -1865,6 +2354,10 @@ html.ms-scroll-ready .ms-read-row[data-scroll-reveal].is-in {
   .ms-home-slice,
   .ms-home-slice img,
   .ms-home-slice-text p,
+  .ms-work-cover img,
+  .ms-work-cover-overlay,
+  .ms-work-card,
+  .ms-work-filter-btn,
   .ms-bento-bg,
   .ms-poster-inner,
   .ms-hero-primary,

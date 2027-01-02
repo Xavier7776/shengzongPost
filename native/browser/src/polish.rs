@@ -1474,7 +1474,7 @@ fn init_reveal() -> Result<(), JsValue> {
 }
 
 struct HomeScroll {
-    hero: Element,
+    hero: Option<Element>,
     hero_content: Option<Element>,
     hero_dock: Option<Element>,
     ribbon: Option<Element>,
@@ -1524,29 +1524,31 @@ fn home_scroll_tick() {
             s.smooth_vel = 0.0;
         }
 
-        let hero_h = (s.hero.client_height() as f64).max(vh);
-        let p = (y / hero_h).clamp(0.0, 1.0);
-        EARTH.with_borrow_mut(|eslot| {
-            if let Some(e) = eslot {
-                e.scroll_p = p as f32;
-                if e.visible && !reduced_motion() {
-                    earth_draw(e);
+        if let Some(hero) = &s.hero {
+            let hero_h = (hero.client_height() as f64).max(vh);
+            let p = (y / hero_h).clamp(0.0, 1.0);
+            EARTH.with_borrow_mut(|eslot| {
+                if let Some(e) = eslot {
+                    e.scroll_p = p as f32;
+                    if e.visible && !reduced_motion() {
+                        earth_draw(e);
+                    }
                 }
+            });
+            if let Some(el) = &s.hero_content {
+                let ty = -p * 78.0;
+                let sc = 1.0 - p * 0.055;
+                let op = (1.0 - p * 1.38).clamp(0.0, 1.0);
+                let style =
+                    format!("transform:translate3d(0,{ty:.1}px,0) scale({sc:.4});opacity:{op:.3}");
+                let _ = el.set_attribute("style", &style);
             }
-        });
-        if let Some(el) = &s.hero_content {
-            let ty = -p * 78.0;
-            let sc = 1.0 - p * 0.055;
-            let op = (1.0 - p * 1.38).clamp(0.0, 1.0);
-            let style =
-                format!("transform:translate3d(0,{ty:.1}px,0) scale({sc:.4});opacity:{op:.3}");
-            let _ = el.set_attribute("style", &style);
-        }
-        if let Some(el) = &s.hero_dock {
-            let ty = p * 34.0;
-            let op = (1.0 - p * 1.75).clamp(0.0, 1.0);
-            let style = format!("transform:translate3d(0,{ty:.1}px,0);opacity:{op:.3}");
-            let _ = el.set_attribute("style", &style);
+            if let Some(el) = &s.hero_dock {
+                let ty = p * 34.0;
+                let op = (1.0 - p * 1.75).clamp(0.0, 1.0);
+                let style = format!("transform:translate3d(0,{ty:.1}px,0);opacity:{op:.3}");
+                let _ = el.set_attribute("style", &style);
+            }
         }
         if let Some(el) = &s.ribbon {
             let skew = (s.smooth_vel * -0.14).clamp(-5.0, 5.0);
@@ -1611,9 +1613,13 @@ fn init_home_scroll() -> Result<(), JsValue> {
     if reduced_motion() {
         return Ok(());
     }
-    let Some(hero) = find(".ms-hero") else {
+    let hero = find(".ms-hero");
+    if hero.is_none()
+        && find("[data-scroll-reveal],[data-scroll-unfold],[data-scroll-parallax],.ms-home-ribbon")
+            .is_none()
+    {
         return Ok(());
-    };
+    }
     if let Some(root) = doc().document_element() {
         let _ = root.class_list().add_1("ms-scroll-ready");
     }
@@ -1671,7 +1677,48 @@ fn init_home_scroll() -> Result<(), JsValue> {
     Ok(())
 }
 
+fn init_work_filters() -> Result<(), JsValue> {
+    let selector = "[data-work-filters] button[data-work-filter]";
+    let buttons = elements(selector);
+    if buttons.is_empty() {
+        return Ok(());
+    }
+    for btn in &buttons {
+        let button = btn.clone();
+        listen(btn, "click", move |_| {
+            let Some(filter) = button.get_attribute("data-work-filter") else {
+                return;
+            };
+            for item in elements(selector) {
+                let active = item.get_attribute("data-work-filter").as_deref() == Some(&filter);
+                let _ = item.set_attribute("aria-pressed", if active { "true" } else { "false" });
+            }
+            let mut visible_count = 0;
+            for item in elements("[data-work-item]") {
+                let matched = filter == "all"
+                    || item
+                        .get_attribute("data-stack")
+                        .is_some_and(|stack| stack.split('|').any(|token| token == filter));
+                let _ = item.toggle_attribute_with_force("hidden", !matched);
+                if matched {
+                    let _ = item.class_list().add_1("is-in");
+                    visible_count += 1;
+                }
+            }
+            if let Some(count) = find("[data-work-count]") {
+                count.set_text_content(Some(&format!("共 {visible_count} 个项目")));
+            }
+            if let Some(list) = find(".ms-work-list") {
+                blur_swap(&list);
+            }
+            home_scroll_schedule();
+        })?;
+    }
+    Ok(())
+}
+
 pub fn init() -> Result<(), JsValue> {
+    init_work_filters()?;
     init_home_accent()?;
     init_hero_earth()?;
     init_hero_parallax()?;
