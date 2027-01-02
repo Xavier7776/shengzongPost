@@ -194,7 +194,12 @@ fn dark_texture() -> Outcome<Canvas> {
     c.set_fill_style_str(accent);
     c.fill();
     c.set_font("400 22.8px Inter,sans-serif");
-    text("Xavier · Zshengzong", x + 26., 528., "rgba(226,232,240,0.42)")?;
+    text(
+        "Xavier · Zshengzong",
+        x + 26.,
+        528.,
+        "rgba(226,232,240,0.42)",
+    )?;
     Ok(src)
 }
 fn texture() -> Outcome<Canvas> {
