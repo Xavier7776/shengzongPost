@@ -17,7 +17,198 @@ fn context(el: &Canvas) -> Outcome<Context> {
         .ok_or("canvas unavailable")?
         .dyn_into()?)
 }
+fn dark_texture() -> Outcome<Canvas> {
+    let src = doc().create_element("canvas")?.dyn_into::<Canvas>()?;
+    src.set_width(W as u32);
+    src.set_height(H as u32);
+    let c = context(&src)?;
+    let accent = "#38bdf8";
+    c.set_fill_style_str("#06080f");
+    c.fill_rect(0., 0., W, H);
+    c.set_stroke_style_str("rgba(255,255,255,0.032)");
+    for y in (0..600).step_by(40) {
+        c.begin_path();
+        c.move_to(0., y as f64);
+        c.line_to(W, y as f64);
+        c.stroke();
+    }
+    for vx in (0..2300).step_by(120) {
+        c.begin_path();
+        c.move_to(vx as f64, 0.);
+        c.line_to(vx as f64, H);
+        c.stroke();
+    }
+    c.save();
+    c.set_global_alpha(0.045);
+    c.set_stroke_style_str(accent);
+    c.set_line_width(2.);
+    for r in [180., 290., 420.] {
+        c.begin_path();
+        c.arc(W * 0.28, H * 0.52, r, 0., std::f64::consts::TAU)?;
+        c.stroke();
+    }
+    c.restore();
+    let x = W * 0.038;
+    let text = |s: &str, x: f64, y: f64, col: &str| {
+        c.set_fill_style_str(col);
+        c.fill_text(s, x, y)
+    };
+    c.set_font("500 22.8px Inter,sans-serif");
+    text("MINDSTACK", x, 74., "rgba(248,250,252,0.48)")?;
+    c.set_font("400 25.2px Inter, -apple-system, sans-serif");
+    text("Xavier", x, 156., "rgba(248,250,252,0.34)")?;
+    c.set_font("800 312px Inter, -apple-system, Arial Black, sans-serif");
+    let size = 312. * W * 0.58 / c.measure_text("MindStack")?.width();
+    c.set_font(&format!(
+        "800 {size}px Inter, -apple-system, Arial Black, sans-serif"
+    ));
+    let y = 300. + size * 0.22;
+    text("Mind", x, y, "#f8fafc")?;
+    let mind_w = c.measure_text("Mind")?.width();
+    c.save();
+    c.set_shadow_color(accent);
+    c.set_shadow_blur(32.);
+    text("Stack", x + mind_w, y, accent)?;
+    c.restore();
+    c.set_font("300 33px Inter, -apple-system, sans-serif");
+    text(
+        "Deep learning · AI Agent · Rust Axum + WebAssembly",
+        x,
+        y + 54.,
+        "rgba(226,232,240,0.48)",
+    )?;
+    let tx = W * 0.658;
+    let width = W * 0.312;
+    c.begin_path();
+    c.round_rect_with_f64(tx, 58., width, 488., 12.)?;
+    c.set_fill_style_str("rgba(15,23,42,0.78)");
+    c.fill();
+    c.set_stroke_style_str("rgba(255,255,255,0.13)");
+    c.set_line_width(1.5);
+    c.stroke();
+    c.set_fill_style_str("rgba(255,255,255,0.04)");
+    c.begin_path();
+    c.round_rect_with_f64_sequence(
+        tx,
+        58.,
+        width,
+        54.,
+        &js_sys::Array::of4(&12.into(), &12.into(), &0.into(), &0.into()),
+    )?;
+    c.fill();
+    c.begin_path();
+    c.move_to(tx, 112.);
+    c.line_to(tx + width, 112.);
+    c.set_stroke_style_str("rgba(255,255,255,0.08)");
+    c.stroke();
+    for (i, col) in [
+        "rgba(255,95,86,0.88)",
+        "rgba(255,189,46,0.88)",
+        "rgba(39,201,63,0.88)",
+    ]
+    .iter()
+    .enumerate()
+    {
+        c.begin_path();
+        c.arc(
+            tx + 24. + i as f64 * 28.,
+            85.,
+            8.2,
+            0.,
+            std::f64::consts::TAU,
+        )?;
+        c.set_fill_style_str(col);
+        c.fill();
+    }
+    c.set_font("400 21.5px 'Courier New',monospace");
+    c.set_text_align("center");
+    text(
+        "mindstack — system telemetry",
+        tx + width / 2.,
+        93.,
+        "rgba(226,232,240,0.45)",
+    )?;
+    c.set_text_align("left");
+    c.set_font("400 23px 'Courier New',monospace");
+    let start = tx + 22.;
+    let green = "#34d399";
+    let cyan = "#38bdf8";
+    let muted = "rgba(226,232,240,0.52)";
+    let light = "rgba(248,250,252,0.88)";
+    let line = |n: f64, pairs: &[(&str, &str)]| -> Outcome {
+        let mut left = start;
+        for (s, color) in pairs {
+            text(s, left, 116. + n * 41., color)?;
+            left += c.measure_text(s)?.width();
+        }
+        Ok(())
+    };
+    line(1.0, &[("$ ", green), ("mindstack --status", light)])?;
+    line(
+        2.2,
+        &[
+            ("[INFO]", cyan),
+            (" Stack: ", muted),
+            ("Rust Axum · WebAssembly", "#fbbf24"),
+        ],
+    )?;
+    line(
+        3.15,
+        &[(
+            "       PostgreSQL · Maud · Zero JS",
+            "rgba(148,163,184,0.45)",
+        )],
+    )?;
+    line(
+        4.35,
+        &[
+            ("[INFO]", cyan),
+            (" Engine: ", muted),
+            ("Mnemo Agentic RAG · PRAOR", light),
+        ],
+    )?;
+    line(
+        5.3,
+        &[
+            ("[INFO]", cyan),
+            (" Modules: ", muted),
+            ("Blog · Work · ZhiYu · Gallery", light),
+        ],
+    )?;
+    line(
+        6.5,
+        &[("  ✓ ", green), ("WebGL2 prism distortion active", muted)],
+    )?;
+    line(
+        7.45,
+        &[("  ✓ ", green), ("4K obsidian flagship deployed", muted)],
+    )?;
+    line(
+        8.4,
+        &[("  → ", "#a78bfa"), ("continuously evolving...", muted)],
+    )?;
+    c.set_fill_style_str(accent);
+    c.fill_rect(start, 116. + 9.15 * 41., 13., 21.);
+    c.begin_path();
+    c.arc(x + 8.4, 520.8, 7.2, 0., std::f64::consts::TAU)?;
+    c.set_fill_style_str(accent);
+    c.fill();
+    c.set_font("400 22.8px Inter,sans-serif");
+    text(
+        "Xavier · Zshengzong",
+        x + 26.,
+        528.,
+        "rgba(226,232,240,0.42)",
+    )?;
+    Ok(src)
+}
 fn texture() -> Outcome<Canvas> {
+    if doc()
+        .document_element()
+        .is_some_and(|el| el.has_attribute("data-home"))
+    {
+        return dark_texture();
+    }
     let src = doc().create_element("canvas")?.dyn_into::<Canvas>()?;
     src.set_width(W as u32);
     src.set_height(H as u32);
@@ -212,6 +403,22 @@ impl Field {
         }
         active
     }
+    fn pulse(&mut self) {
+        let denom = (N - 1) as f64;
+        for row in 0..N {
+            let v = row as f64 / denom;
+            let band = (1.0 - ((v - 0.5) / 0.48).powi(2)).max(0.0);
+            for col in 0..N {
+                let u = col as f64 / denom;
+                let i = row * N + col;
+                let wave = (u * std::f64::consts::PI).sin()
+                    * (0.95 + 0.55 * (u * std::f64::consts::PI * 3.0).cos());
+                self.offset[i][0] += (band * wave * 1.15) as f32;
+                self.offset[i][1] += (band * (u * std::f64::consts::TAU).sin() * 0.36) as f32;
+            }
+        }
+        self.speed = [0.; 2];
+    }
 }
 struct Surface {
     canvas: Canvas,
@@ -252,7 +459,31 @@ thread_local! {
     static WATCH: RefCell<Option<web_sys::IntersectionObserver>>=const{RefCell::new(None)};
     static FOOT: RefCell<Option<Surface>> = const { RefCell::new(None) };
     static BUSY: Cell<bool> = const { Cell::new(false) };
+    static PULSED: Cell<bool> = const { Cell::new(false) };
     static FRAME: Closure<dyn FnMut()> = Closure::new(animate);
+}
+pub(super) fn pulse() {
+    if PULSED.get()
+        || win()
+            .match_media("(prefers-reduced-motion: reduce)")
+            .ok()
+            .flatten()
+            .is_some_and(|m| m.matches())
+    {
+        return;
+    }
+    let fired = FOOT.with_borrow_mut(|s| {
+        let Some(s) = s else { return false };
+        if s.renderer.is_none() {
+            return false;
+        }
+        s.field.pulse();
+        true
+    });
+    if fired {
+        PULSED.set(true);
+        frame();
+    }
 }
 fn animate() {
     BUSY.set(false);
@@ -335,7 +566,27 @@ fn setup(canvas: Canvas) -> Outcome {
             }
         });
         frame()
-    })
+    })?;
+    let pcb = Closure::<dyn FnMut(js_sys::Array, web_sys::IntersectionObserver)>::new(
+        |entries: js_sys::Array, observer: web_sys::IntersectionObserver| {
+            if entries.iter().any(|e| {
+                e.unchecked_into::<web_sys::IntersectionObserverEntry>()
+                    .is_intersecting()
+            }) {
+                observer.disconnect();
+                pulse();
+            }
+        },
+    );
+    let popts = web_sys::IntersectionObserverInit::new();
+    popts.set_threshold(&JsValue::from_f64(0.14));
+    if let Ok(observer) =
+        web_sys::IntersectionObserver::new_with_options(pcb.as_ref().unchecked_ref(), &popts)
+    {
+        observer.observe(&canvas);
+        pcb.forget();
+    }
+    Ok(())
 }
 // A new result list may move a previously visible footer below the lazy-load threshold.
 pub(super) fn reset_visibility() -> Outcome {

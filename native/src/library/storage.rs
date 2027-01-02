@@ -4,23 +4,48 @@ pub(super) async fn entries(db: &PgPool, uid: i32) -> Result<Vec<Value>> {
     entries_for_list(db, uid, None).await
 }
 
-// Only the management page needs snippets. Bound the text returned by Postgres
-// and skip documents outside the selected folder, including for large notebooks.
+// Only the management page needs covers and snippets. Avoid per-row correlated
+// subqueries by aggregating covers once and skipping body extraction elsewhere.
 pub(super) async fn entries_for_list(
     db: &PgPool,
     uid: i32,
     folder: Option<&str>,
 ) -> Result<Vec<Value>> {
-    Ok(sqlx::query_scalar(r#"SELECT jsonb_build_object('id',id,'title',title,'folder',folder,'tags',tags,'revision',revision,'updated',updated_at,
- 'cover',(SELECT i.id FROM study_note_images i WHERE i.user_id=n.user_id AND i.note_id=n.id AND i.removed_at IS NULL ORDER BY i.created_at,i.id LIMIT 1))
- || CASE WHEN $2::text IS NOT NULL AND ($2 = '' OR folder=$2)
-    THEN jsonb_build_object('preview',(
-      SELECT left(string_agg(fragment,' '),220)
-      FROM (SELECT left(value #>> '{}',220) AS fragment
-            FROM jsonb_path_query(n.body,'strict $.** ? (@.type == "text").text','{}',true) AS parts(value)
-            LIMIT 40) pieces
-    )) ELSE '{}'::jsonb END
- FROM study_live_notes n WHERE user_id=$1 ORDER BY updated_at DESC,id"#).bind(uid).bind(folder).fetch_all(db).await?)
+    let Some(folder) = folder else {
+        return Ok(sqlx::query_scalar(
+            "SELECT jsonb_build_object('id',id,'title',title,'folder',folder,\
+             'tags',tags,'revision',revision,'updated',updated_at) \
+             FROM study_live_notes WHERE user_id=$1 ORDER BY updated_at DESC,id",
+        )
+        .bind(uid)
+        .fetch_all(db)
+        .await?);
+    };
+    Ok(sqlx::query_scalar(
+        r#"WITH covers AS (
+            SELECT DISTINCT ON (note_id) note_id, id
+            FROM study_note_images
+            WHERE user_id=$1 AND removed_at IS NULL
+            ORDER BY note_id, created_at, id
+        )
+        SELECT jsonb_build_object('id',n.id,'title',n.title,'folder',n.folder,
+            'tags',n.tags,'revision',n.revision,'updated',n.updated_at,'cover',c.id)
+        || CASE WHEN ($2 = '' OR n.folder=$2)
+           THEN jsonb_build_object('preview',(
+             SELECT left(string_agg(fragment,' '),220)
+             FROM (SELECT left(value #>> '{}',220) AS fragment
+                   FROM jsonb_path_query(n.body,'strict $.** ? (@.type == "text").text','{}',true) AS parts(value)
+                   LIMIT 40) pieces
+           )) ELSE '{}'::jsonb END
+        FROM study_live_notes n
+        LEFT JOIN covers c ON c.note_id=n.id
+        WHERE n.user_id=$1
+        ORDER BY n.updated_at DESC,n.id"#,
+    )
+    .bind(uid)
+    .bind(folder)
+    .fetch_all(db)
+    .await?)
 }
 pub(super) async fn note(db: &PgPool, uid: i32, id: &str) -> Result<Value> {
     sqlx::query_scalar("SELECT jsonb_build_object('id',id,'title',title,'folder',folder,'body',body,'quiz',quiz,'revision',revision,'updated',updated_at,

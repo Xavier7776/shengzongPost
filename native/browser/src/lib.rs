@@ -324,6 +324,13 @@ pub fn start() -> Result<(), JsValue> {
     social::init()?;
     admin::init()?;
     library::init()?;
+    if find("#notes-host").is_some() {
+        account::init()?;
+        if let Some(root) = doc().document_element() {
+            root.set_attribute("data-ready", "true")?;
+        }
+        return Ok(());
+    }
     exams::init()?;
     if find("#study-support").is_some() {
         return study::init();

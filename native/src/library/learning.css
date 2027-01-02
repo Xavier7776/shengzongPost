@@ -27,5 +27,9 @@
 .root .tools button[data-learn]{width:auto;white-space:nowrap;font-size:12px;padding:0 7px}
 .root #knowledge .grid{width:100%;min-width:0}
 .root #knowledge .world>svg{overflow:visible}
+.root #knowledge .world{will-change:transform}
+.root #knowledge .world button{left:0;top:0;margin-left:-82px;margin-top:-15px;transform:translate3d(0,0,0);will-change:transform}
+.root #knowledge .world .hub{margin-top:-20px}
+.root #knowledge .canvas{contain:layout style}
 .root #knowledge .canvas .world:empty{display:none}
 

@@ -104,12 +104,10 @@
   box-shadow: 0 2px 6px #354f7304;
   border-radius: 14px;
 }
-#note-results:not(:has(.shelfNote:not([hidden]))) { display: none }
-.shelfNote { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-inline: clamp(17px, 2cqw, 36px) 15px; transition: background-color .16s }
-[data-view=list] .shelfNote { border-radius: inherit }
-[data-view=list] .shelfNote:not([hidden]) ~ .shelfNote:not([hidden])::before {
-  content: ''; position: absolute; top: 0; left: 2%; right: 2%; height: 1px; background: var(--line);
-}
+#note-results[data-empty-list="true"] { display: none }
+.shelfNote { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-inline: clamp(17px, 2cqw, 36px) 15px; transition: background-color .16s; content-visibility: auto; contain-intrinsic-size: auto 84px }
+[data-view=list] .shelfNote { border-radius: 0; border-bottom: 1px solid var(--line) }
+[data-view=list] .shelfNote:last-child { border-bottom: 0 }
 #notes-host .noteLink { flex: 1; min-width: 0; justify-content: flex-start; gap: 16px; padding-block: 11px; min-height: clamp(76px, 6.2cqw, 90px); background: none; color: var(--ink) }
 .noteGlyph { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: #eaf1ff; color: var(--accent); transition: background-color .16s,color .16s }
 #notes-host .noteGlyph svg { width: 24px; height: 24px }
@@ -145,7 +143,8 @@
   .notebookList { animation: shelf-in .2s var(--ease) }
 }
 #note-results[data-view=grid] { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px,100%),1fr)); gap: 16px }
-[data-view=grid] .shelfNote { padding: 0 20px }
+[data-view=grid] .shelfNote { padding: 0 20px; transition: border-color .16s, box-shadow .16s, transform .16s }
+[data-view=grid] .shelfNote:hover { border-color: #bfd4fb; box-shadow: 0 10px 26px #1842900f; transform: translateY(-2px) }
 [data-view=grid] .noteMore { position: absolute; top: 18px; right: 14px }
 #notes-host [data-view=grid] .noteLink { display: grid; grid-template-columns: 100%; padding: 20px 0; gap: 14px }
 #notes-host [data-view=grid] .noteLines strong { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2 }

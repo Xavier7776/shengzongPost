@@ -2,7 +2,10 @@ mod layout;
 use super::learn::{data, f, list};
 use super::*;
 use maud::html;
-use std::{cell::RefCell, collections::HashMap};
+use std::{
+    cell::RefCell,
+    collections::{HashMap, HashSet},
+};
 type Point = (f64, f64);
 #[derive(Default)]
 struct Graph {
@@ -18,6 +21,10 @@ struct Graph {
     anchor: String,
     map: layout::Layout,
     followers: Vec<layout::Follower>,
+    node_els: Vec<Element>,
+    path_els: Vec<Element>,
+    node_index: HashMap<String, usize>,
+    adj: HashMap<String, Vec<usize>>,
     fit: f64,
     delta: Point,
     frame: bool,
@@ -25,11 +32,141 @@ struct Graph {
     pointer: i32,
     instant: bool,
 }
-thread_local! {static MAP:RefCell<Graph>=RefCell::new(Graph::default());}
+thread_local! {
+    static MAP: RefCell<Graph> = RefCell::new(Graph::default());
+    static RESIZE_TIMER: Cell<Option<i32>> = const { Cell::new(None) };
+    static GRAPH_FRAME: Closure<dyn FnMut(f64)> = Closure::new(graph_tick);
+    static RESIZE_CB: Closure<dyn FnMut()> = Closure::new(|| {
+        RESIZE_TIMER.set(None);
+        let _ = draw(true);
+    });
+}
+fn graph_tick(now: f64) {
+    let again = MAP.with_borrow_mut(|g| {
+        g.frame = false;
+        let dt = if g.last == 0. { 16. } else { now - g.last };
+        g.last = now;
+        let mut active = false;
+        let mut dirty = Vec::with_capacity(g.followers.len() + 1);
+        if let Some((key, _, _)) = &g.drag
+            && !key.is_empty()
+        {
+            dirty.push(key.clone());
+        }
+        for n in &mut g.followers {
+            if n.step(g.delta, dt, g.instant, &mut g.offset) {
+                active = true;
+            }
+            dirty.push(n.key().to_owned());
+        }
+        render_dirty(g, &dirty);
+        show("[data-map=reset]", !g.offset.is_empty());
+        active
+    });
+    if again {
+        animate()
+    }
+}
 fn connected(g: &Graph, id: &str) -> bool {
     g.edges
         .iter()
         .any(|e| e["a"] == g.focus && e["b"] == id || e["b"] == g.focus && e["a"] == id)
+}
+fn render_detail(g: &Graph) -> Outcome<()> {
+    let Some(current) = g.nodes.iter().find(|n| n["id"] == g.focus) else {
+        return Ok(());
+    };
+    el("#graph-detail")?.set_inner_html(
+        &html! {
+            small{(f(current,"folder"))}
+            h2{(f(current,"title"))}
+            a.primary href=(format!("/notes?id={}", g.focus)){"打开笔记 ↗"}
+            h3{"双向关联"}
+            @for n in &g.nodes {
+                @if connected(g, f(n, "id")) {
+                    div.study-row{
+                        button data-map="select" data-node=(f(n,"id")){(f(n,"title"))}
+                        button data-map="unlink" data-node=(f(n,"id")) title="取消关联"{"×"}
+                    }
+                }
+            }
+            select id="graph-other" aria-label="添加关联"{
+                option value=""{"选择笔记"}
+                @for n in &g.nodes {
+                    @if n["id"] != g.focus && !connected(g, f(n, "id")) {
+                        option value=(f(n,"id")){(f(n,"title"))}
+                    }
+                }
+            }
+            button.primary data-map="link"{"添加关联"}
+        }
+        .into_string(),
+    );
+    Ok(())
+}
+fn highlight_in_place(g: &Graph) {
+    for (i, (key, _, _)) in g.map.nodes.iter().enumerate() {
+        if let Some(btn) = g.node_els.get(i) {
+            set(btn, "aria-pressed", g.focus == *key);
+            set(btn, "data-near", connected(g, key));
+        }
+    }
+    for (i, (a, b, strong)) in g.map.links.iter().enumerate() {
+        if let Some(path) = g.path_els.get(i) {
+            let stroke = if !*strong {
+                "#aab8b0"
+            } else if a == &g.focus || b == &g.focus {
+                "#1956ed"
+            } else {
+                "#778c81"
+            };
+            set(path, "stroke", stroke);
+        }
+    }
+}
+fn position_node(el: &Element, x: f64, y: f64) {
+    set(
+        el,
+        "style",
+        format!("transform:translate3d({x:.1}px,{y:.1}px,0)"),
+    );
+}
+fn update_edge(path: &Element, g: &Graph, a: &str, b: &str, strong: bool) {
+    let (x, y) = g.map.shifted(a, &g.offset);
+    let (u, v) = g.map.shifted(b, &g.offset);
+    let d = if strong {
+        format!(
+            "M{x:.1} {y:.1} Q{:.1} {:.1} {u:.1} {v:.1}",
+            (x + u) / 2.,
+            (y + v) / 2. - 58.
+        )
+    } else {
+        format!("M{x:.1} {y:.1} L{u:.1} {v:.1}")
+    };
+    set(path, "d", d);
+}
+fn cache_dom(g: &mut Graph, world: &Element) {
+    g.node_els.clear();
+    g.path_els.clear();
+    g.node_index.clear();
+    g.adj.clear();
+    let buttons = world.get_elements_by_tag_name("button");
+    for (i, (k, _, _)) in g.map.nodes.iter().enumerate() {
+        if let Some(btn) = buttons.item(i as u32) {
+            g.node_index.insert(k.clone(), g.node_els.len());
+            g.node_els.push(btn);
+        }
+    }
+    if let Some(svg) = world.first_element_child() {
+        let arcs = svg.children();
+        for (i, (a, b, _)) in g.map.links.iter().enumerate() {
+            if let Some(path) = arcs.item(i as u32) {
+                g.adj.entry(a.clone()).or_default().push(i);
+                g.adj.entry(b.clone()).or_default().push(i);
+                g.path_els.push(path);
+            }
+        }
+    }
 }
 fn draw(fit: bool) -> Outcome<()> {
     let canvas = el("#graph-canvas")?;
@@ -62,22 +199,15 @@ if fit{g.scale=g.fit;g.pan=(0.,0.)}
 let world=el("#graph-world")?;
 world.set_inner_html(&html!{svg aria-hidden="true" width="1" height="1"{
 @for (a,b,strong) in &map.links{
-path fill="none" stroke=(if !strong{"#aab8b0"}else if a==&g.focus||b==&g.focus{"#314c40"}else{"#778c81"}) stroke-width=(if *strong{2.}else{1.2}) stroke-dasharray=(if *strong{"none"}else{"4 6"}) vector-effect="non-scaling-stroke"{}
+path fill="none" stroke=(if !strong{"#aab8b0"}else if a==&g.focus||b==&g.focus{"#1956ed"}else{"#778c81"}) stroke-width=(if *strong{2.}else{1.2}) stroke-dasharray=(if *strong{"none"}else{"4 6"}) vector-effect="non-scaling-stroke"{}
 }}
 @for (key,title,hub) in &map.nodes{
 button data-map="select" data-node=(key) title=(title) class=(if *hub{"hub"}else{"dot"}) aria-pressed=(g.focus==*key) data-near=(connected(g,key)){i{@if *hub{svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"{path d="M3 5h7l2 3h9v12H3z"{}}}}span{(title)}}}
 }.into_string());
-g.map=map; render(g);
-if let Some(current)=g.nodes.iter().find(|n|n["id"]==g.focus){
-el("#graph-detail")?.set_inner_html(&html!{
-small{(f(current,"folder"))}h2{(f(current,"title"))}
-a.primary href=(format!("/notes?id={}",g.focus)){"打开笔记 ↗"}
-h3{"双向关联"}
-@for n in &g.nodes{@if connected(g,f(n,"id")){div.study-row{button data-map="select" data-node=(f(n,"id")){(f(n,"title"))}button data-map="unlink" data-node=(f(n,"id")) title="取消关联"{"×"}}}}
-select id="graph-other" aria-label="添加关联"{option value=""{"选择笔记"}@for n in &g.nodes{@if n["id"]!=g.focus&&!connected(g,f(n,"id")){option value=(f(n,"id")){(f(n,"title"))}}}}
-button.primary data-map="link"{"添加关联"}
-}.into_string())
-}
+g.map = map;
+cache_dom(g, &world);
+render(g);
+render_detail(g)?;
 set(&el("[data-map=near]")?,"aria-pressed",g.near);
 Ok(())
 })
@@ -88,42 +218,48 @@ fn transform(g: &Graph) {
             &world,
             "style",
             format!(
-                "transform:translate({}px,{}px) scale({})",
+                "transform:translate3d({:.1}px,{:.1}px,0) scale({:.4})",
                 g.pan.0, g.pan.1, g.scale
             ),
         )
     }
 }
+fn render_dirty(g: &Graph, dirty: &[String]) {
+    if dirty.is_empty() {
+        return;
+    }
+    let mut edges_seen = HashSet::new();
+    for key in dirty {
+        if let Some(&idx) = g.node_index.get(key)
+            && let Some(btn) = g.node_els.get(idx)
+        {
+            let (x, y) = g.map.shifted(key, &g.offset);
+            position_node(btn, x, y);
+        }
+        if let Some(list) = g.adj.get(key) {
+            for &ei in list {
+                if edges_seen.insert(ei)
+                    && let Some(path) = g.path_els.get(ei)
+                    && let Some((a, b, strong)) = g.map.links.get(ei)
+                {
+                    update_edge(path, g, a, b, *strong);
+                }
+            }
+        }
+    }
+}
 fn render(g: &Graph) {
     transform(g);
     show("[data-map=reset]", !g.offset.is_empty());
-    let Ok(world) = el("#graph-world") else {
-        return;
-    };
-    let buttons = world.get_elements_by_tag_name("button");
     for (i, (k, _, _)) in g.map.nodes.iter().enumerate() {
-        if let Some(button) = buttons.item(i as u32) {
+        if let Some(button) = g.node_els.get(i) {
             let (x, y) = g.map.shifted(k, &g.offset);
-            set(&button, "style", format!("left:{x}px;top:{y}px"));
+            position_node(button, x, y);
         }
     }
-    let Some(svg) = world.first_element_child() else {
-        return;
-    };
-    let arcs = svg.children();
     for (i, (a, b, strong)) in g.map.links.iter().enumerate() {
-        if let Some(path) = arcs.item(i as u32) {
-            let (x, y) = g.map.shifted(a, &g.offset);
-            let (u, v) = g.map.shifted(b, &g.offset);
-            set(
-                &path,
-                "d",
-                if *strong {
-                    format!("M{x} {y} Q{} {} {u} {v}", (x + u) / 2., (y + v) / 2. - 58.)
-                } else {
-                    format!("M{x} {y} L{u} {v}")
-                },
-            );
+        if let Some(path) = g.path_els.get(i) {
+            update_edge(path, g, a, b, *strong);
         }
     }
 }
@@ -131,23 +267,9 @@ fn animate() {
     if MAP.with_borrow_mut(|g| std::mem::replace(&mut g.frame, true)) {
         return;
     }
-    let cb = wasm_bindgen::closure::Closure::once_into_js(move |now: f64| {
-        let again = MAP.with_borrow_mut(|g| {
-            g.frame = false;
-            let dt = if g.last == 0. { 16. } else { now - g.last };
-            g.last = now;
-            let mut active = false;
-            for n in &mut g.followers {
-                active |= n.step(g.delta, dt, g.instant, &mut g.offset);
-            }
-            render(g);
-            active
-        });
-        if again {
-            animate()
-        }
+    GRAPH_FRAME.with(|cb| {
+        let _ = win().request_animation_frame(cb.as_ref().unchecked_ref());
     });
-    let _ = win().request_animation_frame(cb.unchecked_ref());
 }
 fn zoom(factor: f64, (x, y): Point) {
     MAP.with_borrow_mut(|g| {
@@ -245,7 +367,15 @@ pub(super) async fn action(b: &Element) -> Outcome<()> {
                     assign("#graph-search", "");
                     show("#graph-matches", false)
                 }
-                draw(reset)?
+                if reset {
+                    draw(true)?
+                } else {
+                    MAP.with_borrow(|g| {
+                        highlight_in_place(g);
+                        transform(g);
+                        let _ = render_detail(g);
+                    });
+                }
             }
         }
         "link" | "unlink" => {
@@ -421,7 +551,17 @@ pub(super) fn init() -> Outcome<()> {
         })?
     }
     listen(&win(), "resize", |_| {
-        let _ = draw(true);
+        if let Some(id) = RESIZE_TIMER.replace(None) {
+            win().clear_timeout_with_handle(id);
+        }
+        RESIZE_CB.with(|cb| {
+            if let Ok(id) = win().set_timeout_with_callback_and_timeout_and_arguments_0(
+                cb.as_ref().unchecked_ref(),
+                120,
+            ) {
+                RESIZE_TIMER.set(Some(id));
+            }
+        });
     })?;
     listen(&doc(), "keydown", |e| {
         let Some(k) = e.dyn_ref::<KeyboardEvent>() else {

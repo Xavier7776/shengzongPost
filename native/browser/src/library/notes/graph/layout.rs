@@ -158,6 +158,9 @@ pub(super) fn followers(key: &str, map: &Layout, offset: &HashMap<String, Point>
         .collect()
 }
 impl Follower {
+    pub fn key(&self) -> &str {
+        &self.key
+    }
     pub fn step(
         &mut self,
         delta: Point,

@@ -9,8 +9,34 @@ pub(super) async fn overview(db: &PgPool, user: i32) -> Result<Value> {
     Ok(snapshot(db, user).await?.overview)
 }
 async fn snapshot(db: &PgPool, user: i32) -> Result<Snapshot> {
-    // Only load full text after ranking, and only for the selected revisions.
-    let mut notes:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('id',n.id,'title',n.title,'folder',n.folder,'revision',n.revision,'quiz',n.quiz,'done',COALESCE(p.revision=n.revision,false)) FROM study_live_notes n LEFT JOIN study_path_progress p ON p.user_id=n.user_id AND p.note_id=n.id WHERE n.user_id=$1 ORDER BY n.updated_at DESC,n.id").bind(user).fetch_all(db).await?;
+    // Run independent metadata queries concurrently before loading selected bodies.
+    let (notes, history, deck, edges) = tokio::join!(
+        sqlx::query_scalar::<_, Value>(
+            "SELECT jsonb_build_object('id',n.id,'title',n.title,'folder',n.folder,\
+             'revision',n.revision,'quiz',n.quiz,\
+             'done',COALESCE(p.revision=n.revision,false)) \
+             FROM study_live_notes n \
+             LEFT JOIN study_path_progress p ON p.user_id=n.user_id AND p.note_id=n.id \
+             WHERE n.user_id=$1 ORDER BY n.updated_at DESC,n.id",
+        )
+        .bind(user)
+        .fetch_all(db),
+        sqlx::query_scalar::<_, Value>(
+            "SELECT jsonb_build_object('id',note_id,'key',card_key,'rating',rating,\
+             'at',floor(extract(epoch FROM reviewed_at)*1000)::bigint) \
+             FROM study_review_log \
+             WHERE user_id=$1 AND reviewed_at>now()-interval '30 days' \
+             ORDER BY reviewed_at DESC LIMIT 2000",
+        )
+        .bind(user)
+        .fetch_all(db),
+        review::deck(db, user, None, false),
+        edges(db, user),
+    );
+    let mut notes = notes?;
+    let history = history?;
+    let deck = deck?;
+    let edges = edges?;
     let mut questions = HashMap::new();
     for n in &mut notes {
         for q in rows(&n["quiz"]) {
@@ -26,7 +52,6 @@ async fn snapshot(db: &PgPool, user: i32) -> Result<Snapshot> {
         }
         n.as_object_mut().unwrap().remove("quiz");
     }
-    let history:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('id',note_id,'key',card_key,'rating',rating,'at',floor(extract(epoch FROM reviewed_at)*1000)::bigint) FROM study_review_log WHERE user_id=$1 AND reviewed_at>now()-interval '30 days' ORDER BY reviewed_at DESC LIMIT 2000").bind(user).fetch_all(db).await?;
     let attempts: Vec<_> = history
         .into_iter()
         .filter_map(|mut a| {
@@ -36,8 +61,6 @@ async fn snapshot(db: &PgPool, user: i32) -> Result<Snapshot> {
             Some(a)
         })
         .collect();
-    let deck = review::deck(db, user, None, false).await?;
-    let edges = edges(db, user).await?;
     let focus = field(&deck["settings"], "focus");
     let diag = run(
         "insights.diagnose",

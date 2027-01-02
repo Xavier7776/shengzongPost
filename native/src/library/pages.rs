@@ -175,12 +175,19 @@ pub(super) async fn notes(
         .collect::<Vec<_>>();
     let mode = p.get("view").map(String::as_str).unwrap_or("知识总结");
     let graph = p.contains_key("graph");
-    let summary = if !graph && !editing && !browse && !trash {
+    let is_overview = !graph && !editing && !browse && !trash;
+    let summary = if is_overview {
         learning::overview(&c.db, uid).await?
     } else {
         Value::Null
     };
-    let home = overview(&items, mode, &summary, ai_available(uid))?;
+    let home = if is_overview {
+        overview(&items, mode, &summary, ai_available(uid))?
+    } else {
+        html! {}
+    };
+    let summary_attr = is_overview.then(|| summary.to_string());
+    let body_attr = (editing && !id.is_empty()).then(|| n["body"].to_string());
     let nodes: Vec<_> = items
         .iter()
         .map(|n| json!({"id":n["id"],"title":title(n),"folder":n["folder"]}))
@@ -192,14 +199,14 @@ pub(super) async fn notes(
     };
     Ok(layout::page("/notes","知屿 · 学习笔记",html!{
  style{(PreEscaped(css(include_str!("../../../features/notes/notes.module.css"))))
- (PreEscaped(include_str!("../../../features/notes/overview.module.css").replace(".quick button",".quick :is(button,a)")))
+ @if is_overview{(PreEscaped(include_str!("../../../features/notes/overview.module.css").replace(".quick button",".quick :is(button,a)")))}
  (PreEscaped(include_str!("learning.css")))
- (PreEscaped(include_str!("../../../shared/ui/focusTimer.module.css")))
+ @if !browse&&!trash{(PreEscaped(include_str!("../../../shared/ui/focusTimer.module.css")))}
  (PreEscaped(include_str!("notebook.css")))
  @if managing{(PreEscaped(include_str!("shelf.css")))}
  @if graph{(PreEscaped(format!("@scope (.graph) {{ {} }}",include_str!("../../../features/notes/graph.module.css").replace(".graph",":scope"))))}
  ".root [hidden]{display:none!important}.root .navRow a{flex:1;justify-content:start;padding:6px 10px;overflow:hidden}.root .navRow a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.root .navRow[data-current=true] a{background:var(--tint);color:var(--accent)}.root #folder{min-width:0;width:25%;border:0}.root .meta .state{margin-left:auto}.root .tools{overflow:auto}.root .tools button{flex:none}.root .content .title{field-sizing:content}.root .index a{justify-content:start}.root .index a small{margin-left:auto}.root .thumb img{max-height:180px;object-fit:contain}"}
- main.root id="notes-host" data-library[managing] data-nodes=(json!(nodes)) data-summary=(summary) data-owner=(uid) data-id=(id) data-revision=(n["revision"]) data-quiz=(n["quiz"]) data-body=(n["body"]) data-left="true" data-right=(editing&&!graph) data-embedded="false"{
+ main.root id="notes-host" data-library[managing] data-nodes=(json!(nodes)) data-summary=[summary_attr] data-owner=(uid) data-id=(id) data-revision=(n["revision"]) data-quiz=(n["quiz"]) data-body=[body_attr] data-left="true" data-right=(editing&&!graph) data-embedded="false"{
  @if managing{button.shelfMask data-dismiss-shelf="" aria-label="关闭侧栏"{}}
  aside.side aria-label="笔记目录"{
  header{a.brand href="/notes?overview" aria-label="知屿，返回学习主页"{@if managing{(notebook::brand())}@else{(icon("mountain",""))}"知屿"}button data-panel="left" title="收起目录"{(icon("chevrons-left",""))}}
