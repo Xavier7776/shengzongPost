@@ -1175,10 +1175,8 @@ fn init_spotlight() -> Result<(), JsValue> {
                 let r = card.get_bounding_client_rect();
                 let sx = m.client_x() as f64 - r.left();
                 let sy = m.client_y() as f64 - r.top();
-                let _ = card.set_attribute(
-                    "style",
-                    &format!("--sx:{sx:.1}px;--sy:{sy:.1}px;--sa:1"),
-                );
+                let _ =
+                    card.set_attribute("style", &format!("--sx:{sx:.1}px;--sy:{sy:.1}px;--sa:1"));
             }
         })?;
         let h = host.clone();
