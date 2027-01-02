@@ -83,6 +83,7 @@ fn asset_version(root: &Path) -> std::io::Result<String> {
         "research.css",
         "site_bg.wasm",
         "site.css",
+        "polish.css",
         "fonts.css",
         "work.css",
         "print.css",
@@ -265,6 +266,7 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         "dist/site.js",
         "dist/site_bg.wasm",
         "assets/site.css",
+        "assets/polish.css",
         "assets/fonts.css",
         "../public/logo.png",
     ] {

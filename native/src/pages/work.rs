@@ -21,11 +21,13 @@ pub async fn work(State(pool): State<PgPool>) -> Result<Html<String>> {
                                 a href="https://github.com/Xavier7776" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 bg-gray-900 hover:bg-gray-800 text-white text-sm font-bold px-5 py-2.5 rounded-xl transition-colors"{ (icon("github","w-4 h-4")) "GitHub 主页"}
                                 a href="mailto:leonidasholya@gmail.com" class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold px-5 py-2.5 rounded-xl transition-colors shadow-lg shadow-blue-600/20"{ (icon("mail","w-4 h-4")) "联系我"} } }
                         div class="space-y-3"{ (abilities()) } } }
+                (marquee(projects))
                 section class="space-y-12"{
                     div class="flex items-baseline justify-between"{
                         h2 class="text-xl font-black text-gray-900 tracking-tight"{"代表作品"}
                         span class="text-xs text-gray-400 font-semibold"{"共 "(projects.len())" 个项目"}
                     }
+                    (accordion(projects))
                     @for (i,p) in projects.iter().enumerate(){(card(p,i))}
                 }
 
@@ -49,7 +51,7 @@ fn card(p: &Value, i: usize) -> Markup {
     );
     let second = format!("flex flex-col lg:order-{}", 2 - i % 2);
     html! {div class="transition-all duration-1000" data-reveal style=(format!("transition-delay:{}ms",i*120)){
-    article class="group grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center bg-white rounded-3xl overflow-hidden border-2 border-gray-100/80 shadow-sm hover:shadow-lg hover:border-blue-400 hover:-translate-y-0.5 transition-all duration-300 p-6 lg:p-8"{
+    article class="group grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center bg-white ms-nested-work ms-surface overflow-hidden border border-gray-100/80 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 p-6 lg:p-8"{
         a href=(&href) class=(first){ @if !cover.is_empty(){picture{
             @if let Some(set)=COVERS.get().and_then(|m|m.get(cover)){source type="image/avif" sizes="(max-width: 1024px) 100vw, 50vw" srcset=(set);}
             img src=(cover) alt=(name) loading="lazy" class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105";
@@ -66,11 +68,67 @@ fn card(p: &Value, i: usize) -> Markup {
                 a href=(&href) class="inline-flex items-center gap-2 bg-gray-900 hover:bg-gray-800 text-white text-sm font-bold px-5 py-2.5 rounded-xl transition-colors"{ (icon("arrow-right","w-4 h-4")) "查看详情"}  (links(p,true)) } } }}}
 }
 
+fn marquee(projects: &[Value]) -> Markup {
+    let mut stack = Vec::<&str>::new();
+    for p in projects {
+        for item in rows(&p["tech_stack"]) {
+            if let Some(s) = item.as_str().map(str::trim).filter(|s| !s.is_empty())
+                && !stack.contains(&s)
+            {
+                stack.push(s);
+            }
+        }
+    }
+    html! {
+        @if stack.len() >= 4 {
+            div class="mb-14 ms-marquee ms-edge-fade" aria-label="常用技术栈"{
+                div class="ms-marquee-track"{
+                    div class="ms-marquee-group"{
+                        @for item in &stack { span class="ms-marquee-pill"{(item)} }
+                    }
+                    div class="ms-marquee-group" aria-hidden="true"{
+                        @for item in &stack { span class="ms-marquee-pill"{(item)} }
+                    }
+                }
+            }
+        }
+    }
+}
+fn accordion(projects: &[Value]) -> Markup {
+    let featured: Vec<&Value> = projects
+        .iter()
+        .filter(|p| !media(field(p, "cover_image")).is_empty())
+        .take(5)
+        .collect();
+    html! {
+        @if featured.len() >= 3 {
+            div class="ms-accordion" aria-label="精选项目手风琴"{
+                @for p in featured {
+                    @let name = field(p, "name");
+                    @let cover = media(field(p, "cover_image"));
+                    @let href = format!("/work/{}", segment(field(p, "slug")));
+                    a href=(href) class="ms-accordion-item"{
+                        picture{
+                            @if let Some(set)=COVERS.get().and_then(|m|m.get(cover)){
+                                source type="image/avif" sizes="(max-width: 767px) 74vw, 40vw" srcset=(set);
+                            }
+                            img src=(cover) alt=(name) loading="lazy";
+                        }
+                        div class="ms-accordion-caption"{
+                            strong{(name)}
+                            span{(field(p, "year"))}
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 fn abilities() -> Markup {
     html! {@for (symbol,title,desc) in [
-        ("code-xml","全栈开发","Next.js / React / TypeScript / PostgreSQL"),
-        ("sparkles","AI Agent 工程","LangGraph / 多模型编排 / 工具调用"),
-        ("rocket","性能与体验","ISR / next/image / 3D 交互 / 动效")]{
+        ("code-xml","全栈与原生架构","Rust / Axum / WebAssembly / PostgreSQL"),
+        ("sparkles","AI Agent 工程","多智能体编排 / 长期记忆 / 工具调用"),
+        ("rocket","性能与交互体验","纯原生 SSR / Wasm 动效 / 零运行时依赖")]{
         div class="flex items-start gap-3 bg-white rounded-2xl border border-gray-100 p-4 hover:shadow-md transition-shadow"{
             div class="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center flex-shrink-0"{(icon(symbol,"w-4.5 h-4.5 text-blue-600"))}
             div class="min-w-0"{p class="text-sm font-black text-gray-900"{(title)}p class="text-xs text-gray-500 leading-relaxed"{(desc)}}
@@ -135,7 +193,7 @@ pub async fn project(
         &path,
         &format!("{name} - MindStack"),
         html! {
-            div class="min-h-screen bg-[#FAFAF8]"{
+            div class="min-h-screen ms-dvh bg-[#FAFAF8]"{
                 div id="progress" class="fixed top-0 left-0 w-full h-1 bg-blue-600 origin-left z-50" style="transform:scaleX(0)"{}
                 header class="max-w-3xl mx-auto px-6 pt-12 pb-10"{
                     div class="flex items-center justify-between mb-10"{

@@ -24,7 +24,17 @@ pub(crate) fn clean(body: &str) -> String {
         .add_generic_attributes(["class"])
         .add_tags(["mark", "u", "strike", "iframe"])
         .add_tag_attributes("iframe", ["src", "allowfullscreen", "title"])
-        .add_tag_attributes("div", ["data-video-embed", "data-src", "data-provider"])
+        .add_tag_attributes(
+            "div",
+            [
+                "data-video-embed",
+                "data-src",
+                "data-provider",
+                "data-compare",
+                "data-before",
+                "data-after",
+            ],
+        )
         .attribute_filter(|tag, attr, value| {
             if tag == "iframe" && attr == "src" {
                 mindstack::video::embed(value).map(std::borrow::Cow::Owned)
@@ -105,4 +115,14 @@ fn sanitized_formats() {
             .into_string()
             .is_empty()
     );
+}
+#[test]
+fn compare_blocks_are_sanitized() {
+    let out = clean(
+        r#"<div data-compare="" data-before="前" data-after="后"><img src="/a.png"><img src="/b.png"><script>x()</script></div>"#,
+    );
+    assert!(out.contains("data-compare"));
+    assert!(out.contains("data-before=\"前\""));
+    assert!(out.contains("data-after=\"后\""));
+    assert!(!out.contains("<script"));
 }

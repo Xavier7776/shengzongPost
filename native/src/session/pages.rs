@@ -2,7 +2,7 @@ use super::*;
 use axum::extract::RawQuery;
 use layout::icon;
 use maud::{Markup, html};
-const CONTAINER: &str = "min-h-screen bg-[#FAFAF8] flex items-center justify-center px-4";
+const CONTAINER: &str = "min-h-screen ms-dvh bg-[#FAFAF8] flex items-center justify-center px-4";
 const INPUT: &str = "w-full border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-900 focus:outline-none focus:border-blue-400 transition-colors";
 const SUBMIT: &str = "w-full bg-blue-600 hover:bg-blue-700 text-white font-black text-sm py-3 rounded-xl transition-colors disabled:opacity-60 flex items-center justify-center gap-2 mt-2";
 const LABEL: &str = "text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1.5 block";
@@ -12,7 +12,7 @@ fn arc() -> Markup {
 fn password(id: &str, name: &str, placeholder: &str, toggle: bool) -> Markup {
     html! {div class="relative"{
         input type="password" id=(id) name=(name) required placeholder=(placeholder) class=(if toggle {format!("{INPUT} pr-10")}else{INPUT.to_string()}) autocomplete=(if id=="login-password"{"current-password"}else{"new-password"});
-        @if toggle{button class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-300 hover:text-gray-600" type="button" aria-label="显示密码" data-eye=(id){
+        @if toggle{button class="ms-hit-target absolute right-3 top-1/2 -translate-y-1/2 text-gray-300 hover:text-gray-600" type="button" aria-label="显示密码" data-eye=(id){
             (icon("eye","w-4 h-4")) span hidden{(icon("eye-off","w-4 h-4"))}
         }}
     }}
@@ -21,8 +21,8 @@ fn error() -> Markup {
     html! {p hidden role="alert" class="text-red-500 text-xs font-medium bg-red-50 px-3 py-2 rounded-xl"{}}
 }
 fn reset() -> Markup {
-    html! {dialog id="forgot" class="fixed inset-0 z-50 items-center justify-center px-4 bg-black/40 backdrop-blur-sm"{div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-7 relative"{
-        button type="button" data-close-reset aria-label="返回登录" class="absolute top-4 right-4 text-gray-300 hover:text-gray-600 transition-colors"{(icon("arrow-left","w-4 h-4"))}
+    html! {dialog id="forgot" class="fixed inset-0 z-50 items-center justify-center px-4 bg-black/40 backdrop-blur-sm"{div class="bg-white ms-nested-dialog shadow-2xl w-full max-w-sm p-7 relative"{
+        button type="button" data-close-reset aria-label="返回登录" class="ms-hit-target absolute top-4 right-4 text-gray-300 hover:text-gray-600 transition-colors"{(icon("arrow-left","w-4 h-4"))}
         h2 class="text-lg font-black tracking-tighter text-gray-900 mb-1"{"重置密码"}
         form id="send-code" class="space-y-4 mt-4" method="post"{
             p class="text-xs text-gray-400"{"输入注册邮箱，我们将发送 6 位验证码"}

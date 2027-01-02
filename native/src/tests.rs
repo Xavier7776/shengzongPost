@@ -80,6 +80,7 @@ async fn public_routes_on_isolated_database() {
             .unwrap();
     let site = router(pool);
     for (path, marker) in [
+        ("/", "polish.css"),
         ("/", "Rust 迁移随笔"),
         ("/exams", "考证练习室"),
         ("/exams/ruankao-gaoxiang", "信息系统项目管理师"),
@@ -95,9 +96,11 @@ async fn public_routes_on_isolated_database() {
         ("/api/comments?slug=ci-draft", "[]"),
         ("/api/skills?includeCategories=1", "skill-qa"),
         ("/api/skills/skill-qa", "Test Skill"),
+        ("/work", "Rust / Axum / WebAssembly"),
         ("/work", "测试作品"),
         ("/work/visible", "<strong>技术</strong>"),
         ("/work/visible/pdf", "PDF 预览"),
+        ("/skills", "data-ascii-canvas"),
         ("/skills", "site/daily1"),
         ("/skills?view=skills", "Test Skill"),
         ("/skills/skill-qa", "Test Skill"),

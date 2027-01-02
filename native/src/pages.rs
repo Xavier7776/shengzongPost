@@ -125,7 +125,7 @@ fn blog_card(p: &Value, i: usize) -> Markup {
         div data-reveal class="transition-all duration-700 opacity-100 translate-y-0" style=(format!("transition-delay:{}ms",i*80)){
             div class="transition-all duration-300 ease-out h-full" data-card{
                 a href=(href(p)) class="group block h-full"{
-                    article class="flex flex-col h-full bg-white rounded-2xl overflow-hidden border border-gray-100/80 shadow-sm"{
+                    article class="flex flex-col h-full bg-white rounded-2xl overflow-hidden border border-gray-100/80 shadow-sm ms-surface"{
                         div class="px-5 pt-5"{h3 class="line-clamp-2 text-base font-black leading-snug text-gray-900 transition-colors group-hover:text-blue-600"{(field(p,"title"))}}
                         div class=(format!("relative mt-3 aspect-[16/9] shrink-0 overflow-hidden bg-gray-50 md:order-first md:mt-0 {}",if cover.is_empty(){"hidden md:block"}else{""})){
                             @if !cover.is_empty(){
@@ -182,10 +182,10 @@ fn skill_card(s: &Value) -> Markup {
         });
     html! {div data-card class="transition-all duration-300 ease-out h-full"{
         a href=(format!("/skills/{}",segment(field(s,"slug")))) class="group block h-full"{
-            article class="flex flex-col h-full bg-white rounded-2xl overflow-hidden border border-gray-100/80 shadow-sm p-6 min-h-[320px]"{
+            article class="flex flex-col h-full bg-white rounded-2xl overflow-hidden border border-gray-100/80 shadow-sm p-6 min-h-[320px] ms-surface"{
                 div class="flex items-center justify-between mb-4"{
                     div class="flex items-center gap-2"{span class=(format!("text-[10px] font-black tracking-widest uppercase {color} px-2.5 py-1 rounded-lg")){(category)}
-                    @if fresh{span class="bg-gradient-to-r from-orange-400 to-amber-400 text-white text-[9px] font-extrabold tracking-wider px-2 py-0.5 rounded-full shadow-md shadow-orange-200/50 animate-bounce"{"NEW"}}}
+                    @if fresh{span class="bg-gradient-to-r from-orange-400 to-amber-400 text-white text-[9px] font-extrabold tracking-wider px-2 py-0.5 rounded-full shadow-sm"{"NEW"}}}
                     span class="flex items-center gap-1 text-xs text-amber-500 font-bold"{(icon("star","w-3.5 h-3.5 fill-amber-400 text-amber-400"))(stars)}
                 }
                 h3 class="text-lg font-black text-gray-900 mb-3 leading-snug group-hover:text-blue-600 transition-colors"{(field(s,"name"))}

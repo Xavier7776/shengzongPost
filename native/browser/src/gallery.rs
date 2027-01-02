@@ -226,8 +226,14 @@ impl Gallery {
         let liked = self.liked.contains(&id);
         caption("#photo-label h2", title);
         caption("#photo-label p", field(image, "category"));
+        let next_src = field(image, "url");
+        if let Some(img) = find("#gallery-image")
+            && img.get_attribute("src").as_deref() != Some(next_src)
+        {
+            polish::blur_swap(&img);
+        }
         attr("#gallery-image", "srcset", field(image, "srcset"));
-        attr("#gallery-image", "src", field(image, "url"));
+        attr("#gallery-image", "src", next_src);
         attr(
             "[data-action=expand]",
             "aria-label",
@@ -342,6 +348,9 @@ impl Gallery {
         }
         self.liked.push(id);
         self.update_hearts();
+        if let Some(btn) = find("[data-action=photo-like]") {
+            polish::spark(&btn);
+        }
         store("gallery_liked_ids", &json!(self.liked).to_string());
         self.paint();
         let init = RequestInit::new();

@@ -13,6 +13,7 @@ mod gallery;
 mod library;
 mod media;
 mod navigation;
+mod polish;
 mod reader;
 mod research;
 mod search;
@@ -151,6 +152,9 @@ fn filter() {
     show("#empty", filtering && count == 0);
     show("#pagination", query.is_empty());
     show("[data-action=clear]", !field.value().is_empty());
+    if let Some(list) = find("#items") {
+        polish::blur_swap(&list);
+    }
     if count == 0 {
         caption("#count", "没有匹配的文章")
     } else {
@@ -246,6 +250,7 @@ fn click(e: Event) {
                 for child in elements("#items > div").iter().rev() {
                     let _ = list.append_child(child);
                 }
+                polish::blur_swap(&list);
                 let old = button.text_content().unwrap_or_default() == "最新优先";
                 button.set_text_content(Some(if old { "最早优先" } else { "最新优先" }));
             }
@@ -342,22 +347,7 @@ pub fn start() -> Result<(), JsValue> {
     discover::init()?;
     gallery::init()?;
     let _ = footer::init();
-    for el in elements("[data-card]") {
-        let item = el.clone();
-        listen(&el, "mousemove", move |e| {
-            let Some(mouse) = e.dyn_ref::<web_sys::MouseEvent>() else {
-                return;
-            };
-            let rect = item.get_bounding_client_rect();
-            let x = (rect.top() + rect.height() / 2. - mouse.client_y() as f64) / 15.;
-            let y = (rect.left() + rect.width() / 2. - mouse.client_x() as f64) / 15.;
-            let _=item.set_attribute("style",&format!("transform:perspective(1000px) rotateX({x}deg) rotateY({y}deg) scale3d(1.02,1.02,1);box-shadow:0 20px 40px -10px rgba(0,0,0,0.1)"));
-        })?;
-        let item = el.clone();
-        listen(&el, "mouseleave", move |_| {
-            let _ = item.remove_attribute("style");
-        })?;
-    }
+    polish::init()?;
     if let Some(root) = doc().document_element() {
         root.set_attribute("data-ready", "true")?;
     }

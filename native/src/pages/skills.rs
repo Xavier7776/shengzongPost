@@ -110,7 +110,17 @@ pub async fn skills(State(pool): State<PgPool>, RawQuery(raw): RawQuery) -> Resu
         "/skills",
         "Skills & Trending — MindStack.",
         html! {
-            div id="discover" class="max-w-6xl mx-auto px-4 md:px-6 py-16 md:py-24 animate-in"{(main)(body)}
+            div id="discover" class="max-w-6xl mx-auto px-4 md:px-6 py-16 md:py-24 animate-in"{
+                div class="ms-ascii-banner"{
+                    div class="min-w-0"{
+                        p class="font-mono text-[10px] uppercase tracking-[0.35em] text-sky-400 mb-2"{"ASCII / WASM RENDER"}
+                        h2 class="text-xl md:text-2xl font-black tracking-tight text-white mb-2"{"AI Skills & Trending"}
+                        p class="text-xs md:text-sm text-slate-400 leading-relaxed"{"Rust + WebAssembly 实时字符画渲染，点击右侧画面切换圆环与波浪。"}
+                    }
+                    canvas data-ascii-canvas="" class="ms-ascii-canvas" role="img" aria-label="ASCII 字符动画"{"ASCII"}
+                }
+                (main)(body)
+            }
         },
     )
 }
@@ -142,7 +152,7 @@ fn list(data: Value, categories: Value, number: u32) -> Result<Markup> {
             div class="relative mb-6 mt-2"{
                 (icon("search","absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none"))
                 input id="skill-query" type="text" placeholder="搜索技能名称、描述或标签…" class="w-full pl-11 pr-10 py-3 bg-white border border-gray-200 rounded-2xl text-sm text-gray-700 placeholder:text-gray-400 focus:outline-none focus:border-blue-400 transition-colors shadow-sm";
-                button hidden data-action="skill-clear" aria-label="清空搜索" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 transition-colors"{(icon("x","w-4 h-4"))}
+                button hidden data-action="skill-clear" aria-label="清空搜索" class="ms-hit-target absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 transition-colors"{(icon("x","w-4 h-4"))}
             }
             div class="flex items-center gap-1.5 flex-wrap mb-4"{
                 (icon("tag","w-3.5 h-3.5 text-gray-300 mr-1"))

@@ -34,6 +34,9 @@ fn error(f: &Element, s: &str) {
         el.set_text_content(Some(s));
         let _ = el.toggle_attribute_with_force("hidden", s.is_empty());
     }
+    if !s.is_empty() {
+        polish::shake(f);
+    }
 }
 fn reset(step: &str) {
     for name in ["send-code", "change-password", "changed"] {
@@ -193,6 +196,9 @@ pub fn bookmark(button: Element, toggle: bool) {
             }
             let on = data(&r).await?["bookmarked"] == true;
             let title = if on { "取消收藏" } else { "收藏文章" };
+            if toggle && on {
+                polish::spark(&button);
+            }
             for b in elements("[data-action=bookmark]") {
                 b.class_list().toggle_with_force("is-bookmarked", on)?;
                 b.set_attribute("aria-pressed", if on { "true" } else { "false" })?;

@@ -42,6 +42,9 @@ pub fn apply(action: &str) {
     let _ = article.set_attribute("data-theme", mode);
     let _ = article.set_attribute("data-size", &size.to_string());
     let _ = article.set_attribute("style", &format!("--reader-font-size:{size}px"));
+    if matches!(action, "reader-default" | "reader-sepia" | "reader-dark") {
+        polish::blur_swap(&article);
+    }
     for name in ["default", "sepia", "dark"] {
         let _ = article
             .class_list()
