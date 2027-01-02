@@ -172,7 +172,7 @@ fn dark_texture() -> Outcome<Canvas> {
         &[
             ("[INFO]", cyan),
             (" Modules: ", muted),
-            ("Blog · Skills · Research · ZhiYu", light),
+            ("Blog · Work · ZhiYu · Gallery", light),
         ],
     )?;
     line(

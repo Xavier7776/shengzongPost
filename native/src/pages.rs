@@ -294,17 +294,15 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
         sqlx::query_scalar::<_, Value>(
             "SELECT jsonb_build_array(\
              (SELECT COUNT(*) FROM posts WHERE published),\
-             (SELECT COUNT(*) FROM skills),\
              (SELECT COUNT(*) FROM projects WHERE enabled),\
              (SELECT COUNT(*) FROM gallery_images))",
         )
         .fetch_one(&pool)
     );
-    let counts = counts.unwrap_or_else(|_| json!([0, 0, 0, 0]));
+    let counts = counts.unwrap_or_else(|_| json!([0, 0, 0]));
     let post_count = counts[0].as_u64().unwrap_or_default();
-    let skill_count = counts[1].as_u64().unwrap_or_default();
-    let work_count = counts[2].as_u64().unwrap_or_default();
-    let shot_count = counts[3].as_u64().unwrap_or_default();
+    let work_count = counts[1].as_u64().unwrap_or_default();
+    let shot_count = counts[2].as_u64().unwrap_or_default();
     let (hero_src, hero_set) = unsplash_4k("1451187580459-43490279c0fa");
     let (b1_src, b1_set) = unsplash_4k("1558494949-ef010cbdcc31");
     let (b2_src, b2_set) = unsplash_4k("1736843638363-aeb3924788e2");
@@ -336,10 +334,10 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
         ),
         (
             "1604869515882-4d10fa4b0492",
-            "SKILLS & RESEARCH",
-            "AI Skills 工作台",
-            "聚合每日开源热度榜单、自动化技能流与 Research 深度研究电子表格工作空间。",
-            "/skills",
+            "ZHIYU NOTES",
+            "知屿 · 知识沉淀",
+            "长程学习笔记、双层自测卡片与结构化思考工作流，把碎片灵感沉淀为可复用资产。",
+            "/notes",
             "暗夜中穿透虚空的高密度光纤光束",
         ),
         (
@@ -380,6 +378,7 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                 div class="ms-hero-media" data-hero-media=""{
                     img src=(hero_src) srcset=(hero_set) sizes="100vw" alt="深空视角下的地球夜间神经网络光轨" fetchpriority="high" decoding="async";
                 }
+                canvas data-hero-earth="" class="ms-hero-earth" aria-hidden="true"{}
                 div class="ms-hero-inner"{
                     div class="ms-hero-content"{
                         button type="button" data-scramble-eyebrow="" class="ms-scramble-btn" aria-label="切换并解码技术标语"{
@@ -399,7 +398,6 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                             a href="/notes" class="ms-hero-secondary"{
                                 (icon("notebook-pen","w-3.5 h-3.5")) "知屿笔记"
                             }
-                            a href="/skills" class="ms-hero-secondary"{"AI Skills"}
                             a href="/gallery" class="ms-hero-secondary"{"视觉存档"}
                         }
                     }
@@ -418,7 +416,6 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                         }
                         div class="ms-dock-stats"{
                             span{ strong{(post_count)} "随笔" }
-                            span{ strong{(skill_count)} "Skills" }
                             span{ strong{(work_count)} "作品" }
                             span{ strong{(shot_count)} "存档" }
                         }
@@ -521,7 +518,7 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                                 div class="ms-bento-fg"{
                                     p class="font-mono text-[10px] font-bold uppercase tracking-[0.26em] text-slate-300/80 mb-2.5"{"WORKSPACE & LABS"}
                                     h3 class="text-xl font-black tracking-tight text-white mb-2"{"知屿与实验舱"}
-                                    p class="text-sm text-slate-200/75 leading-relaxed"{"知屿笔记 · Research 表格 · 无人机仿真 · 关于 Xavier"}
+                                    p class="text-sm text-slate-200/75 leading-relaxed"{"知屿笔记 · 无人机仿真 · 个人档案"}
                                 }
                                 div class="ms-bento-fg flex items-center justify-between text-xs font-bold text-slate-200/90"{
                                     a href="/projects" class="hover:text-white"{"关于我 →"}
@@ -542,25 +539,25 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                                 }
                             }
                         }
-                        a href="/skills" class="ms-spot-card ms-portal-card"{
-                            div class="ms-spot-inner"{
-                                div class="ms-portal-top"{ b{"02"} span{(skill_count)" 项"} }
-                                div class="ms-portal-body"{
-                                    div class="flex items-baseline justify-between"{
-                                        strong{"AI Skills"} span class="ms-portal-arrow"{"↗"}
-                                    }
-                                    span{"每日榜单、工具流与 Research"}
-                                }
-                            }
-                        }
                         a href="/work" class="ms-spot-card ms-portal-card"{
                             div class="ms-spot-inner"{
-                                div class="ms-portal-top"{ b{"03"} span{(work_count)" 个"} }
+                                div class="ms-portal-top"{ b{"02"} span{(work_count)" 个"} }
                                 div class="ms-portal-body"{
                                     div class="flex items-baseline justify-between"{
                                         strong{"工程作品"} span class="ms-portal-arrow"{"↗"}
                                     }
                                     span{"Mnemo、MindStack 与开源项目"}
+                                }
+                            }
+                        }
+                        a href="/notes" class="ms-spot-card ms-portal-card"{
+                            div class="ms-spot-inner"{
+                                div class="ms-portal-top"{ b{"03"} span{"ZHIYU"} }
+                                div class="ms-portal-body"{
+                                    div class="flex items-baseline justify-between"{
+                                        strong{"知屿笔记"} span class="ms-portal-arrow"{"↗"}
+                                    }
+                                    span{"双层自测卡片与结构化复盘"}
                                 }
                             }
                         }

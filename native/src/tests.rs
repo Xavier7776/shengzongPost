@@ -82,6 +82,7 @@ async fn public_routes_on_isolated_database() {
     for (path, marker) in [
         ("/", "polish.css"),
         ("/", "ms-hero-media"),
+        ("/", "data-hero-earth"),
         ("/", "ms-home-accordion"),
         ("/", "ms-bento"),
         ("/", "data-home-spot"),

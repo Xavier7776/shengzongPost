@@ -2,7 +2,10 @@
 //! secondary action sparks, form error shake, blur swaps, ASCII banner, and Bayer dither.
 use super::*;
 use std::{cell::RefCell, f64::consts::TAU};
-use web_sys::{CanvasRenderingContext2d as Ctx, HtmlCanvasElement as Canvas};
+use web_sys::{
+    CanvasRenderingContext2d as Ctx, HtmlCanvasElement as Canvas, HtmlImageElement,
+    WebGl2RenderingContext as Gl, WebGlProgram, WebGlUniformLocation,
+};
 
 pub fn reduced_motion() -> bool {
     win()
@@ -589,8 +592,472 @@ fn init_home_accent() -> Result<(), JsValue> {
             if let Some(out) = find("[data-accent-name]") {
                 out.set_text_content(Some(&label));
             }
+            EARTH.with_borrow_mut(|slot| {
+                if let Some(e) = slot {
+                    e.accent = earth_accent_rgb(&key);
+                    earth_draw(e);
+                }
+            });
         })?;
     }
+    Ok(())
+}
+
+const EARTH_VS: &str = r#"#version 300 es
+layout(location=0) in vec2 pos;
+void main(){ gl_Position=vec4(pos,0.0,1.0); }"#;
+
+const EARTH_FS: &str = r#"#version 300 es
+precision highp float;
+uniform vec2 uRes;
+uniform float uTime;
+uniform vec2 uRot;
+uniform vec3 uAccent;
+uniform sampler2D uNight;
+uniform sampler2D uDay;
+uniform sampler2D uClouds;
+out vec4 fragColor;
+const float PI = 3.14159265;
+const float TAU = 6.28318530;
+float hash21(vec2 p){
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+float starLayer(vec2 uv, float scale, float t){
+    vec2 g = uv * scale;
+    vec2 id = floor(g);
+    vec2 f = fract(g) - 0.5;
+    float n = hash21(id);
+    if (n < 0.94) return 0.0;
+    vec2 off = (vec2(hash21(id + 3.1), hash21(id + 7.4)) - 0.5) * 0.7;
+    float d = length(f - off);
+    float tw = 0.65 + 0.35 * sin(t * (1.2 + n * 3.0) + n * 40.0);
+    return smoothstep(0.09, 0.0, d) * tw * (0.45 + 0.55 * n);
+}
+mat2 rot2(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+void main(){
+    vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
+    vec3 ro = vec3(0.0, 0.0, 2.75);
+    vec3 rd = normalize(vec3(p, -1.65));
+    vec3 center = vec3(0.58, -0.56, -0.25);
+    float R = 1.50;
+    vec3 oc = ro - center;
+    float b = dot(oc, rd);
+    float c = dot(oc, oc) - R * R;
+    float h = b * b - c;
+    vec3 spaceCol = vec3(0.012, 0.016, 0.028);
+    float st = starLayer(p, 38.0, uTime) + 0.55 * starLayer(p + 1.37, 74.0, uTime);
+    spaceCol += mix(vec3(0.78, 0.88, 1.0), uAccent, 0.25) * st;
+    float closest = sqrt(max(0.0, dot(oc, oc) - b * b));
+    float halo = exp(-max(0.0, closest - R) * 12.5);
+    vec3 atmoColor = mix(vec3(0.18, 0.58, 1.0), uAccent, 0.44);
+    if (h < 0.0) {
+        fragColor = vec4(spaceCol + atmoColor * halo * 0.85, 1.0);
+        return;
+    }
+    vec3 hp = ro + rd * (-b - sqrt(h));
+    vec3 N = normalize(hp - center);
+    vec3 sn = N;
+    sn.yz = rot2(0.41 + uRot.y) * sn.yz;
+    sn.xz = rot2(uRot.x + uTime * 0.055) * sn.xz;
+    float u = atan(sn.x, sn.z) / TAU + 0.5;
+    float v = clamp(0.5 - asin(clamp(sn.y, -1.0, 1.0)) / PI, 0.0, 1.0);
+    vec2 uv = vec2(u, v);
+    vec3 nightTex = texture(uNight, uv).rgb;
+    vec3 dayTex = texture(uDay, uv).rgb;
+    float cloud = texture(uClouds, vec2(u + uTime * 0.0045, v)).r;
+    vec3 L = normalize(vec3(0.72, 0.44, 0.54));
+    float ndotl = dot(N, L);
+    float dayMask = smoothstep(-0.20, 0.30, ndotl);
+    float nightMask = smoothstep(0.18, -0.22, ndotl);
+    float twilight = exp(-pow((ndotl + 0.03) * 5.0, 2.0));
+    vec3 H = normalize(L - rd);
+    float spec = pow(max(dot(N, H), 0.0), 34.0) * dayMask * 0.28;
+    vec3 dayCol = dayTex * (0.28 + 0.96 * max(ndotl, 0.0)) + vec3(0.55, 0.78, 1.0) * spec;
+    dayCol = mix(dayCol, vec3(0.86, 0.92, 1.0), cloud * 0.48 * max(ndotl, 0.08));
+    vec3 lights = pow(nightTex, vec3(1.04)) * vec3(2.15, 1.65, 1.08) * (1.0 - cloud * 0.55);
+    vec3 nightCol = vec3(0.018, 0.035, 0.075) + lights * nightMask;
+    vec3 col = mix(nightCol, dayCol, dayMask);
+    col += (vec3(1.0, 0.48, 0.16) * 0.30 + uAccent * 0.22) * twilight;
+    float fresnel = pow(1.0 - max(dot(N, -rd), 0.0), 3.4);
+    col += atmoColor * fresnel * (0.62 + 0.68 * smoothstep(-0.35, 0.52, ndotl));
+    col += atmoColor * smoothstep(-0.08, 0.0, ndotl) * 0.05;
+    col = pow(max(col / (col + vec3(0.95)), vec3(0.0)), vec3(0.95));
+    fragColor = vec4(col, 1.0);
+}"#;
+
+fn earth_accent_rgb(key: &str) -> [f32; 3] {
+    match key {
+        "titanium" => [0.89, 0.91, 0.94],
+        "crimson" => [1.0, 0.30, 0.18],
+        "gold" => [0.83, 0.69, 0.42],
+        _ => [0.22, 0.74, 0.97],
+    }
+}
+
+struct EarthState {
+    hero: Element,
+    canvas: Canvas,
+    gl: Gl,
+    u_res: WebGlUniformLocation,
+    u_time: WebGlUniformLocation,
+    u_rot: WebGlUniformLocation,
+    u_accent: WebGlUniformLocation,
+    accent: [f32; 3],
+    rot_x: f64,
+    rot_y: f64,
+    drag_vel: f64,
+    tilt_x: f64,
+    tilt_y: f64,
+    cur_tilt_x: f64,
+    cur_tilt_y: f64,
+    dragging: bool,
+    last_x: f64,
+    last_y: f64,
+    loaded_core: u8,
+    visible: bool,
+    busy: bool,
+    last_ms: f64,
+    time_s: f64,
+}
+
+thread_local! {
+    static EARTH: RefCell<Option<EarthState>> = const { RefCell::new(None) };
+    static EARTH_FRAME: Closure<dyn FnMut()> = Closure::new(earth_tick);
+}
+
+fn earth_compile(gl: &Gl, kind: u32, src: &str) -> Result<web_sys::WebGlShader, JsValue> {
+    let s = gl.create_shader(kind).ok_or("shader")?;
+    gl.shader_source(&s, src);
+    gl.compile_shader(&s);
+    if gl.get_shader_parameter(&s, Gl::COMPILE_STATUS).as_bool() != Some(true) {
+        return Err(gl.get_shader_info_log(&s).unwrap_or_default().into());
+    }
+    Ok(s)
+}
+
+fn earth_draw(e: &EarthState) {
+    let w = e.hero.client_width().max(1) as f64;
+    let h = e.hero.client_height().max(1) as f64;
+    let dpr = win().device_pixel_ratio().clamp(1.0, 1.75);
+    let pw = (w * dpr).round() as u32;
+    let ph = (h * dpr).round() as u32;
+    if e.canvas.width() != pw || e.canvas.height() != ph {
+        e.canvas.set_width(pw);
+        e.canvas.set_height(ph);
+    }
+    e.gl.viewport(0, 0, pw as i32, ph as i32);
+    e.gl.uniform2f(Some(&e.u_res), pw as f32, ph as f32);
+    e.gl.uniform1f(Some(&e.u_time), e.time_s as f32);
+    e.gl.uniform2f(
+        Some(&e.u_rot),
+        (e.rot_x + e.cur_tilt_x) as f32,
+        (e.rot_y + e.cur_tilt_y) as f32,
+    );
+    e.gl.uniform3f(Some(&e.u_accent), e.accent[0], e.accent[1], e.accent[2]);
+    e.gl.draw_arrays(Gl::TRIANGLES, 0, 6);
+}
+
+fn earth_schedule() {
+    EARTH.with_borrow_mut(|slot| {
+        if let Some(e) = slot {
+            if !e.visible || e.busy || doc().hidden() {
+                return;
+            }
+            e.busy = true;
+            EARTH_FRAME.with(|f| {
+                let _ = win().request_animation_frame(f.as_ref().unchecked_ref());
+            });
+        }
+    });
+}
+
+fn earth_tick() {
+    let again = EARTH.with_borrow_mut(|slot| {
+        let Some(e) = slot else { return false };
+        e.busy = false;
+        if !e.visible || doc().hidden() {
+            return false;
+        }
+        let now = win().performance().map_or(0.0, |p| p.now());
+        if !reduced_motion() {
+            if e.last_ms > 0.0 {
+                e.time_s += ((now - e.last_ms) / 1000.0).min(0.05);
+            }
+            if !e.dragging {
+                e.rot_x += e.drag_vel;
+                e.drag_vel *= 0.94;
+            }
+            e.cur_tilt_x += (e.tilt_x - e.cur_tilt_x) * 0.08;
+            e.cur_tilt_y += (e.tilt_y - e.cur_tilt_y) * 0.08;
+            earth_draw(e);
+        }
+        e.last_ms = now;
+        !reduced_motion()
+    });
+    if again {
+        earth_schedule();
+    }
+}
+
+fn earth_load_tex(
+    gl: &Gl,
+    prog: &WebGlProgram,
+    unit: u32,
+    name: &str,
+    url: &str,
+    is_core: bool,
+) -> Result<(), JsValue> {
+    let tex = gl.create_texture().ok_or("texture")?;
+    gl.active_texture(Gl::TEXTURE0 + unit);
+    gl.bind_texture(Gl::TEXTURE_2D, Some(&tex));
+    gl.uniform1i(gl.get_uniform_location(prog, name).as_ref(), unit as i32);
+    let px = [0u8, 0u8, 0u8, 255u8];
+    let _ = gl.tex_image_2d_with_i32_and_i32_and_i32_and_format_and_type_and_opt_u8_array(
+        Gl::TEXTURE_2D,
+        0,
+        Gl::RGBA as i32,
+        1,
+        1,
+        0,
+        Gl::RGBA,
+        Gl::UNSIGNED_BYTE,
+        Some(&px),
+    );
+    for (p, v) in [
+        (Gl::TEXTURE_WRAP_S, Gl::REPEAT),
+        (Gl::TEXTURE_WRAP_T, Gl::CLAMP_TO_EDGE),
+        (Gl::TEXTURE_MIN_FILTER, Gl::LINEAR),
+        (Gl::TEXTURE_MAG_FILTER, Gl::LINEAR),
+    ] {
+        gl.tex_parameteri(Gl::TEXTURE_2D, p, v as i32);
+    }
+    let img = HtmlImageElement::new()?;
+    img.set_cross_origin(Some("anonymous"));
+    let gl_c = gl.clone();
+    let tex_c = tex.clone();
+    let img_c = img.clone();
+    listen(&img, "load", move |_| {
+        gl_c.active_texture(Gl::TEXTURE0 + unit);
+        gl_c.bind_texture(Gl::TEXTURE_2D, Some(&tex_c));
+        let _ = gl_c.tex_image_2d_with_u32_and_u32_and_html_image_element(
+            Gl::TEXTURE_2D,
+            0,
+            Gl::RGBA as i32,
+            Gl::RGBA,
+            Gl::UNSIGNED_BYTE,
+            &img_c,
+        );
+        EARTH.with_borrow_mut(|slot| {
+            if let Some(e) = slot {
+                if is_core {
+                    e.loaded_core = e.loaded_core.saturating_add(1);
+                    if e.loaded_core >= 2 {
+                        let _ = e.canvas.class_list().add_1("is-live");
+                        let _ = e.hero.class_list().add_1("is-earth-live");
+                    }
+                }
+                earth_draw(e);
+            }
+        });
+    })?;
+    img.set_src(url);
+    Ok(())
+}
+
+fn init_hero_earth() -> Result<(), JsValue> {
+    let (Some(hero), Some(el)) = (find(".ms-hero"), find("canvas[data-hero-earth]")) else {
+        return Ok(());
+    };
+    let Ok(canvas) = el.dyn_into::<Canvas>() else {
+        return Ok(());
+    };
+    let opts = js_sys::Object::new();
+    js_sys::Reflect::set(&opts, &"alpha".into(), &JsValue::FALSE)?;
+    js_sys::Reflect::set(&opts, &"antialias".into(), &JsValue::TRUE)?;
+    js_sys::Reflect::set(
+        &opts,
+        &"powerPreference".into(),
+        &"high-performance".into(),
+    )?;
+    let Ok(Some(ctx)) = canvas.get_context_with_context_options("webgl2", &opts) else {
+        return Ok(());
+    };
+    let Ok(gl) = ctx.dyn_into::<Gl>() else {
+        return Ok(());
+    };
+    let (Ok(vs), Ok(fs)) = (
+        earth_compile(&gl, Gl::VERTEX_SHADER, EARTH_VS),
+        earth_compile(&gl, Gl::FRAGMENT_SHADER, EARTH_FS),
+    ) else {
+        return Ok(());
+    };
+    let Some(prog) = gl.create_program() else {
+        return Ok(());
+    };
+    gl.attach_shader(&prog, &vs);
+    gl.attach_shader(&prog, &fs);
+    gl.link_program(&prog);
+    gl.delete_shader(Some(&vs));
+    gl.delete_shader(Some(&fs));
+    if gl.get_program_parameter(&prog, Gl::LINK_STATUS).as_bool() != Some(true) {
+        return Ok(());
+    }
+    gl.use_program(Some(&prog));
+    let verts: [f32; 12] = [-1., -1., 1., -1., -1., 1., -1., 1., 1., -1., 1., 1.];
+    let buf = gl.create_buffer().ok_or("buffer")?;
+    gl.bind_buffer(Gl::ARRAY_BUFFER, Some(&buf));
+    let data = js_sys::Float32Array::from(&verts[..]);
+    gl.buffer_data_with_array_buffer_view(Gl::ARRAY_BUFFER, &data, Gl::STATIC_DRAW);
+    gl.enable_vertex_attrib_array(0);
+    gl.vertex_attrib_pointer_with_i32(0, 2, Gl::FLOAT, false, 0, 0);
+
+    let (Some(u_res), Some(u_time), Some(u_rot), Some(u_accent)) = (
+        gl.get_uniform_location(&prog, "uRes"),
+        gl.get_uniform_location(&prog, "uTime"),
+        gl.get_uniform_location(&prog, "uRot"),
+        gl.get_uniform_location(&prog, "uAccent"),
+    ) else {
+        return Ok(());
+    };
+    let key = doc()
+        .document_element()
+        .and_then(|r| r.get_attribute("data-home-accent"))
+        .unwrap_or_default();
+    let state = EarthState {
+        hero: hero.clone(),
+        canvas,
+        gl: gl.clone(),
+        u_res,
+        u_time,
+        u_rot,
+        u_accent,
+        accent: earth_accent_rgb(&key),
+        rot_x: 2.05,
+        rot_y: -0.06,
+        drag_vel: 0.0,
+        tilt_x: 0.0,
+        tilt_y: 0.0,
+        cur_tilt_x: 0.0,
+        cur_tilt_y: 0.0,
+        dragging: false,
+        last_x: 0.0,
+        last_y: 0.0,
+        loaded_core: 0,
+        visible: true,
+        busy: false,
+        last_ms: 0.0,
+        time_s: 0.0,
+    };
+    earth_draw(&state);
+    EARTH.replace(Some(state));
+
+    let night = "https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-night.jpg";
+    let day = "https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-blue-marble.jpg";
+    let clouds =
+        "https://cdn.jsdelivr.net/gh/mrdoob/three.js@dev/examples/textures/planets/earth_clouds_1024.png";
+    let _ = earth_load_tex(&gl, &prog, 0, "uNight", night, true);
+    let _ = earth_load_tex(&gl, &prog, 1, "uDay", day, true);
+    let _ = earth_load_tex(&gl, &prog, 2, "uClouds", clouds, false);
+
+    let area = hero.clone();
+    listen(&hero, "pointerdown", move |e| {
+        if let Some(t) = target(&e)
+            && t.closest("a,button").ok().flatten().is_some()
+        {
+            return;
+        }
+        if let Some(p) = e.dyn_ref::<web_sys::PointerEvent>() {
+            let x = p.client_x() as f64;
+            let y = p.client_y() as f64;
+            EARTH.with_borrow_mut(|slot| {
+                if let Some(st) = slot {
+                    st.dragging = true;
+                    st.last_x = x;
+                    st.last_y = y;
+                    st.drag_vel = 0.0;
+                }
+            });
+            let _ = area.class_list().add_1("is-earth-dragging");
+        }
+    })?;
+    let area = hero.clone();
+    listen(&doc(), "pointermove", move |e| {
+        let Some(p) = e.dyn_ref::<web_sys::PointerEvent>() else {
+            return;
+        };
+        let cx = p.client_x() as f64;
+        let cy = p.client_y() as f64;
+        let r = area.get_bounding_client_rect();
+        EARTH.with_borrow_mut(|slot| {
+            if let Some(st) = slot {
+                if r.height() > 0.0 && cy >= r.top() && cy <= r.bottom() {
+                    st.tilt_x = ((cx - r.left()) / r.width().max(1.0) - 0.5) * 0.14;
+                    st.tilt_y = ((cy - r.top()) / r.height().max(1.0) - 0.5) * 0.08;
+                }
+                if !st.dragging {
+                    return;
+                }
+                let dx = cx - st.last_x;
+                let dy = cy - st.last_y;
+                st.last_x = cx;
+                st.last_y = cy;
+                st.drag_vel = -dx * 0.0042;
+                st.rot_x += st.drag_vel;
+                st.rot_y = (st.rot_y + dy * 0.0022).clamp(-0.48, 0.42);
+                if reduced_motion() {
+                    earth_draw(st);
+                }
+            }
+        });
+    })?;
+    let area = hero.clone();
+    listen(&doc(), "pointerup", move |_| {
+        EARTH.with_borrow_mut(|slot| {
+            if let Some(st) = slot {
+                st.dragging = false;
+            }
+        });
+        let _ = area.class_list().remove_1("is-earth-dragging");
+    })?;
+    listen(&hero, "pointerleave", |_| {
+        EARTH.with_borrow_mut(|slot| {
+            if let Some(st) = slot {
+                st.tilt_x = 0.0;
+                st.tilt_y = 0.0;
+            }
+        });
+    })?;
+    let obs_cb = Closure::<dyn FnMut(js_sys::Array)>::new(|entries: js_sys::Array| {
+        if let Ok(entry) = entries
+            .get(0)
+            .dyn_into::<web_sys::IntersectionObserverEntry>()
+        {
+            let show = entry.is_intersecting();
+            EARTH.with_borrow_mut(|slot| {
+                if let Some(st) = slot {
+                    st.visible = show;
+                    st.last_ms = 0.0;
+                }
+            });
+            if show {
+                earth_schedule();
+            }
+        }
+    });
+    let observer = web_sys::IntersectionObserver::new(obs_cb.as_ref().unchecked_ref())?;
+    observer.observe(&hero);
+    obs_cb.forget();
+    listen(&win(), "resize", |_| {
+        EARTH.with_borrow(|slot| {
+            if let Some(st) = slot {
+                earth_draw(st);
+            }
+        });
+    })?;
+    listen(&doc(), "visibilitychange", |_| earth_schedule())?;
+    earth_schedule();
     Ok(())
 }
 
@@ -846,6 +1313,7 @@ fn init_reveal() -> Result<(), JsValue> {
 
 pub fn init() -> Result<(), JsValue> {
     init_home_accent()?;
+    init_hero_earth()?;
     init_hero_parallax()?;
     init_scramble()?;
     init_magnetic()?;

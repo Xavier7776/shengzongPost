@@ -662,6 +662,39 @@ html[data-home] #signature {
   object-fit: cover;
   object-position: center 62%;
   filter: brightness(1.06) contrast(1.08) saturate(1.12);
+  animation: ms-earth-drift 42s ease-in-out infinite alternate;
+}
+
+@keyframes ms-earth-drift {
+  from {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.08) translate3d(-1.8%, -1%, 0);
+  }
+}
+
+.ms-hero-earth {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.85s var(--ms-ease);
+}
+
+.ms-hero-earth.is-live {
+  opacity: 1;
+}
+
+.ms-hero.is-earth-live {
+  cursor: grab;
+}
+
+.ms-hero.is-earth-dragging {
+  cursor: grabbing;
 }
 
 .ms-hero::before {
@@ -1411,6 +1444,10 @@ html[data-home] #signature {
     flex-wrap: wrap;
   }
 
+  .ms-hero-media img {
+    animation: none !important;
+  }
+
   .ms-marquee-group[aria-hidden="true"] {
     display: none;
   }
@@ -1418,6 +1455,7 @@ html[data-home] #signature {
   [data-card],
   [data-card]::after,
   .ms-hero-media,
+  .ms-hero-earth,
   .ms-accordion-item,
   .ms-accordion-item img,
   .ms-home-slice,
