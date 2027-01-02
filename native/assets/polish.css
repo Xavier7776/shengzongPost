@@ -612,26 +612,35 @@ html[data-home] #bar [data-action="menu"]:hover {
   background: rgb(255 255 255 / 0.1);
 }
 
-/* Seamlessly invert the existing WebGL signature footer into obsidian black on / */
+/* Native obsidian dark WebGL2 footer texture lives in footer.rs (no CSS invert) */
 html[data-home] footer {
   background: #030407 !important;
   border-top: 1px solid rgb(255 255 255 / 0.08);
 }
 
 html[data-home] #signature {
-  filter: invert(0.96) hue-rotate(180deg);
-  mix-blend-mode: lighten;
   border-radius: 20px;
 }
 
-/* Act 1: Full-bleed 4K cinematic monolith hero */
+/* Act 1: Full-bleed luminous 4K orbital hero */
 .ms-hero {
   position: relative;
   isolation: isolate;
   min-height: 100vh;
   min-height: 100dvh;
   display: grid;
-  background: #030407;
+  background:
+    radial-gradient(
+      ellipse 80% 52% at 62% 86%,
+      color-mix(in srgb, var(--ms-home-accent) 20%, #0b2447),
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 56% 40% at 24% 24%,
+      rgb(15 23 42 / 0.55),
+      transparent 70%
+    ),
+    #030407;
   color: #f8fafc;
   overflow: hidden;
 }
@@ -651,8 +660,8 @@ html[data-home] #signature {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center;
-  filter: contrast(1.08) brightness(0.86) saturate(1.05);
+  object-position: center 62%;
+  filter: brightness(1.06) contrast(1.08) saturate(1.12);
 }
 
 .ms-hero::before {
@@ -663,22 +672,21 @@ html[data-home] #signature {
   pointer-events: none;
   background:
     radial-gradient(
-      ellipse 60% 62% at 76% 42%,
-      color-mix(in srgb, var(--ms-home-accent) 22%, transparent),
+      ellipse 55% 58% at 72% 48%,
+      color-mix(in srgb, var(--ms-home-accent) 16%, transparent),
       transparent 68%
     ),
     linear-gradient(
       96deg,
-      rgb(3 4 7 / 0.92) 0%,
-      rgb(3 4 7 / 0.72) 42%,
-      rgb(3 4 7 / 0.24) 76%,
-      rgb(3 4 7 / 0.56) 100%
+      rgb(3 4 7 / 0.62) 0%,
+      rgb(3 4 7 / 0.38) 38%,
+      transparent 66%
     ),
     linear-gradient(
       to bottom,
-      rgb(3 4 7 / 0.55) 0%,
-      transparent 24%,
-      transparent 66%,
+      rgb(3 4 7 / 0.38) 0%,
+      transparent 22%,
+      transparent 72%,
       #030407 100%
     );
 }
@@ -1020,10 +1028,14 @@ html[data-home] #signature {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: contrast(1.06) brightness(0.9);
+  filter: contrast(1.06) brightness(0.95);
   transition:
     transform 720ms var(--ms-ease),
     filter 480ms var(--ms-ease);
+}
+
+.ms-home-slice img[src*="1678366633407"] {
+  filter: brightness(1.24) contrast(1.14);
 }
 
 .ms-home-slice::after {

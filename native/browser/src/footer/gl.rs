@@ -17,7 +17,13 @@ uniform highp sampler2D offsets;
 in vec2 uv;
 out vec4 color;
 void main(){
-    color=texture(textMap,uv-0.02*texture(offsets,uv).rg);
+    vec2 off=texture(offsets,uv).rg;
+    vec2 d=0.024*off;
+    vec2 s=0.0055*off;
+    float r=texture(textMap,uv-d-s).r;
+    float g=texture(textMap,uv-d).g;
+    float b=texture(textMap,uv-d+s).b;
+    color=vec4(r,g,b,1.0);
 }"#;
 
 fn shader(gl: &Gl, kind: u32, src: &str) -> Outcome<WebGlShader> {

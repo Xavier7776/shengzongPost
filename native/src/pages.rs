@@ -305,7 +305,7 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
     let skill_count = counts[1].as_u64().unwrap_or_default();
     let work_count = counts[2].as_u64().unwrap_or_default();
     let shot_count = counts[3].as_u64().unwrap_or_default();
-    let (hero_src, hero_set) = unsplash_4k("1678366633407-7f49da199a42");
+    let (hero_src, hero_set) = unsplash_4k("1451187580459-43490279c0fa");
     let (b1_src, b1_set) = unsplash_4k("1558494949-ef010cbdcc31");
     let (b2_src, b2_set) = unsplash_4k("1736843638363-aeb3924788e2");
     let (b3_src, b3_set) = unsplash_4k("1558627563-3e383cddc94a");
@@ -319,12 +319,12 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
             "暗黑三维发光向量场波浪",
         ),
         (
-            "1451187580459-43490279c0fa",
+            "1678366633407-7f49da199a42",
             "AI RESEARCH",
             "AI 前沿精读",
             "追踪 AttuneKV 多智能体缓存预算、四比特检索量化误差修复与 OpenSpec 规格验收。",
             "/blog",
-            "深空视角下的地球夜间神经网络光轨",
+            "暗黑金属雕塑曲面与冷冽高光",
         ),
         (
             "1762258344624-52d8c3b74c66",
@@ -378,7 +378,7 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
         div {
             section class="ms-hero" aria-label="MindStack 首页主视觉"{
                 div class="ms-hero-media" data-hero-media=""{
-                    img src=(hero_src) srcset=(hero_set) sizes="100vw" alt="暗黑金属雕塑曲面与冷冽高光" fetchpriority="high" decoding="async";
+                    img src=(hero_src) srcset=(hero_set) sizes="100vw" alt="深空视角下的地球夜间神经网络光轨" fetchpriority="high" decoding="async";
                 }
                 div class="ms-hero-inner"{
                     div class="ms-hero-content"{
