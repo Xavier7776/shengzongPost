@@ -81,11 +81,13 @@ async fn public_routes_on_isolated_database() {
     let site = router(pool);
     for (path, marker) in [
         ("/", "polish.css"),
+        ("/", "data-ripple-bg"),
         ("/", "data-hero-sculpt"),
         ("/", "ms-home-accordion"),
         ("/", "data-ascii-canvas"),
         ("/", "data-dither-canvas"),
-        ("/", "Rust 迁移随笔"),
+        ("/", "data-home-spot"),
+        ("/", "ms-portal-grid"),
         ("/exams", "考证练习室"),
         ("/exams/ruankao-gaoxiang", "信息系统项目管理师"),
         ("/exams/builder", "自定义题库生成器"),

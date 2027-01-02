@@ -510,15 +510,15 @@
 }
 
 /* Accessibility: honor prefers-reduced-motion across all added effects */
-/* Homepage visual-impact architecture (Acts 1–4) */
+/* Homepage unified All-Obsidian architecture (Acts 1–4 + seamless dark footer) */
 :root {
   --ms-home-accent: #b6ff3b;
-  --ms-home-on: #09090b;
+  --ms-home-on: #050507;
 }
 
 html[data-home-accent="cobalt"] {
   --ms-home-accent: #38bdf8;
-  --ms-home-on: #09090b;
+  --ms-home-on: #050507;
 }
 
 html[data-home-accent="crimson"] {
@@ -528,67 +528,110 @@ html[data-home-accent="crimson"] {
 
 html[data-home-accent="gold"] {
   --ms-home-accent: #c9a25e;
-  --ms-home-on: #09090b;
+  --ms-home-on: #050507;
 }
 
-/* Adapt transparent navbar over dark homepage hero; scrolls back to light frosted bar */
+html[data-home],
+html[data-home] body {
+  background: #050507;
+  color: #f8fafc;
+  color-scheme: dark;
+}
+
+html[data-home] #pointer-glow {
+  background: color-mix(in srgb, var(--ms-home-accent) 8%, transparent);
+}
+
+html[data-home] #progress {
+  background: var(--ms-home-accent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--ms-home-accent) 70%, transparent);
+}
+
+html[data-home] #top {
+  background: var(--ms-home-accent);
+  color: var(--ms-home-on);
+}
+
+/* Keep navbar dark obsidian in BOTH top and scrolled states on homepage */
+html[data-home] #bar {
+  background: rgb(5 5 7 / 0.78) !important;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid rgb(255 255 255 / 0.08) !important;
+}
+
 html[data-home] #bar.bg-transparent {
-  border-bottom: 1px solid rgb(255 255 255 / 0.06);
+  background: transparent !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: 1px solid rgb(255 255 255 / 0.05) !important;
 }
 
-html[data-home] #bar.bg-transparent a {
-  color: rgb(255 255 255 / 0.76);
+html[data-home] #bar a {
+  color: rgb(255 255 255 / 0.72);
 }
 
-html[data-home] #bar.bg-transparent a:hover {
+html[data-home] #bar a:hover {
   color: #ffffff;
 }
 
-html[data-home] #bar.bg-transparent a[href="/"] span:first-of-type,
-html[data-home] #bar.bg-transparent a[href="/"] {
+html[data-home] #bar a[href="/"],
+html[data-home] #bar a[href="/"] span:first-of-type {
   color: #f8fafc;
 }
 
-html[data-home] #bar.bg-transparent a[href="/"] span.text-blue-600 {
+html[data-home] #bar a[href="/"] span.text-blue-600 {
   color: var(--ms-home-accent);
 }
 
-html[data-home] #bar.bg-transparent kbd {
-  background: rgb(255 255 255 / 0.08);
-  border-color: rgb(255 255 255 / 0.2);
-  color: rgb(255 255 255 / 0.85);
+html[data-home] #bar kbd {
+  background: rgb(255 255 255 / 0.06);
+  border-color: rgb(255 255 255 / 0.16);
+  color: rgb(255 255 255 / 0.82);
 }
 
-html[data-home] #bar.bg-transparent [data-desktop-login],
-html[data-home] #bar.bg-transparent [data-mobile-login] {
-  border-color: rgb(255 255 255 / 0.2);
-  background: rgb(255 255 255 / 0.06);
+html[data-home] #bar [data-desktop-login],
+html[data-home] #bar [data-mobile-login] {
+  border-color: rgb(255 255 255 / 0.18);
+  background: rgb(255 255 255 / 0.05);
   color: #f8fafc;
 }
 
-html[data-home] #bar.bg-transparent [data-desktop-login]:hover,
-html[data-home] #bar.bg-transparent [data-mobile-login]:hover {
+html[data-home] #bar [data-desktop-login]:hover,
+html[data-home] #bar [data-mobile-login]:hover {
   border-color: var(--ms-home-accent);
   color: var(--ms-home-accent);
   background: rgb(255 255 255 / 0.08);
 }
 
-html[data-home] #bar.bg-transparent [data-action="menu"] svg {
+html[data-home] #bar [data-action="menu"] svg {
   color: #f8fafc;
 }
 
-html[data-home] #bar.bg-transparent [data-action="menu"]:hover {
+html[data-home] #bar [data-action="menu"]:hover {
   background: rgb(255 255 255 / 0.1);
 }
 
-/* Act 1: Full-viewport dark editorial hero */
+/* Seamlessly invert the existing WebGL signature footer into obsidian black on / */
+html[data-home] footer {
+  background: #050507 !important;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+}
+
+html[data-home] #signature {
+  filter: invert(0.955) hue-rotate(180deg);
+  mix-blend-mode: lighten;
+  border-radius: 20px;
+}
+
+/* Act 1: Monolith dark hero with interactive crosshair ripple canvas */
 .ms-hero {
   position: relative;
   isolation: isolate;
   min-height: 100vh;
   min-height: 100dvh;
   display: grid;
-  background: #09090b;
+  background: #050507;
   color: #f8fafc;
   overflow: hidden;
 }
@@ -598,26 +641,39 @@ html[data-home] #bar.bg-transparent [data-action="menu"]:hover {
   position: absolute;
   inset: 0;
   z-index: -1;
+  pointer-events: none;
   background:
-    linear-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px) center / 64px 64px,
-    linear-gradient(90deg, rgb(255 255 255 / 0.035) 1px, transparent 1px) center / 64px 64px,
     radial-gradient(
-      ellipse 46% 58% at 74% 46%,
-      color-mix(in srgb, var(--ms-home-accent) 13%, transparent),
+      ellipse 48% 60% at 74% 46%,
+      color-mix(in srgb, var(--ms-home-accent) 18%, transparent),
       transparent 72%
-    );
-  -webkit-mask-image: linear-gradient(90deg, #0004, #000 56%, #000b);
-  mask-image: linear-gradient(90deg, #0004, #000 56%, #000b);
+    ),
+    radial-gradient(
+      ellipse 40% 44% at 14% 22%,
+      rgb(255 255 255 / 0.045),
+      transparent 68%
+    ),
+    linear-gradient(to bottom, transparent 78%, #050507 100%);
+}
+
+.ms-hero-ripple {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+  pointer-events: none;
+  opacity: 0.92;
 }
 
 .ms-hero-inner {
-  width: min(92%, 1320px);
+  width: min(92%, 1340px);
   margin-inline: auto;
-  padding: 96px 0 28px;
+  padding: 98px 0 28px;
   display: grid;
   grid-template-columns: minmax(0, 48%) minmax(0, 52%);
   grid-template-rows: 1fr auto;
-  gap: 20px 28px;
+  gap: 22px 28px;
   align-items: center;
 }
 
@@ -625,70 +681,70 @@ html[data-home] #bar.bg-transparent [data-action="menu"]:hover {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 22px;
+  gap: 24px;
   z-index: 2;
 }
 
-.ms-hero-eyebrow {
+.ms-scramble-btn {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 14px;
+  gap: 9px;
+  padding: 7px 15px;
   border-radius: 9999px;
   border: 1px solid rgb(255 255 255 / 0.14);
   background: rgb(255 255 255 / 0.04);
+  backdrop-filter: blur(12px);
   font: 700 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
-  letter-spacing: 0.16em;
-  color: rgb(255 255 255 / 0.8);
+  letter-spacing: 0.18em;
+  color: rgb(255 255 255 / 0.84);
+  cursor: pointer;
+  transition:
+    border-color 0.2s var(--ms-ease),
+    color 0.2s var(--ms-ease),
+    background 0.2s var(--ms-ease);
 }
 
-.ms-hero-eyebrow i {
+.ms-scramble-btn:hover {
+  border-color: color-mix(in srgb, var(--ms-home-accent) 60%, transparent);
+  color: #ffffff;
+  background: rgb(255 255 255 / 0.07);
+}
+
+.ms-scramble-btn i {
   width: 7px;
   height: 7px;
   border-radius: 9999px;
+  flex: none;
   background: var(--ms-home-accent);
-  box-shadow: 0 0 12px var(--ms-home-accent);
+  box-shadow: 0 0 14px var(--ms-home-accent);
 }
 
 .ms-hero-title {
   margin: 0;
-  font-size: clamp(3.4rem, 7.2vw, 6.2rem);
+  font-size: clamp(3.8rem, 8.2vw, 7.2rem);
   font-weight: 900;
-  line-height: 0.96;
-  letter-spacing: -0.055em;
+  line-height: 0.92;
+  letter-spacing: -0.06em;
   color: #ffffff;
+  text-shadow: 0 24px 64px rgb(0 0 0 / 0.6);
 }
 
 .ms-hero-dot {
   display: inline-block;
-  width: 0.18em;
-  height: 0.18em;
+  width: 0.17em;
+  height: 0.17em;
   margin-left: 0.08em;
   border-radius: 9999px;
   background: var(--ms-home-accent);
-  box-shadow: 0 0 28px color-mix(in srgb, var(--ms-home-accent) 65%, transparent);
+  box-shadow: 0 0 36px color-mix(in srgb, var(--ms-home-accent) 75%, transparent);
 }
 
 .ms-hero-sub {
   margin: 0;
-  max-width: 30rem;
-  font-size: clamp(0.95rem, 1.3vw, 1.125rem);
-  line-height: 1.72;
-  color: rgb(248 250 252 / 0.68);
-}
-
-.ms-hero-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 22px;
-  font: 600 13px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace;
-  color: rgb(248 250 252 / 0.62);
-}
-
-.ms-hero-stats strong {
-  color: #ffffff;
-  font-weight: 800;
-  margin-right: 4px;
+  max-width: 31rem;
+  font-size: clamp(0.96rem, 1.3vw, 1.12rem);
+  line-height: 1.75;
+  color: rgb(248 250 252 / 0.64);
 }
 
 .ms-hero-actions {
@@ -702,35 +758,38 @@ html[data-home] #bar.bg-transparent [data-action="menu"]:hover {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  min-height: 48px;
-  padding: 0 24px;
+  min-height: 52px;
+  padding: 0 28px;
   border-radius: 9999px;
   background: var(--ms-home-accent);
   color: var(--ms-home-on);
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  box-shadow: 0 16px 40px -10px color-mix(in srgb, var(--ms-home-accent) 45%, transparent);
   transition:
-    transform 0.25s var(--ms-ease),
+    transform 0.36s cubic-bezier(0.22, 1.4, 0.36, 1),
     box-shadow 0.25s var(--ms-ease);
+  will-change: transform;
 }
 
 .ms-hero-primary:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 30px color-mix(in srgb, var(--ms-home-accent) 32%, transparent);
+  box-shadow: 0 20px 50px -8px color-mix(in srgb, var(--ms-home-accent) 60%, transparent);
 }
 
 .ms-hero-secondary {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 44px;
-  padding: 0 16px;
+  min-height: 46px;
+  padding: 0 18px;
   border-radius: 9999px;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  background: rgb(255 255 255 / 0.04);
-  color: rgb(248 250 252 / 0.88);
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background: rgb(255 255 255 / 0.035);
+  color: rgb(248 250 252 / 0.86);
   font-size: 13px;
   font-weight: 700;
+  backdrop-filter: blur(10px);
   transition:
     border-color 0.2s var(--ms-ease),
     color 0.2s var(--ms-ease),
@@ -743,9 +802,16 @@ html[data-home] #bar.bg-transparent [data-action="menu"]:hover {
   background: rgb(255 255 255 / 0.07);
 }
 
+.ms-hero-hint {
+  margin: 0;
+  font: 600 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  letter-spacing: 0.14em;
+  color: rgb(248 250 252 / 0.38);
+}
+
 .ms-hero-stage {
   position: relative;
-  min-height: clamp(320px, 52vh, 540px);
+  min-height: clamp(330px, 56vh, 580px);
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -754,7 +820,7 @@ html[data-home] #bar.bg-transparent [data-action="menu"]:hover {
 .ms-hero-sculpt {
   display: block;
   width: 100%;
-  height: clamp(300px, 50vh, 510px);
+  height: clamp(310px, 52vh, 540px);
   cursor: grab;
   touch-action: pan-y;
 }
@@ -770,7 +836,7 @@ html[data-home] #bar.bg-transparent [data-action="menu"]:hover {
   gap: 10px;
   margin-top: 4px;
   font: 600 11px/1.2 ui-monospace, "Cascadia Mono", Consolas, monospace;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.14em;
   color: rgb(248 250 252 / 0.56);
 }
 
@@ -786,7 +852,7 @@ html[data-home] #bar.bg-transparent [data-action="menu"]:hover {
   width: 34px;
   height: 34px;
   border-radius: 9999px;
-  border: 1px solid rgb(255 255 255 / 0.16);
+  border: 1px solid rgb(255 255 255 / 0.15);
   background: rgb(255 255 255 / 0.04);
   color: #f8fafc;
   font-size: 14px;
@@ -807,12 +873,13 @@ html[data-home] #bar.bg-transparent [data-action="menu"]:hover {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 14px 20px;
-  padding: 13px 20px;
-  border-radius: 20px;
-  border: 1px solid rgb(255 255 255 / 0.12);
-  background: rgb(255 255 255 / 0.04);
-  backdrop-filter: blur(18px);
+  gap: 14px 24px;
+  padding: 14px 22px;
+  border-radius: 22px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  background: rgb(11 12 16 / 0.72);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 24px 60px -28px rgb(0 0 0 / 0.85);
 }
 
 .ms-accent-group {
@@ -820,7 +887,7 @@ html[data-home] #bar.bg-transparent [data-action="menu"]:hover {
   align-items: center;
   gap: 10px;
   font-size: 12px;
-  color: rgb(248 250 252 / 0.62);
+  color: rgb(248 250 252 / 0.58);
 }
 
 .ms-accent-chip {
@@ -836,7 +903,7 @@ html[data-home] #bar.bg-transparent [data-action="menu"]:hover {
 }
 
 .ms-accent-chip:hover {
-  transform: scale(1.12);
+  transform: scale(1.14);
 }
 
 .ms-accent-chip[aria-pressed="true"] {
@@ -844,70 +911,137 @@ html[data-home] #bar.bg-transparent [data-action="menu"]:hover {
 }
 
 .ms-accent-name {
-  font: 600 12px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
-  color: rgb(248 250 252 / 0.84);
+  font: 700 12px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color: rgb(248 250 252 / 0.88);
   min-width: 72px;
 }
 
-.ms-dock-links {
+.ms-dock-stats {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
-  font-size: 12px;
-  font-weight: 700;
-  color: rgb(248 250 252 / 0.65);
+  gap: 12px 22px;
+  font: 600 12px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color: rgb(248 250 252 / 0.52);
 }
 
-.ms-dock-links a:hover {
-  color: var(--ms-home-accent);
+.ms-dock-stats strong {
+  color: #ffffff;
+  font-weight: 800;
+  margin-right: 4px;
 }
 
-/* Act 2: Kinetic dark-to-light marquee ribbon */
+/* Act 2: Kinetic Obsidian Signal Ribbon (hollow outline + pills) */
 .ms-home-ribbon {
-  background: #0f1116;
-  border-top: 1px solid rgb(255 255 255 / 0.08);
-  border-bottom: 1px solid rgb(255 255 255 / 0.08);
-  padding: 14px 0;
+  background: #08090c;
+  border-top: 1px solid rgb(255 255 255 / 0.07);
+  border-bottom: 1px solid rgb(255 255 255 / 0.07);
+  padding: 20px 0;
+}
+
+.ms-home-ribbon .ms-marquee-group {
+  gap: 24px;
+  padding-right: 24px;
+}
+
+.ms-ribbon-outline {
+  font: 900 clamp(22px, 3vw, 36px)/1 Arial, sans-serif;
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+  color: transparent;
+  -webkit-text-stroke: 1px rgb(255 255 255 / 0.24);
+  white-space: nowrap;
 }
 
 .ms-ribbon-pill {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 14px;
+  padding: 7px 15px;
   border-radius: 9999px;
   font: 700 11px/1.2 ui-monospace, "Cascadia Mono", Consolas, monospace;
-  letter-spacing: 0.12em;
-  color: rgb(248 250 252 / 0.84);
-  background: rgb(255 255 255 / 0.04);
+  letter-spacing: 0.14em;
+  color: rgb(248 250 252 / 0.86);
+  background: rgb(255 255 255 / 0.035);
   border: 1px solid rgb(255 255 255 / 0.1);
   white-space: nowrap;
 }
 
 .ms-ribbon-pill i {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
   border-radius: 9999px;
   background: var(--ms-home-accent);
+  box-shadow: 0 0 10px var(--ms-home-accent);
 }
 
-/* Act 3: Full-width cinematic image accordion showcase */
+/* Act 3: Widescreen Obsidian Visual Accordion */
 .ms-home-showcase {
-  background: #fafaf8;
-  padding: 72px 0 36px;
+  position: relative;
+  isolation: isolate;
+  background: #050507;
+  padding: 92px 0 42px;
+}
+
+.ms-home-showcase::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: min(92%, 1180px);
+  height: 68%;
+  transform: translate(-50%, -50%);
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--ms-home-accent) 12%, transparent),
+    transparent 72%
+  );
+  filter: blur(42px);
+}
+
+.ms-home-eyebrow-dark {
+  font: 700 10px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.36em;
+  color: var(--ms-home-accent);
+  margin-bottom: 10px;
+}
+
+.ms-home-heading {
+  font-size: clamp(28px, 3.2vw, 44px);
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  color: #f8fafc;
+  line-height: 1.1;
+}
+
+.ms-home-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: rgb(248 250 252 / 0.72);
+  white-space: nowrap;
+  transition: color 0.2s var(--ms-ease);
+}
+
+.ms-home-link:hover {
+  color: var(--ms-home-accent);
 }
 
 .ms-home-accordion {
   display: flex;
   align-items: stretch;
   gap: 8px;
-  height: clamp(320px, 42vw, 480px);
+  height: clamp(360px, 46vw, 540px);
   padding: 8px;
   border-radius: 28px;
-  background: #0f1116;
-  border: 1px solid rgb(15 23 42 / 0.08);
-  box-shadow: 0 24px 64px -24px rgb(15 23 42 / 0.24);
+  background: #0b0c10;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  box-shadow: 0 36px 90px -30px rgb(0 0 0 / 0.9);
   overflow: hidden;
 }
 
@@ -917,7 +1051,7 @@ html[data-home] #bar.bg-transparent [data-action="menu"]:hover {
   min-width: 0;
   overflow: hidden;
   border-radius: 20px;
-  background: #181a20;
+  background: #13151b;
   color: #ffffff;
   isolation: isolate;
   transition: flex-grow 460ms var(--ms-ease);
@@ -939,8 +1073,8 @@ html[data-home] #bar.bg-transparent [data-action="menu"]:hover {
   z-index: 1;
   background: linear-gradient(
     to top,
-    rgb(9 11 16 / 0.85) 0%,
-    rgb(9 11 16 / 0.22) 48%,
+    rgb(5 5 7 / 0.9) 0%,
+    rgb(5 5 7 / 0.25) 48%,
     transparent 100%
   );
 }
@@ -963,9 +1097,9 @@ html[data-home] #bar.bg-transparent [data-action="menu"]:hover {
 
 .ms-home-slice-text {
   position: absolute;
-  left: 20px;
-  right: 20px;
-  bottom: 20px;
+  left: 22px;
+  right: 22px;
+  bottom: 22px;
   z-index: 2;
   display: flex;
   flex-direction: column;
@@ -976,11 +1110,11 @@ html[data-home] #bar.bg-transparent [data-action="menu"]:hover {
 .ms-home-slice-index {
   font: 700 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
   color: var(--ms-home-accent);
-  letter-spacing: 0.14em;
+  letter-spacing: 0.16em;
 }
 
 .ms-home-slice-text strong {
-  font-size: clamp(16px, 2vw, 26px);
+  font-size: clamp(18px, 2.2vw, 30px);
   font-weight: 900;
   letter-spacing: -0.03em;
   line-height: 1.15;
@@ -993,7 +1127,7 @@ html[data-home] #bar.bg-transparent [data-action="menu"]:hover {
   margin: 0;
   max-width: 34rem;
   font-size: 13px;
-  line-height: 1.55;
+  line-height: 1.6;
   color: rgb(255 255 255 / 0.78);
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -1021,10 +1155,48 @@ html[data-home] #bar.bg-transparent [data-action="menu"]:hover {
   transform: translateY(8px);
 }
 
-/* Act 4: Interactive Effects Bento Grid */
+/* Act 4: All-Dark Interactive Lab Bento + 4-Column Spotlight Portal Grid */
 .ms-bento-section {
-  background: #fafaf8;
-  padding: 28px 0 36px;
+  background: #050507;
+  padding: 42px 0 92px;
+}
+
+.ms-spot-card {
+  position: relative;
+  border-radius: 24px;
+  padding: 1px;
+  background: radial-gradient(
+    340px circle at var(--sx, -999px) var(--sy, -999px),
+    color-mix(in srgb, var(--ms-home-accent) 78%, #ffffff),
+    rgb(255 255 255 / 0.11) 42%,
+    rgb(255 255 255 / 0.06)
+  );
+  overflow: hidden;
+}
+
+.ms-spot-inner {
+  position: relative;
+  height: 100%;
+  border-radius: 23px;
+  background: #0b0c10;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.ms-spot-inner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--sa, 0);
+  transition: opacity 0.25s var(--ms-ease);
+  background: radial-gradient(
+    300px circle at var(--sx, -999px) var(--sy, -999px),
+    color-mix(in srgb, var(--ms-home-accent) 10%, transparent),
+    transparent 62%
+  );
 }
 
 .ms-bento {
@@ -1035,31 +1207,33 @@ html[data-home] #bar.bg-transparent [data-action="menu"]:hover {
 
 .ms-bento-ascii {
   grid-column: span 5;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+}
+
+.ms-bento-ascii .ms-spot-inner {
+  padding: 24px;
   gap: 16px;
-  padding: 22px;
-  border-radius: 24px;
-  background: #090c10;
-  color: #f1f5f9;
-  border: 1px solid rgb(255 255 255 / 0.08);
-  overflow: hidden;
+}
+
+.ms-bento-ascii .ms-ascii-canvas {
+  height: 176px;
+  border-radius: 14px;
+  background: #06070a;
+  border: 1px solid rgb(255 255 255 / 0.07);
 }
 
 .ms-bento-poster {
   grid-column: span 4;
-  perspective: 900px;
+  perspective: 950px;
   display: flex;
 }
 
 .ms-poster-inner {
   position: relative;
   width: 100%;
-  min-height: 292px;
-  padding: 24px;
+  min-height: 316px;
+  padding: 26px;
   border-radius: 24px;
-  background: linear-gradient(145deg, #064e3b 0%, #065f46 48%, #022c22 100%);
+  background: linear-gradient(148deg, #064e3b 0%, #052e2b 52%, #070a0d 100%);
   color: #ecfdf5;
   transform-style: preserve-3d;
   transition: transform 0.35s var(--ms-ease);
@@ -1068,17 +1242,17 @@ html[data-home] #bar.bg-transparent [data-action="menu"]:hover {
   flex-direction: column;
   justify-content: space-between;
   border: 1px solid rgb(255 255 255 / 0.14);
-  box-shadow: 0 22px 48px -20px rgb(6 78 59 / 0.45);
+  box-shadow: 0 28px 64px -26px rgb(0 0 0 / 0.9);
 }
 
 .ms-poster-ring {
   position: absolute;
   right: -46px;
   top: -46px;
-  width: 196px;
-  height: 196px;
+  width: 206px;
+  height: 206px;
   border-radius: 9999px;
-  border: 18px solid rgb(167 243 208 / 0.16);
+  border: 18px solid rgb(167 243 208 / 0.14);
   transform: translateZ(26px);
   pointer-events: none;
 }
@@ -1086,11 +1260,11 @@ html[data-home] #bar.bg-transparent [data-action="menu"]:hover {
 .ms-poster-ring-sm {
   right: 26px;
   top: 26px;
-  width: 82px;
-  height: 82px;
+  width: 84px;
+  height: 84px;
   border-width: 2px;
-  border-color: rgb(182 255 59 / 0.48);
-  transform: translateZ(42px);
+  border-color: color-mix(in srgb, var(--ms-home-accent) 62%, transparent);
+  transform: translateZ(44px);
 }
 
 .ms-poster-copy {
@@ -1116,25 +1290,83 @@ html[data-home] #bar.bg-transparent [data-action="menu"]:hover {
 
 .ms-bento-dither {
   grid-column: span 3;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+}
+
+.ms-bento-dither .ms-spot-inner {
+  padding: 22px;
   gap: 14px;
-  padding: 20px;
-  border-radius: 24px;
-  background: #f3f2eb;
-  color: #18181b;
-  border: 1px solid rgb(15 23 42 / 0.08);
-  overflow: hidden;
 }
 
 .ms-bento-dither .ms-dither-canvas {
-  height: 162px;
-  background: #fafaf5;
+  height: 176px;
+  border-radius: 14px;
+  background: #06070a;
+  border: 1px solid rgb(255 255 255 / 0.07);
 }
 
-.ms-bento-ascii .ms-ascii-canvas {
-  height: 162px;
+/* 4-Column Obsidian Spotlight Portal Grid */
+.ms-portal-grid {
+  margin-top: 22px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.ms-portal-card {
+  display: block;
+  border-radius: 20px;
+  transition: transform 0.3s var(--ms-ease);
+}
+
+.ms-portal-card:hover {
+  transform: translateY(-3px);
+}
+
+.ms-portal-card .ms-spot-inner {
+  padding: 22px;
+  border-radius: 19px;
+  gap: 24px;
+  min-height: 158px;
+}
+
+.ms-portal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 700 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color: rgb(248 250 252 / 0.48);
+}
+
+.ms-portal-top b {
+  color: var(--ms-home-accent);
+  letter-spacing: 0.14em;
+}
+
+.ms-portal-arrow {
+  font-size: 16px;
+  color: rgb(248 250 252 / 0.55);
+  transition:
+    transform 0.28s var(--ms-ease),
+    color 0.28s var(--ms-ease);
+}
+
+.ms-portal-card:hover .ms-portal-arrow {
+  transform: translate(3px, -3px);
+  color: var(--ms-home-accent);
+}
+
+.ms-portal-body strong {
+  display: block;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  color: #f8fafc;
+  margin-bottom: 4px;
+}
+
+.ms-portal-body span {
+  font-size: 12px;
+  color: rgb(248 250 252 / 0.56);
 }
 
 @media (max-width: 1023px) {
@@ -1143,19 +1375,21 @@ html[data-home] #bar.bg-transparent [data-action="menu"]:hover {
   .ms-bento-dither {
     grid-column: span 12;
   }
+
+  .ms-portal-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 900px) {
   .ms-hero-inner {
     grid-template-columns: 1fr;
-    padding-top: 84px;
+    padding-top: 86px;
   }
 
-  .ms-hero-stage {
-    min-height: 290px;
-  }
-
+  .ms-hero-stage,
   .ms-hero-sculpt {
+    min-height: 290px;
     height: 290px;
   }
 }
@@ -1164,7 +1398,7 @@ html[data-home] #bar.bg-transparent [data-action="menu"]:hover {
   .ms-home-accordion {
     overflow-x: auto;
     scroll-snap-type: x mandatory;
-    height: 300px;
+    height: 320px;
   }
 
   .ms-home-slice {
@@ -1175,6 +1409,10 @@ html[data-home] #bar.bg-transparent [data-action="menu"]:hover {
   .ms-home-slice-text p {
     opacity: 1;
     transform: none;
+  }
+
+  .ms-portal-grid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -1202,7 +1440,9 @@ html[data-home] #bar.bg-transparent [data-action="menu"]:hover {
   .ms-home-slice,
   .ms-home-slice img,
   .ms-home-slice-text p,
-  .ms-poster-inner {
+  .ms-poster-inner,
+  .ms-hero-primary,
+  .ms-portal-card {
     transition: none !important;
   }
 }

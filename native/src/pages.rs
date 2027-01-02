@@ -94,6 +94,7 @@ pub(crate) fn index_covers(dir: &Path) {
             .collect()
     });
 }
+#[cfg(test)]
 fn blog_card(p: &Value, i: usize) -> Markup {
     let gradients = [
         "from-blue-900 via-blue-700 to-indigo-800",
@@ -201,27 +202,6 @@ fn skill_card(s: &Value) -> Markup {
     }}
 }
 
-fn section(title: &str, kind: &str, cards: Vec<Markup>) -> Result<Markup> {
-    view(
-        "ui.section",
-        json!({"title":title,"kind":kind,"empty":cards.is_empty()}),
-        |slot| match slot {
-            "heading" => {
-                html! {div data-reveal class="transition-all duration-1000 opacity-100 translate-y-0"{
-                    h2 class="text-3xl md:text-4xl font-black tracking-tight text-gray-900"{(title)}
-                    div class="w-12 h-1 bg-blue-600 mt-4 rounded-full" {}
-                }}
-            }
-            "arrow" => icon(
-                "chevron-right",
-                "ml-1 size-5 transition-transform group-hover:translate-x-1",
-            ),
-            "cards" => html! {@for card in &cards{(card)}},
-            _ => empty(),
-        },
-    )
-}
-
 fn responsive_slide(item: &mut Value) {
     let src = field(item, "src");
     let unsplash = src.starts_with("https://images.unsplash.com/");
@@ -299,10 +279,7 @@ fn home_sources() {
     assert!(field(&img, "src").contains("w_1152,f_auto,q_auto/v123/"));
 }
 pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
-    let options = json!({"pageSize":4,"sort":"stars"});
-    let (posts, skills, slides, tags, counts) = tokio::join!(
-        data::posts(&pool, None, Some(4), 0, false),
-        data::skills(&pool, &options),
+    let (slides, tags, counts) = tokio::join!(
         data::list(&pool, "getEnabledHeroSlides"),
         data::tags(&pool),
         sqlx::query_scalar::<_, Value>(
@@ -315,20 +292,10 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
         .fetch_one(&pool)
     );
     let counts = counts.unwrap_or_else(|_| json!([0, 0, 0, 0]));
-    let blogs = section(
-        "最近洞察",
-        "blog",
-        posts?
-            .iter()
-            .enumerate()
-            .map(|(i, p)| blog_card(p, i))
-            .collect(),
-    )?;
-    let skills = section(
-        "SKILL",
-        "skills",
-        rows(&skills?["skills"]).iter().enumerate().map(|(i,s)|html!{div data-reveal class="transition-all duration-700 opacity-100 translate-y-0" style=(format!("transition-delay:{}ms",i*80)){(skill_card(s))}}).collect(),
-    )?;
+    let post_count = counts[0].as_u64().unwrap_or_default();
+    let skill_count = counts[1].as_u64().unwrap_or_default();
+    let work_count = counts[2].as_u64().unwrap_or_default();
+    let shot_count = counts[3].as_u64().unwrap_or_default();
     let mut slides: Vec<Value> = rows(&slides.unwrap_or_default())
         .iter()
         .filter_map(|s| {
@@ -341,52 +308,56 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
         slides = serde_json::from_str(include_str!("../assets/slides.json")).expect("slides")
     }
     slides.iter_mut().for_each(responsive_slide);
-    let mut ribbon: Vec<String> = [
+    let outlines = [
         "RUST AXUM",
         "WEBASSEMBLY",
         "AI AGENT",
+        "OBSIDIAN LAB",
+        "BAYER 4×4",
+    ];
+    let mut pills: Vec<String> = [
         "MULTI-AGENT",
         "LONG-TERM MEMORY",
-        "BAYER 4×4 DITHER",
         "3D PARALLAX",
+        "CSS ACCORDION",
+        "ZERO JS FRAMEWORK",
     ]
     .into_iter()
     .map(str::to_owned)
     .collect();
-    for t in tags.unwrap_or_default().iter().take(6) {
+    for t in tags.unwrap_or_default().iter().take(4) {
         let name = field(t, "tag").trim();
-        if !name.is_empty() && !ribbon.iter().any(|x| x.eq_ignore_ascii_case(name)) {
-            ribbon.push(name.to_uppercase());
+        if !name.is_empty() && !pills.iter().any(|x| x.eq_ignore_ascii_case(name)) {
+            pills.push(name.to_uppercase());
         }
     }
     let page_body = html! {
         div {
             section class="ms-hero" aria-label="MindStack 首页主视觉"{
+                canvas data-ripple-bg="" class="ms-hero-ripple" aria-hidden="true"{}
                 div class="ms-hero-inner"{
                     div class="ms-hero-copy"{
-                        span class="ms-hero-eyebrow"{ i{} "RUST AXUM + WEBASSEMBLY" }
+                        button type="button" data-scramble-eyebrow="" class="ms-scramble-btn" aria-label="切换并解码技术标语"{
+                            i{} span{"RUST AXUM + WEBASSEMBLY"}
+                        }
                         h1 class="ms-hero-title"{
                             "MindStack" span class="ms-hero-dot" aria-hidden="true"{}
                         }
                         p class="ms-hero-sub"{
-                            "关于 AI Agent 工程、原生 Rust 架构、深度学习与数字美学的个人实验场。"
-                        }
-                        div class="ms-hero-stats"{
-                            span{ strong{(counts[0].as_u64().unwrap_or_default())} "篇随笔" }
-                            span{ strong{(counts[1].as_u64().unwrap_or_default())} "个 Skills" }
-                            span{ strong{(counts[2].as_u64().unwrap_or_default())} "项作品" }
-                            span{ strong{(counts[3].as_u64().unwrap_or_default())} "张存档" }
+                            "全黑曜石个人实验场：聚焦 AI Agent 架构、原生 Rust WebAssembly 与克制而震撼的数字视觉体验。"
                         }
                         div class="ms-hero-actions"{
-                            a href="/work" class="ms-hero-primary"{
+                            a href="/work" data-magnetic="" class="ms-hero-primary"{
                                 "查看作品" (icon("arrow-right","w-4 h-4"))
                             }
                             a href="/blog" class="ms-hero-secondary"{"技术随笔"}
                             a href="/notes" class="ms-hero-secondary"{
                                 (icon("notebook-pen","w-3.5 h-3.5")) "知屿笔记"
                             }
-                            a href="/skills/research" class="ms-hero-secondary"{"Research"}
+                            a href="/skills" class="ms-hero-secondary"{"Skills"}
+                            a href="/gallery" class="ms-hero-secondary"{"视觉存档"}
                         }
+                        p class="ms-hero-hint"{"CLICK BACKGROUND FOR RIPPLE · DRAG SCULPTURE TO ORBIT"}
                     }
                     figure class="ms-hero-stage"{
                         canvas data-hero-sculpt="" class="ms-hero-sculpt" role="img" aria-label="可拖动的三维线框雕塑"{}
@@ -409,11 +380,11 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                             }
                             span data-accent-name="" class="ms-accent-name"{"电光酸橙"}
                         }
-                        div class="ms-dock-links"{
-                            a href="#showcase"{"画册手风琴"}
-                            a href="#lab-bento"{"互动实验"}
-                            a href="/gallery"{"视觉存档"}
-                            a href="/exams"{"考证练习室"}
+                        div class="ms-dock-stats"{
+                            span{ strong{(post_count)} "随笔" }
+                            span{ strong{(skill_count)} "Skills" }
+                            span{ strong{(work_count)} "作品" }
+                            span{ strong{(shot_count)} "存档" }
                         }
                     }
                 }
@@ -421,27 +392,27 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
             div class="ms-home-ribbon" aria-label="技术关键词"{
                 div class="ms-marquee ms-edge-fade"{
                     div class="ms-marquee-track"{
-                        div class="ms-marquee-group"{
-                            @for term in &ribbon {
-                                span class="ms-ribbon-pill"{ i{} (term) }
-                            }
-                        }
-                        div class="ms-marquee-group" aria-hidden="true"{
-                            @for term in &ribbon {
-                                span class="ms-ribbon-pill"{ i{} (term) }
+                        @for hidden in [false, true] {
+                            div class="ms-marquee-group" aria-hidden=[hidden.then_some("true")]{
+                                @for (i, term) in outlines.iter().enumerate() {
+                                    span class="ms-ribbon-outline"{(term)}
+                                    @if let Some(pill) = pills.get(i) {
+                                        span class="ms-ribbon-pill"{ i{} (pill) }
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
             section id="showcase" class="ms-home-showcase"{
-                div class="max-w-6xl mx-auto px-6"{
+                div class="max-w-7xl mx-auto px-6"{
                     div class="mb-8 flex items-end justify-between gap-4"{
                         div{
-                            p class="font-mono text-[10px] font-bold uppercase tracking-[0.35em] text-blue-600 mb-2"{"VISUAL CURATION"}
-                            h2 class="text-3xl md:text-4xl font-black tracking-tight text-gray-900"{"摄影与灵感画册"}
+                            p class="ms-home-eyebrow-dark"{"VISUAL CURATION · ACT 03"}
+                            h2 class="ms-home-heading"{"摄影与灵感画册"}
                         }
-                        a href="/gallery" class="group inline-flex min-h-11 shrink-0 items-center font-bold text-blue-600 hover:text-blue-700"{
+                        a href="/gallery" class="ms-home-link group"{
                             "进入画廊" (icon("chevron-right","ml-1 size-5 transition-transform group-hover:translate-x-1"))
                         }
                     }
@@ -462,25 +433,34 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                     }
                 }
             }
-            section id="lab-bento" class="ms-bento-section"{
-                div class="max-w-6xl mx-auto px-6"{
+            section id="lab-bento" class="ms-bento-section" data-home-spot=""{
+                div class="max-w-7xl mx-auto px-6"{
+                    div class="mb-8 flex items-end justify-between gap-4"{
+                        div{
+                            p class="ms-home-eyebrow-dark"{"INTERACTIVE LAB · ACT 04"}
+                            h2 class="ms-home-heading"{"实时实验与快速入口"}
+                        }
+                        span class="font-mono text-[11px] tracking-[0.14em] text-slate-500 hidden sm:inline"{"SPOTLIGHT BORDER ACTIVE"}
+                    }
                     div class="ms-bento"{
-                        div class="ms-bento-ascii"{
-                            div class="flex items-start justify-between gap-3"{
-                                div{
-                                    p class="font-mono text-[10px] font-bold uppercase tracking-[0.3em] text-sky-400 mb-1.5"{"ASCII ENGINE"}
-                                    h3 class="text-xl font-black tracking-tight text-white"{"AI Skills & Trending"}
-                                    p class="text-xs text-slate-400 mt-1"{"点击右侧/下方字符画切换 3D 圆环与波浪"}
+                        div class="ms-spot-card ms-bento-ascii"{
+                            div class="ms-spot-inner"{
+                                div class="flex items-start justify-between gap-3"{
+                                    div{
+                                        p class="font-mono text-[10px] font-bold uppercase tracking-[0.3em] mb-1.5" style="color:var(--ms-home-accent)"{"ASCII ENGINE"}
+                                        h3 class="text-xl font-black tracking-tight text-white"{"AI Skills & Trending"}
+                                        p class="text-xs text-slate-400 mt-1"{"点击下方字符画切换 3D 圆环与正弦波浪"}
+                                    }
+                                    a href="/skills" class="shrink-0 text-xs font-bold hover:opacity-80" style="color:var(--ms-home-accent)"{"进入 →"}
                                 }
-                                a href="/skills" class="shrink-0 text-xs font-bold text-sky-400 hover:text-sky-300"{"进入 →"}
-                            }
-                            canvas data-ascii-canvas="" class="ms-ascii-canvas" role="img" aria-label="实时 ASCII 字符动画"{"ASCII"}
-                            div class="flex items-center gap-3 text-xs font-semibold text-slate-300"{
-                                a href="/skills" class="hover:text-white"{"每日榜单"}
-                                span class="opacity-30"{"/"}
-                                a href="/skills?view=skills" class="hover:text-white"{"技能库"}
-                                span class="opacity-30"{"/"}
-                                a href="/skills/research" class="hover:text-white"{"Research 工作台"}
+                                canvas data-ascii-canvas="" class="ms-ascii-canvas" role="img" aria-label="实时 ASCII 字符动画"{"ASCII"}
+                                div class="flex items-center gap-3 text-xs font-semibold text-slate-400"{
+                                    a href="/skills" class="hover:text-white"{"每日榜单"}
+                                    span class="opacity-30"{"/"}
+                                    a href="/skills?view=skills" class="hover:text-white"{"技能库"}
+                                    span class="opacity-30"{"/"}
+                                    a href="/skills/research" class="hover:text-white"{"Research 工作台"}
+                                }
                             }
                         }
                         a href="/exams" class="ms-bento-poster" data-parallax-poster=""{
@@ -488,7 +468,7 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                                 div class="ms-poster-ring" aria-hidden="true"{}
                                 div class="ms-poster-ring ms-poster-ring-sm" aria-hidden="true"{}
                                 div class="ms-poster-copy"{
-                                    p class="font-mono text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-300 mb-3"{"3D PARALLAX LAB"}
+                                    p class="font-mono text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-300 mb-3"{"3D PARALLAX MONOLITH"}
                                     h3 class="text-2xl font-black tracking-tight text-white mb-2"{"考证练习室"}
                                     p class="text-sm text-emerald-100/80 leading-relaxed"{"8 科免费试做 · AI 论文诊断 · 自定义题库生成"}
                                 }
@@ -499,22 +479,68 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                                 div class="ms-poster-glare" aria-hidden="true"{}
                             }
                         }
-                        div class="ms-bento-dither"{
-                            div{
-                                p class="font-mono text-[10px] font-bold uppercase tracking-[0.26em] text-gray-500 mb-1"{"BAYER 4×4"}
-                                h3 class="text-lg font-black tracking-tight text-gray-900"{"实验与关于"}
+                        div class="ms-spot-card ms-bento-dither"{
+                            div class="ms-spot-inner"{
+                                div{
+                                    p class="font-mono text-[10px] font-bold uppercase tracking-[0.26em] text-slate-400 mb-1"{"BAYER 4×4"}
+                                    h3 class="text-lg font-black tracking-tight text-white"{"暗色印刷点阵"}
+                                }
+                                canvas data-dither-canvas="" class="ms-dither-canvas" role="img" aria-label="暗色点阵交互画布"{"BAYER"}
+                                div class="flex items-center justify-between text-xs font-bold text-slate-400"{
+                                    a href="/projects" class="hover:text-white"{"关于我 →"}
+                                    a href="/labs/drone.html" class="hover:opacity-80" style="color:var(--ms-home-accent)"{"无人机实验 →"}
+                                }
                             }
-                            canvas data-dither-canvas="" class="ms-dither-canvas" role="img" aria-label="暖纸印刷点阵交互画布"{"BAYER"}
-                            div class="flex items-center justify-between text-xs font-bold text-gray-600"{
-                                a href="/projects" class="hover:text-blue-600"{"关于我 →"}
-                                a href="/labs/drone.html" class="hover:text-blue-600"{"无人机实验 →"}
+                        }
+                    }
+                    div class="ms-portal-grid" aria-label="站点模块入口"{
+                        a href="/blog" class="ms-spot-card ms-portal-card"{
+                            div class="ms-spot-inner"{
+                                div class="ms-portal-top"{ b{"01"} span{(post_count)" 篇"} }
+                                div class="ms-portal-body"{
+                                    div class="flex items-baseline justify-between"{
+                                        strong{"技术随笔"} span class="ms-portal-arrow"{"↗"}
+                                    }
+                                    span{"Rust、Agent 与系统设计长文"}
+                                }
+                            }
+                        }
+                        a href="/skills" class="ms-spot-card ms-portal-card"{
+                            div class="ms-spot-inner"{
+                                div class="ms-portal-top"{ b{"02"} span{(skill_count)" 项"} }
+                                div class="ms-portal-body"{
+                                    div class="flex items-baseline justify-between"{
+                                        strong{"AI Skills"} span class="ms-portal-arrow"{"↗"}
+                                    }
+                                    span{"每日榜单、工具流与 Research"}
+                                }
+                            }
+                        }
+                        a href="/work" class="ms-spot-card ms-portal-card"{
+                            div class="ms-spot-inner"{
+                                div class="ms-portal-top"{ b{"03"} span{(work_count)" 个"} }
+                                div class="ms-portal-body"{
+                                    div class="flex items-baseline justify-between"{
+                                        strong{"工程作品"} span class="ms-portal-arrow"{"↗"}
+                                    }
+                                    span{"已上线全栈与交互项目"}
+                                }
+                            }
+                        }
+                        a href="/projects" class="ms-spot-card ms-portal-card"{
+                            div class="ms-spot-inner"{
+                                div class="ms-portal-top"{ b{"04"} span{"LABS"} }
+                                div class="ms-portal-body"{
+                                    div class="flex items-baseline justify-between"{
+                                        strong{"关于与实验"} span class="ms-portal-arrow"{"↗"}
+                                    }
+                                    span{"知屿 · 无人机 · 个人档案"}
+                                }
                             }
                         }
                     }
                 }
             }
-            (blogs)
-            (skills)
         }
     };
     page("/", "MindStack", page_body)
