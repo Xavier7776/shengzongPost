@@ -10,7 +10,7 @@ pub(super) async fn overview(db: &PgPool, user: i32) -> Result<Value> {
 }
 async fn snapshot(db: &PgPool, user: i32) -> Result<Snapshot> {
     // Run independent metadata queries concurrently before loading selected bodies.
-    let (mut notes, history, deck, edges) = tokio::try_join!(
+    let (notes, history, deck, edges) = tokio::join!(
         sqlx::query_scalar::<_, Value>(
             "SELECT jsonb_build_object('id',n.id,'title',n.title,'folder',n.folder,\
              'revision',n.revision,'quiz',n.quiz,\
@@ -32,7 +32,11 @@ async fn snapshot(db: &PgPool, user: i32) -> Result<Snapshot> {
         .fetch_all(db),
         review::deck(db, user, None, false),
         edges(db, user),
-    )?;
+    );
+    let mut notes = notes?;
+    let history = history?;
+    let deck = deck?;
+    let edges = edges?;
     let mut questions = HashMap::new();
     for n in &mut notes {
         for q in rows(&n["quiz"]) {
