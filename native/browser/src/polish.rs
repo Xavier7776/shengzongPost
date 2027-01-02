@@ -840,11 +840,7 @@ fn earth_draw(e: &EarthState) {
     gl.uniform2f(Some(&e.u_res), pw as f32, ph as f32);
     gl.uniform1f(Some(&e.u_time), e.time_s as f32);
     gl.uniform2f(Some(&e.u_rot), rx as f32, ry as f32);
-    gl.uniform2f(
-        Some(&e.u_mouse),
-        e.cur_mouse_x as f32,
-        e.cur_mouse_y as f32,
-    );
+    gl.uniform2f(Some(&e.u_mouse), e.cur_mouse_x as f32, e.cur_mouse_y as f32);
     gl.uniform3f(Some(&e.u_accent), e.accent[0], e.accent[1], e.accent[2]);
     gl.uniform1f(Some(&e.u_tex_mix), e.smooth_mix);
     gl.uniform1f(Some(&e.u_scroll), e.scroll_p);
@@ -1027,7 +1023,8 @@ fn init_hero_earth() -> Result<(), JsValue> {
         gl.get_uniform_location(&prog, "uAccent"),
         gl.get_uniform_location(&prog, "uTexMix"),
         gl.get_uniform_location(&prog, "uScroll"),
-    ) else {
+    )
+    else {
         return Ok(());
     };
     let key = doc()
