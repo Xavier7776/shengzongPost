@@ -381,6 +381,23 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                     img src=(hero_src) srcset=(hero_set) sizes="100vw" alt="深空视角下的地球夜间神经网络光轨" fetchpriority="high" decoding="async";
                 }
                 canvas data-hero-earth="" class="ms-hero-earth" aria-hidden="true"{}
+                div class="ms-earth-pins" data-earth-pins="" aria-hidden="true"{
+                    @for (label, lat, lon) in [
+                        ("北京", "39.90", "116.41"),
+                        ("上海", "31.23", "121.47"),
+                        ("青藏高原", "32.50", "88.00"),
+                        ("东京", "35.68", "139.69"),
+                        ("新加坡", "1.35", "103.82"),
+                        ("伦敦", "51.51", "-0.13"),
+                        ("旧金山", "37.77", "-122.42"),
+                        ("纽约", "40.71", "-74.01"),
+                        ("悉尼", "-33.87", "151.21"),
+                    ] {
+                        span class="ms-earth-pin" data-pin="" data-lat=(lat) data-lon=(lon){
+                            i{} (label)
+                        }
+                    }
+                }
                 div class="ms-hero-inner"{
                     div class="ms-hero-content"{
                         button type="button" data-scramble-eyebrow="" class="ms-scramble-btn" aria-label="切换并解码技术标语"{
@@ -402,7 +419,20 @@ pub async fn home(State(pool): State<PgPool>) -> Result<Html<String>> {
                             }
                             a href="/gallery" class="ms-hero-secondary"{"视觉存档"}
                         }
-                        span class="ms-hero-hint"{ i{} "拖拽旋转地球 · 8 条全球算力链路实时跃迁" }
+                        div class="ms-hero-region-bar"{
+                            div class="ms-region-group" role="group" aria-label="地球观测地区"{
+                                @for (key, label, active) in [
+                                    ("east-asia", "东亚", true),
+                                    ("europe", "欧洲", false),
+                                    ("americas", "北美", false),
+                                ] {
+                                    button type="button" class="ms-region-btn" data-earth-region=(key) aria-pressed=(active){
+                                        (label)
+                                    }
+                                }
+                            }
+                            span class="ms-hero-hint"{ i{} "拖拽旋转地球 · 4K NASA 真实地形与地区标注" }
+                        }
                     }
                     div class="ms-hero-dock"{
                         div class="ms-accent-group"{

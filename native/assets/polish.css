@@ -699,6 +699,89 @@ html[data-home] #signature {
   cursor: grabbing;
 }
 
+.ms-earth-pins {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.ms-earth-pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: -9px 0 0 -4px;
+  padding: 3px 8px 3px 5px;
+  border-radius: 9999px;
+  background: rgb(6 10 18 / 0.62);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font: 600 11px/1 ui-sans-serif, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  color: rgb(248 250 252 / 0.94);
+  white-space: nowrap;
+  opacity: 0;
+  will-change: transform, opacity;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.8);
+}
+
+.ms-earth-pin i {
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  flex: none;
+  background: #f8fafc;
+  box-shadow:
+    0 0 0 3px rgb(56 189 248 / 0.35),
+    0 0 8px #ffffff;
+}
+
+.ms-hero-region-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.ms-region-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 9999px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background: rgb(6 10 18 / 0.56);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.ms-region-btn {
+  padding: 5px 11px;
+  border-radius: 9999px;
+  border: 0;
+  background: transparent;
+  color: rgb(248 250 252 / 0.66);
+  font: 600 11px/1 ui-sans-serif, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  cursor: pointer;
+  transition:
+    background 0.2s var(--ms-ease),
+    color 0.2s var(--ms-ease);
+}
+
+.ms-region-btn:hover {
+  color: #ffffff;
+}
+
+.ms-region-btn[aria-pressed="true"] {
+  background: rgb(255 255 255 / 0.16);
+  color: #ffffff;
+}
+
 .ms-hero-hint {
   display: inline-flex;
   align-items: center;
